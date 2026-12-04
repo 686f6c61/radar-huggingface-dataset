@@ -1,90 +1,86 @@
 # mradermacher/HuatuoGPT-Vision-2-8B-GGUF
 
 ## Resumen
+HuatuoGPT-Vision-2-8B es un modelo multimodal de lenguaje y vision especializado en el dominio medico, desarrollado originalmente por FreedomIntelligence. Esta ficha concreta corresponde a la version cuantizada en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo combina un backbone de lenguaje de aproximadamente 8.190 millones de parametros con un proyector visual (mmproj) que le permite procesar imagenes junto a texto.
 
-HuatuoGPT-Vision-2-8B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo multimodal HuatuoGPT-Vision-2-8B, desarrollado originalmente por FreedomIntelligence. El modelo base es un modelo de vision-lenguaje de aproximadamente 8.190 millones de parametros orientado a tareas del dominio medico, capaz de procesar imagenes junto con texto para responder consultas clinicas, interpretar imagenes medicas y mantener conversaciones multi-turno. Esta version GGUF, publicada por mradermacher, tiene como objetivo facilitar el despliegue local del modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
+El modelo aborda la necesidad de asistentes clinicos capaces de razonar sobre imagenes medicas (radiografias, informes escaneados, fotografias de lesiones) y texto clinico en un mismo flujo conversacional. Su relevancia practica radica en que, al estar disponible en cuantizaciones que van desde Q2_K (3,4 GB) hasta f16 (16,5 GB), puede desplegarse en estaciones de trabajo con GPU consumer, algo poco habitual en modelos medicos multimodales.
 
-El repositorio incluye un conjunto amplio de cuantizaciones (desde Q2_K hasta Q8_0, pasando por F16 e IQ4_XS), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria segun el hardware disponible. El tamano total del repositorio es de 64,9 GB, consecuencia de acumular todas las variantes de cuantizacion en un unico repositorio.
-
-La relevancia de esta ficha radica en que permite evaluar rapidamente si el modelo es adecuado para un despliegue local en el ambito medico, un sector donde la privacidad de los datos es critica y el procesamiento on-premise resulta especialmente atractivo. No obstante, la informacion publica disponible sobre el modelo base y sobre esta cuantizacion es muy limitada, por lo que varios parametros tecnicos quedan marcados como no disponibles.
+La licencia Apache 2.0 facilita su integracion en productos comerciales, si bien el uso clinico real exige validacion adicional y supervision profesional. La informacion publica disponible no detalla la longitud de contexto ni la composicion exacta del dataset de entrenamiento, por lo que varios parametros tecnicos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de vision-lenguaje, presumiblemente transformer multimodal; no confirmado en la informacion proporcionada) |
-| Parametros totales | 8.190.735.360 (8,19 mil millones, dato de safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (modelo de lenguaje + proyector visual mmproj); detalles internos no disponibles |
+| Parametros totales | 8.190.735.360 (aprox. 8,19 mil millones) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas a partir del modelo base en safetensors) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0; variantes i1 (imatrix) en repo separado |
+| Idiomas soportados | en (ingles; el resto no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un vision-language model de tipo transformer que acopla un encoder visual con un modelo de lenguaje mediante un proyector multimodal (mmproj), siguiendo el patron habitual en la familia LLaVA y derivados. La informacion disponible no especifica el encoder visual concreto, el numero de tokens de entrenamiento, la composicion del dataset clinico ni si se aplicaron fases de RLHF o DPO. El tag "medical" y el nombre HuatuoGPT-Vision sugieren un ajuste sobre corpus medicos y pares imagen-texto de dominio sanitario, pero no se dispone de detalles verificables.
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base HuatuoGPT-Vision-2-8B. Por el nombre y el dominio (HuatuoGPT hace referencia a un linaje de modelos medicos de FreedomIntelligence) y por su caracter multimodal (procesa vision y lenguaje), se trata de un modelo de vision-lenguaje, pero no se confirma en la documentacion disponible si emplea un transformer denso, un adaptador visual tipo projector o una combinacion especifica. Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
-
-Respecto a esta publicacion concreta, la model card indica que se trata de cuantizaciones estaticas generadas con una herramienta de conversion (se observan metadatos como `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`), lo que implica que los pesos originales en formato Hugging Face se han convertido a GGUF y posteriormente cuantizado. No se documentan innovaciones de arquitectura adicionales ni tecnicas de decodificacion especulativa en la informacion disponible.
+La publicacion de mradermacher es una cuantizacion estatica del modelo original: no reentrena ni modifica los pesos, solo los convierte a GGUF con distintos niveles de precision. Se ofrecen cuantizaciones K-quant e IQ, ademas de un fichero mmproj separado necesario para el procesamiento de imagenes. Existe tambien un repositorio i1 con cuantizaciones ponderadas mediante imatrix, que suelen ofrecer mejor relacion calidad-tamano en niveles bajos.
 
 ## Capacidades
-
-- Generacion de texto conversacional en el dominio medico, segun el linaje del modelo base.
-- Procesamiento de imagenes junto con texto (modelo de vision-lenguaje), orientado a la interpretacion de imagenes medicas y consultas visuales.
-- Conversacion multi-turno (tag `conversational` en Hugging Face).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integracion con infraestructura de inferencia estandar.
-- Capacidades de razonamiento clinico y respuesta a preguntas medicas, derivadas del proposito del modelo base.
+- Generacion de texto conversacional en ingles con enfasis en dominio medico.
+- Comprension de imagenes: el modelo acepta entradas visuales junto a texto mediante el proyector mmproj.
+- Razonamiento sobre imagenes clinicas y documentos escaneados (radiografias, informes, fotografias de lesiones), segun el enfasis del modelo base.
+- Respuesta a preguntas medicas multi-turno en formato chat.
+- Capacidad multimodal combinada texto-imagen en una misma conversacion.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Capacidades multilingues: solo se declara ingles; el resto no disponible.
+- Capacidades especiales (thinking mode, audio): no disponibles.
 
 ## Casos de uso
-
-- Asistencia clinica en local: el modelo puede desplegarse on-premise mediante llama.cpp para responder consultas medicas sin enviar datos de pacientes a servicios en la nube, lo que resulta adecuado en entornos sanitarios con requisitos estrictos de privacidad.
-- Interpretacion de imagenes medicas de apoyo: al ser un modelo de vision-lenguaje, puede emplearse para generar descripciones preliminares de radiografias, ecografias u otras imagenes, siempre como herramienta de apoyo y nunca como sustituto del diagnostico profesional.
-- Formacion y simulacion medica: integrado en entornos de practica para estudiantes, permite plantear casos clinicos con imagenes y mantener conversaciones de seguimiento gracias a su naturaleza conversacional.
-- Triaje conversacional: puede gestionar dialogos multi-turno para recoger sintomas y antecedentes, aunque su uso en produccion requeriria validacion clinica y control de alucinaciones.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M o IQ4_XS permiten ejecutar el modelo en GPUs consumer con memoria limitada, habilitando prototipos y demos locales sin infraestructura dedicada.
-- Investigacion en modelos medicos multimodales: sirve como base para experimentos de evaluacion, ajuste fino o comparacion de cuantizaciones en pipelines de investigacion academica.
-- Procesamiento por lotes de documentacion clinica con imagenes: en pipelines offline, puede procesar conjuntos de informes con imagenes asociadas para tareas de resumen o extraccion, siempre con supervision humana.
+- Triaje asistido por imagen: el usuario envia una fotografia de una lesion cutanea o un informe escaneado y el modelo genera una descripcion estructurada y preguntas de seguimiento; adecuado por su naturaleza vision-language y su ajuste medico.
+- Analisis de informes radiologicos: el modelo puede resumir y explicar el contenido de una radiografia o un informe en texto plano para personal no especialista, siempre con supervision clinica.
+- Educacion medica: generacion de explicaciones a partir de atlas anatomicos o figuras, util para estudiantes que necesitan aclaraciones sobre imagenes de referencia.
+- Documentacion clinica: extraccion y reescritura de hallazgos a partir de capturas de pantalla de historiales o formularios, aprovechando la entrada multimodal.
+- Asistente de consulta en ingles para profesionales: respuestas rapidas a preguntas de farmacologia o diagnostico diferencial a partir de texto e imagenes, desplegado en local para preservar la confidencialidad de datos de pacientes.
+- Prototipado en investigación: al caber en GPU consumer en cuantizaciones Q4, permite experimentar con pipelines medico-multimodales sin infraestructura dedicada.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local via llama.cpp, los datos de pacientes no salen del perimetro de la organizacion.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano de parametros (8,19 mil millones), la cuantizacion Q4_K_M rondaria los 5 GB de pesos, Q8_0 alrededor de 8-9 GB y F16 en torno a 16 GB, sin contar el overhead del proyector visual ni el contexto.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una RTX 4090 (24 GB) o una A100/H100 podrian alojar las variantes de mayor precision; las cuantizaciones Q4 permitirian GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: probablemente si en variantes Q4/Q5 para GPUs de 8-12 GB, aunque no se confirma oficialmente.
-- Opciones de despliegue: llama.cpp y herramientas basadas en GGUF (Ollama, LM Studio, servidores compatibles con llama.cpp). No se confirma soporte de vLLM o TGI para esta variante GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~3,4 GB; Q3_K_M ~4,2 GB; Q4_K_M ~5,1 GB; Q5_K_M ~6,0 GB; Q6_K ~6,8 GB; Q8_0 ~8,8 GB; f16 ~16,5 GB. Anadir ~0,9 GB (mmproj Q8_0) o ~1,3 GB (mmproj f16) para entrada visual, mas el espacio de contexto KV.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4/Q5 con vision; RTX 4090 24 GB para Q8_0 o f16; A100/H100 para despliegues concurrentes.
+- Cabe en GPU consumer: si, en cuantizaciones Q4_K_M y Q5_K_M con 8-12 GB de VRAM; Q8_0 requiere 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF y el mmproj), y servidores compatibles con la API de OpenAI mediante llama-server; el modelo base admite transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| HuatuoGPT-Vision-2-8B-GGUF (este) | 8,19 B | no disponible | no disponible | GGUF | Cuantizaciones estaticas para despliegue local |
-| HuatuoGPT-Vision-2-8B (base) | 8,19 B | no disponible | no disponible | safetensors | Modelo original de FreedomIntelligence |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos suficientes para una comparativa fiable |
+| HuatuoGPT-Vision-2-8B (esta ficha, GGUF) | ~8,19 B | no disponible | si | apache-2.0 | GGUF |
+| LLaVA-1.5-7B | ~7 B | no disponible | si | apache-2.0 | safetensors, GGUF |
+| Qwen2-VL-7B-Instruct | ~8,3 B | no disponible | si | apache-2.0 | safetensors, GGUF |
+| Med-Flamingo | no disponible | no disponible | si | no disponible | safetensors |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con otros modelos de vision-lenguaje medicos de tamano similar.
+Los datos de las alternativas se ofrecen a modo orientativo de categoria; no se dispone de comparaciones de rendimiento verificadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Dominio medico de alto riesgo: cualquier uso clinico requiere validacion profesional, supervision humana y cumplimiento normativo; el modelo no debe emplearse como sustituto del juicio medico.
-- Riesgo de alucinacion: como modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en contextos clinicos.
-- Sesgos conocidos: no disponible en la informacion proporcionada; los sesgos del modelo base no estan documentados en esta ficha.
-- Limitaciones de contexto e idioma: no disponible; no se declaran idiomas ni longitud de contexto.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base antes de cualquier despliegue en produccion.
-- Cuantizaciones de baja precision (Q2_K, Q3_K_S): pueden degradar notablemente la calidad, especialmente en tareas que requieren razonamiento o interpretacion de imagenes.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni validacion externa de esta cuantizacion concreta.
-- Compatibilidad multimodal: no se confirma que todas las herramientas GGUF soporten correctamente el proyector visual del modelo.
+- Modelo especializado en dominio medico: puede generar recomendaciones clinicamente incorrectas o desactualizadas; no sustituye el juicio de un profesional sanitario.
+- Riesgo de alucinacion en descripciones de imagenes y en referencias bibliograficas o farmacologicas.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Longitud de contexto no documentada: planificar conversaciones cortas y validar el comportamiento con documentos largos.
+- La cuantizacion degrada la calidad, especialmente en Q2_K y Q3; para uso medico real se recomienda Q5_K_M o superior.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad regulatoria (por ejemplo, marcado CE como producto sanitario) recae en el integrador.
+- Esta ficha cubre la cuantizacion de mradermacher, no el modelo original; para reproducibilidad conviene contrastar con FreedomIntelligence/HuatuoGPT-Vision-2-8B.
+- No se han verificado sesgos demograficos ni de representacion en los datos de entrenamiento.
 
 ## Enlaces
-
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-GGUF
 - Modelo base: https://huggingface.co/FreedomIntelligence/HuatuoGPT-Vision-2-8B
-- Organizacion FreedomIntelligence: https://huggingface.co/FreedomIntelligence
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#HuatuoGPT-Vision-2-8B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

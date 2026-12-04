@@ -5,7 +5,7 @@
   "author": "timeistruevalue",
   "url": "https://huggingface.co/timeistruevalue/timeistruevalue-glm-5.3-flash-UNC-oq4e-mtp",
   "created_at": "2026-11-28T03:21:48.000Z",
-  "updated_at": "2026-12-04T03:54:31.000Z",
+  "updated_at": "2026-12-04T10:15:46.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "mlx",
+    "safetensors",
     "glm5_next",
     "omlx",
     "oq",
@@ -35,14 +36,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 321323031390,
+  "parameters_human": "321.32B",
+  "storage_bytes": 186422681515,
+  "storage_human": "186.4 GB",
   "context_length": null,
   "base_model": "dealignai/GLM-5.3-Flash-UNCENSORED-FP8",
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

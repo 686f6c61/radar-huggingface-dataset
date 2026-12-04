@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Valen-4B-ANE es un paquete de despliegue portable del modelo Valen-Decision-1.5-4B, convertido por junmo-k para ejecutarse localmente sobre el Apple Neural Engine (ANE) mediante el runtime ANERun. No se trata de un entrenamiento nuevo, sino de una conversión del checkpoint upstream (commit 9b0cacc) orientada a inferencia nativa en hardware Apple Silicon, con soporte tanto para entradas de texto como de imagen. El modelo base pertenece a la familia Valen-Decision, un modelo de decisión multimodal de 4.000 millones de parámetros.
+Valen-4b-ane es un paquete de pesos convertidos del modelo Valen-Decision-1.5-4B, un modelo de decisión multimodal (texto e imagen) de 4 000 millones de parámetros desarrollado por Valen-Team. La conversión, publicada por el usuario junmo-k, adapta el modelo original para ejecutarse en la Apple Neural Engine (ANE) mediante el runtime ANERun, lo que permite inferencia completamente local en hardware Apple Silicon sin depender de GPU dedicadas ni de servicios en la nube.
 
-La relevancia de este artefacto es fundamentalmente de infraestructura: demuestra que un modelo de decisión de 4B puede ejecutarse en el ANE de un Mac mini de 16 GB con latencias de primera petición en torno a 0,7-1,4 segundos y peticiones en caliente de 0,4-0,8 segundos, manteniendo una concordancia numérica muy alta con la referencia (diferencia máxima de probabilidad de 0,000419). El bundle pesa 9,75 GB e incluye 101 assets y 141 funciones nativas compiladas.
+El modelo resuelve una tarea concreta: emitir decisiones sobre opciones candidatas a partir de entradas de texto o imagen, devolviendo probabilidades por opción en lugar de texto libre generativo. Esto lo hace adecuado para sistemas de clasificación, enrutamiento o selección de acciones dentro de agentes, donde se necesita una salida estructurada y una latencia predecible.
 
-La licencia es Apache-2.0, heredada del modelo upstream, y el formato de distribución no son pesos safetensors o GGUF convencionales, sino un bundle propietario consumido por ANERun. No hay información publicada sobre arquitectura interna, composición del dataset de entrenamiento ni resultados de benchmarks en la documentación disponible.
+La relevancia actual del paquete reside en su enfoque de despliegue: cuantización a FP16 con correcciones específicas para las limitaciones numéricas del Neural Engine (los productos por debajo del rango normal FP16 se truncan a cero) y resolución del bloque recurrente mediante complementos de Schur. El bundle ocupa 9,75 GB y solo es compatible con arquitecturas concretas (M4 base `h16g` y M5 Ultra `h17d`), lo que lo convierte en una pieza muy especializada dentro del ecosistema de inferencia local en Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de decisión multimodal; arquitectura interna no documentada) |
-| Parametros totales | 4B (según el nombre del modelo base Valen-Decision-1.5-4B) |
+| Arquitectura | Transformer multimodal (texto e imagen) con bloque recurrente; conversión optimizada para Apple Neural Engine |
+| Parametros totales | 4 000 millones (según nombre del modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (bundle nativo compilado para ANE, no cuantización estándar) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | FP16 (conversión con escalado por potencias de dos y resolución de bloque recurrente por complementos de Schur); FP32 en el modelo de referencia |
+| Idiomas soportados | Inglés y coreano (según los conjuntos de evaluación descritos en la model card); no se detalla la cobertura completa |
 | Licencia | Apache-2.0 |
-| Formato de pesos | bundle propietario ANERun (assets + funciones nativas compiladas); no safetensors ni GGUF |
+| Formato de pesos | Paquete propietario de ANERun (no safetensors ni GGUF); instalación vía `anerun models install` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no documenta la arquitectura interna del modelo base Valen-Decision-1.5-4B: no se especifica si es un transformer denso, un MoE o un híbrido, ni se detallan capas, dimensiones ocultas o mecanismo de atención. Lo que sí se sabe es que el modelo es multimodal (procesa texto e imagen) y que su propósito es la toma de decisiones: la salida se estructura como decisiones con probabilidades por opción, no como generación de texto libre. El modelo card upstream, según la conversión, describe el entrenamiento y la calidad de tarea, pero esos detalles no están incluidos en la información proporcionada.
+La model card de esta conversión no describe el entrenamiento del modelo original; remite a la model card de Valen-Team/Valen-Decision-1.5-4B para los detalles de entrenamiento y calidad de tarea. Lo que sí se documenta es el proceso de conversión: se partió de la revisión `9b0cacc` del modelo base y se adaptó para el runtime ANERun 0.3.6 o superior. La conversión a FP16 escala los operandos de las matrices por potencias de dos, porque el Neural Engine trunca a cero los productos por debajo del rango normal de FP16, y resuelve el bloque recurrente mediante complementos de Schur. Esta técnica redujo la diferencia máxima respecto al modelo original en FP32 sobre CPU de 0,036 (revisión anterior) a 0,0048 en entradas cortas y 0,0027 en entradas largas.
 
-El artefacto Valen-4B-ANE es una conversión del checkpoint en el commit 9b0cacc de Valen-Team/Valen-Decision-1.5-4B. La conversión compila el modelo a un bundle ejecutable en el Apple Neural Engine: el instalador verifica 101 assets y 141 funciones nativas. La arquitectura cualificada es M4 `h16g`, probada en un Mac mini de 16 GB con macOS 27, Xcode 27.1 y el Metal Toolchain. No se documenta si hubo RLHF, DPO ni cuántos tokens se usaron en el entrenamiento original.
+El instalador verifica 101 activos y 141 funciones nativas, y la instalación en un almacén ANERun vacío tardó 392 segundos con cachés del sistema operativo ya presentes. Las arquitecturas cualificadas son M4 base (`h16g`) y M5 Ultra (`h17d`), probadas en un Mac mini de 16 GB y un Mac Studio con macOS 27, Xcode 27.1 y Metal Toolchain. Otros chips (M4 Pro, M4 Max, M5, M5 Pro, M5 Max y toda la gama M1-M3) no están soportados todavía.
 
 ## Capacidades
 
-- Toma de decisiones multimodal: procesa entradas de texto (70-110 tokens en las pruebas) e imágenes (133 tokens en la prueba) y devuelve decisiones con probabilidades por opción.
-- Inferencia local en dispositivo: ejecución sobre el Apple Neural Engine sin necesidad de GPU externa ni conexión a servicios en la nube.
-- Concordancia con la referencia: en las pruebas del autor, las 14 respuestas HTTP (primera y en caliente) coincidieron con las decisiones de referencia, con una diferencia máxima de probabilidad de 0,000419.
-- Soporte de texto e imagen en el mismo runtime (multimodal).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, thinking mode, audio ni capacidades multilingües específicas.
+- Decisiones multimodales: procesa entradas de texto e imagen y devuelve probabilidades sobre opciones candidatas, no generación de texto libre.
+- Salida estructurada por opción: cada respuesta incluye la decisión elegida y el uso de tokens, lo que facilita la integración en pipelines deterministas.
+- Procesamiento de imagen: una entrada de imagen de 133 tokens se resolvió correctamente en las pruebas de paridad.
+- Multilingüe limitado: evaluado en inglés y coreano; no se documenta cobertura adicional.
+- Ejecución local en ANE: inferencia sin GPU dedicada ni conexión a red, con memoria del driver ANE de 8,21 GiB tras texto y 8,85 GiB tras imagen (con el modelo cargado e inactivo).
+- Descarga en reposo: dos segundos después de la descarga por inactividad, la memoria del driver ANE bajó a 22 MiB.
+- No se documentan capacidades de tool calling, agentes multi-paso, modo thinking, audio ni generación de código.
 
 ## Casos de uso
 
-- Clasificación y decisión local en macOS: integrar el modelo en una aplicación de escritorio para resolver decisiones discretas (selección de opciones, enrutamiento de peticiones) sin salir del dispositivo, aprovechando la latencia en caliente de 381-418 ms para texto.
-- Procesamiento de documentos con imagen en el borde: usar la ruta multimodal (821 ms en caliente para una imagen de 133 tokens) para decidir sobre capturas, formularios escaneados o miniaturas en flujos locales de macOS.
-- Automatización de escritorio con ANERun: desplegar el modelo con `anerun serve --model valen-4b` y consumirlo vía HTTP desde scripts o apps nativas, con el modelo cargado en el ANE y sin dependencias de servidores remotos.
-- Prototipado de modelos de decisión en Apple Silicon: evaluar el comportamiento de Valen-Decision-1.5-4B en hardware de consumo (Mac mini M4 de 16 GB) antes de comprometerse con infraestructura mayor.
-- Escenarios con requisitos de privacidad: al ejecutarse íntegramente en local con el ANE, los datos de texto e imagen no abandonan el equipo, lo que encaja en flujos con datos sensibles.
-- Pruebas de regresión de conversiones: comparar las decisiones del bundle ANE contra la referencia upstream usando la diferencia de probabilidad como métrica de fidelidad en pipelines de CI para conversiones de modelos.
+- Clasificación y enrutamiento local en macOS: el modelo puede decidir entre opciones predefinidas (categoría de ticket, intención de usuario, acción siguiente) ejecutándose íntegramente en el Neural Engine, sin enviar datos a la nube.
+- Asistentes de accesibilidad en Apple Silicon: al procesar imagen y texto con latencia cálida de 821 ms para una imagen de 133 tokens, encaja en interfaces que necesitan respuesta casi interactiva en local.
+- Filtrado y moderación de contenido: la salida probabilística por opción permite umbrales ajustables para decidir si un contenido se acepta, se revisa o se bloquea, con paridad verificada frente al modelo FP32.
+- Selección de acciones en agentes embebidos: dentro de un bucle de agente, el modelo elige entre candidatos discretos (herramientas, rutas, respuestas) con una latencia cálida de 381-418 ms en entradas de 70-110 tokens.
+- Procesamiento por lotes de documentos cortos en local: entradas largas (evaluadas como "long inputs") se resolvieron en 7,1 s en M4 y 3,3 s en Mac Studio, adecuado para pipelines nocturnos o de escritorio.
+- Prototipado de modelos de decisión en investigación: la paridad documentada (52 de 52 respuestas coincidentes con el original en FP32 sobre CPU) permite usar esta conversión como referencia reproducible en estudios de cuantización.
+- Despliegue en entornos con requisitos de privacidad: al no requerir red ni GPU externa, sirve para aplicaciones sanitarias, legales o financieras en Mac que no pueden enviar datos fuera del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son de latencia y memoria del bundle ANE:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí reporta mediciones de paridad y latencia frente al modelo original:
 
-| Medición | Primera petición (servidor nuevo) | Petición en caliente |
-|---|---|---|
-| Texto, 70-110 tokens | 733-974 ms | 381-418 ms |
-| Imagen, 133 tokens | 1.371 ms | 821 ms |
-
-| Métrica de sistema | Valor |
+| Medición | Resultado |
 |---|---|
-| Memoria del driver ANE en reposo (tras texto) | 8,21 GiB |
-| Memoria del driver ANE en reposo (tras imagen) | 8,85 GiB |
-| Memoria 2 s después de descarga por inactividad | 22 MiB |
-| Tamano de descarga | 9,75 GB |
-| Tiempo de instalación (store vacío, con cachés del SO) | 392 s |
-| Diferencia máxima de probabilidad vs. referencia | 0,000419 (0,0419 puntos porcentuales) |
+| Paridad de decisiones (44 entradas cortas + 8 largas, inglés y coreano) | 52 de 52 respuestas coincidentes con el original FP32 en CPU, en ambos Mac |
+| Diferencia máxima de probabilidad, entradas cortas | 0,0048 (mediana 0,00056) |
+| Diferencia máxima de probabilidad, entradas largas | 0,0027 (mediana 0,0015) |
+| Diferencia máxima de probabilidad, imagen | 0,000016 |
+| Diferencia máxima de probabilidad, revisión anterior | hasta 0,036 |
+| Latencia primera petición, texto 70-110 tokens | 733-974 ms |
+| Latencia petición cálida, texto 70-110 tokens | 381-418 ms |
+| Latencia primera petición, imagen 133 tokens | 1 371 ms |
+| Latencia petición cálida, imagen 133 tokens | 821 ms |
+| Latencia cálida, entradas cortas (mediana) | 446 ms en M4, 280 ms en Mac Studio |
+| Latencia cálida, entradas largas | 7,1 s en M4, 3,3 s en Mac Studio |
+| Memoria del driver ANE en reposo (modelo cargado) | 8,21 GiB tras texto, 8,85 GiB tras imagen |
+| Memoria del driver ANE tras descarga por inactividad | 22 MiB |
 
 ## Requisitos de hardware
 
-- Hardware cualificado: Apple M4 `h16g`; probado en un Mac mini de 16 GB.
-- Sistema operativo y toolchain: macOS 27, Xcode 27.1 y Metal Toolchain.
-- Espacio en disco: 9,75 GB de descarga más espacio adicional para compilación y caché nativa.
-- Memoria: el driver ANE del sistema consume 8,21-8,85 GiB con el modelo cargado en reposo, lo que deja margen limitado en un equipo de 16 GB.
-- Runtime: ANERun con soporte de dispositivo Valen (release objetivo 0.3.1), instalado vía `anerun models install` y servido con `anerun serve`.
-- No aplican opciones de despliegue como vLLM, llama.cpp, Ollama o TGI: el bundle es específico de ANERun y del ANE.
-- Throughput: no disponible más allá de las latencias por petición indicadas.
+- Arquitecturas soportadas: únicamente M4 base (`h16g`) y M5 Ultra (`h17d`). No funcionan M4 Pro, M4 Max, M5, M5 Pro, M5 Max ni la gama M1-M3.
+- Memoria: probado en un Mac mini de 16 GB y un Mac Studio; el driver ANE consume 8,21-8,85 GiB con el modelo cargado, por lo que 16 GB de memoria unificada es el mínimo práctico documentado.
+- Espacio en disco: la descarga es de 9,75 GB, más espacio adicional para compilación y caché nativa.
+- Software: macOS 27, Xcode 27.1, Metal Toolchain y ANERun 0.3.6 o superior.
+- Despliegue: exclusivamente mediante el runtime ANERun (`anerun models install --model valen-4b` y `anerun serve --model valen-4b`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencias cálidas de 280-446 ms para entradas cortas y 3,3-7,1 s para entradas largas; la primera petición en un servidor recién arrancado tarda aproximadamente el doble. No se documenta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. El modelo base Valen-Decision-1.5-4B es el único punto de referencia directo, y no se documentan sus parámetros de contexto, benchmarks ni licencia más allá de la Apache-2.0 heredada. Cualquier comparación con alternativas de 4B o con modelos de decisión requeriría datos que no están disponibles.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Valen-4B-ANE | 4B | no disponible | Apache-2.0 | bundle ANERun | Hugging Face (junmo-k/valen-4b-ane) |
-| Valen-Decision-1.5-4B | 4B | no disponible | Apache-2.0 (heredada) | no disponible | Hugging Face (Valen-Team) |
-| Alternativas de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base Valen-Decision-1.5-4B sería la referencia natural, pero no se incluyen sus especificaciones completas (contexto, benchmarks, licencia) más allá de la licencia Apache-2.0 heredada y la revisión `9b0cacc`. Otras conversiones de ANERun mencionadas de pasada en la model card ("other ANERun decision packages") no se identifican por nombre ni se detallan.
 
 ## Limitaciones y advertencias
 
-- El artefacto es una conversión, no un modelo nuevo: su calidad depende enteramente de Valen-Decision-1.5-4B, cuyas características de entrenamiento no están documentadas en la información disponible.
-- Dependencia dura del ecosistema Apple: requiere ANERun 0.3.1 o superior, macOS 27, Xcode 27.1, Metal Toolchain y un chip M4 `h16g`; no es portable a GPU NVIDIA, AMD ni a otros Apple Silicon sin cualificación explícita.
-- Consumo de memoria elevado para un equipo de 16 GB: 8,21-8,85 GiB del driver ANE en reposo dejan poco margen para el resto del sistema.
-- La instalación exige indicar el hash completo del commit (`--revision FULL_COMMIT`); no se documenta un tag estable.
-- No hay información sobre sesgos, tasas de alucinación, cobertura de idiomas ni comportamiento fuera del dominio de decisión.
-- La licencia Apache-2.0 permite uso comercial, pero el aviso upstream debe conservarse; conviene verificar los términos del modelo base antes de producción.
-- El modelo está orientado a decisiones con opciones y probabilidades; no debe asumirse como un generador de texto generalista.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria independiente.
+- Compatibilidad de hardware extremadamente restringida: solo M4 base y M5 Ultra; el resto de chips Apple Silicon queda excluido por ahora.
+- Dependencia de un runtime propietario (ANERun) y de un formato de pesos no estándar; no es portable a otros motores de inferencia.
+- Idiomas documentados limitados a inglés y coreano; se desconoce el comportamiento en castellano u otros idiomas.
+- No es un modelo generativo de texto libre: emite decisiones sobre opciones candidatas, lo que limita su uso a tareas de clasificación o selección predefinidas.
+- Riesgo de alucinación no evaluado en la información disponible; al tratarse de un modelo de decisión, el riesgo se traslada a elecciones incorrectas entre opciones.
+- Sesgos conocidos no documentados.
+- La paridad se midió sobre un conjunto reducido (52 entradas); no hay garantía de comportamiento equivalente en dominios fuera de esa distribución.
+- La licencia Apache-2.0 permite uso comercial, pero la model card remite a las condiciones y avisos del modelo original, que deben revisarse antes de producción.
+- El proceso de instalación depende de cachés del sistema operativo: en un almacén vacío tardó 392 segundos, y las actualizaciones pueden requerir recompilación de partes cuya caché de dispositivo ya no coincide.
+- El uso de memoria del driver ANE (hasta 8,85 GiB) puede ser problemático en Mac de 16 GB con otras cargas concurrentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/junmo-k/valen-4b-ane
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/valen-4b-ane
 - Modelo base: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B
-- Commit del modelo base usado en la conversión: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B/tree/9b0cacc976d7fb72f252ee1adb1564f5f15e462c
+- Revisión del modelo base usada en la conversión: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B/tree/9b0cacc976d7fb72f252ee1adb1564f5f15e462c
 - Runtime ANERun: https://github.com/junmo-kim/ANERun

@@ -45,13 +45,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 12,
+  "likes": 19,
   "downloads_30d": 0,
-  "trending_score": 12,
+  "trending_score": 19,
   "parameters": 7518069290,
   "parameters_human": "7.52B",
-  "storage_bytes": 133312507814,
-  "storage_human": "133.3 GB",
+  "storage_bytes": 62472506203,
+  "storage_human": "62.5 GB",
   "context_length": 131072,
   "base_model": "google/medgemma-2-E4B-it",
   "formats": [

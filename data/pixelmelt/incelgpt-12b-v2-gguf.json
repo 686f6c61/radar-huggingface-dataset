@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "pixelmelt/Incelgpt-12B-v2-GGUF",
+  "slug": "pixelmelt-incelgpt-12b-v2-gguf",
+  "author": "pixelmelt",
+  "url": "https://huggingface.co/pixelmelt/Incelgpt-12B-v2-GGUF",
+  "created_at": "2026-12-04T04:01:14.000Z",
+  "updated_at": "2026-12-04T05:07:22.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "lora",
+    "mistral",
+    "mistral-nemo",
+    "mistral-v7-tekken",
+    "text-generation",
+    "en",
+    "base_model:mistralai/Mistral-Nemo-Instruct-2407",
+    "base_model:adapter:mistralai/Mistral-Nemo-Instruct-2407",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 228065280,
+  "parameters_human": "228.1M",
+  "storage_bytes": 22385079333,
+  "storage_human": "22.4 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Nemo-Instruct-2407",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Inkling 2 Mini ATX SmallCard GGUF es una cuantización del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario jakeatx, orientada específicamente a tarjetas gráficas de gama consumer con 8, 10 o 12 GB de VRAM (familia RTX 30-series Ampere). El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.070.389.248 parámetros totales y capacidad multimodal image-text-to-text, según los metadatos del repositorio.
+Inkling 2 Mini ATX SmallCard GGUF es una cuantización comunitaria del modelo multimodal Inkling 2 Mini de Thinking Machines, publicada por el usuario jakeatx y optimizada específicamente para tarjetas gráficas NVIDIA Ampere (RTX 30-series) con 8, 10 o 12 GB de VRAM. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 26.070.389.248 parámetros totales y capacidad image-text-to-text, es decir, acepta entradas de imagen y texto y genera respuestas conversacionales.
 
-La particularidad de esta publicación es que no funciona con llama.cpp estándar: requiere un fork denominado **llamAmpere** (v0.7.4.1 o superior), que implementa una estrategia de offload en la que los expertos del MoE residen en RAM del sistema y se mantiene una caché de expertos en VRAM cuyo tamaño se ajusta automáticamente al espacio libre de la tarjeta. La caché KV se almacena en formato de 4 bits (K 4-bit, V 4-bit).
+La particularidad de esta publicación no es el modelo en sí, sino el motor de inferencia: los ficheros GGUF requieren llamAmpere v0.7.4.1 o superior, un fork de llama.cpp que mantiene los expertos del MoE en RAM del sistema y cachea en VRAM los más utilizados, con un tamaño de caché calculado automáticamente a partir del VRAM libre. El KV cache usa un formato de 4 bits (K 4-bit, V 4-bit). Los ficheros no cargan en llama.cpp estándar.
 
-El interés de esta ficha radica en que demuestra una vía práctica para ejecutar un MoE de 26B parámetros con contexto de hasta 262.144 tokens en GPUs de 8-12 GB, algo que con cuantizaciones convencionales de llama.cpp resultaría inviable. La licencia es Apache 2.0, lo que facilita el uso comercial, aunque las dependencias de software (llamAmpere) son un factor a evaluar en producción.
+Es relevante porque demuestra que un MoE de 26B parámetros puede ejecutarse en tarjetas consumer de gama media-baja (8-12 GB) manteniendo ventanas de contexto de hasta 262.144 tokens, algo impensable con un transformer denso del mismo tamaño. La licencia Apache 2.0 del modelo base facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), según tags del repo; detalles internos no disponibles |
-| Parámetros totales | 26.070.389.248 (26,07 B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (212.992 en preset de 8 GB) |
-| Tipos de cuantización | 3.7 bpw (fichero 8/10 GB) y 4.2 bpw (fichero 12 GB); KV cache en 4-bit (K y V) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text |
+| Parametros totales | 26.070.389.248 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 212.992 tokens (preset 8 GB) / 262.144 tokens (presets 10 GB y 12 GB) |
+| Tipos de cuantizacion | 3.7 bpw y 4.2 bpw (GGUF); proyector de visión en F16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (requiere llamAmpere, no compatible con llama.cpp estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, desarrollado por Thinking Machines, es un transformer con arquitectura Mixture of Experts de 26,07 mil millones de parámetros totales, según los metadatos de safetensors del repositorio. La model card de esta cuantización no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Tampoco se especifica si incorpora innovaciones como decodificación especulativa (la model card menciona un "drafter" desactivado en las pruebas de velocidad, lo que sugiere que el runtime soporta decodificación especulativa, aunque no se detalla el modelo drafter).
+El modelo base Inkling 2 Mini emplea una arquitectura de mezcla de expertos con 26.070 millones de parámetros totales, según los datos de safetensors del modelo original. La model card de esta cuantización no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO; esa información correspondería a la model card del modelo base, no incluida en la información disponible.
 
-La innovación técnica destacable de esta publicación no está en el modelo sino en el runtime: **llamAmpere** implementa un esquema de offload de expertos MoE a RAM del sistema con caché dinámica en VRAM, ajustada automáticamente al espacio libre tras reservar el contexto y el KV cache. El KV cache usa un formato de 4 bits para K y V, lo que permite sostener contextos de 262.144 tokens en tarjetas de 12 GB. La cuantización se realizó con un objetivo de bits por peso (3.7 o 4.2 bpw) y se validó mediante divergencia KL contra la referencia en precisión completa sobre 16.200 tokens de chats de código, agentes y RAG, obteniendo valores de 0.011 y 0.0080 respectivamente.
+La innovación técnica relevante en esta publicación está en el motor de inferencia: llamAmpere separa los pesos de los expertos (que residen en RAM del sistema) de una caché en VRAM gestionada automáticamente, y emplea cuantización de 4 bits tanto para K como para V en el KV cache. Esto permite sostener contextos de 212.992 a 262.144 tokens en tarjetas de 8-12 GB. El proyector de visión se ejecuta por defecto en CPU para no consumir VRAM del caché de expertos, aunque puede moverse a GPU con `--mmproj-offload`. La calidad de la cuantización se mide con divergencia KL frente a la referencia en precisión completa: 0,011 para el fichero de 3.7 bpw y 0,0080 para el de 4.2 bpw, con coincidencia del token top-1 del 96,1 % y 96,5 % respectivamente sobre 16.200 tokens evaluados en conversaciones de código, agentes y RAG.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según el tag `conversational`.
-- Entrada de imágenes (image-text-to-text): el servidor acepta partes `image_url` en `/v1/chat/completions` cuando se carga el proyector visual `mmproj-Inkling-2-Mini-F16.gguf` o `mmproj-Inkling-2-Mini-Q8_0.gguf`.
-- Razonamiento y chats agénticos: la validación de calidad (KLD) se realizó sobre conversaciones de código, agentes y RAG, lo que indica que el modelo base está orientado a estos usos.
-- Contexto largo: hasta 262.144 tokens (212.992 en el preset de 8 GB), adecuado para documentos extensos y conversaciones prolongadas.
-- Compatibilidad con API OpenAI: el servidor `llama-server` de llamAmpere expone endpoints compatibles con OpenAI (`/v1/chat/completions`), lo que facilita la integración con clientes existentes.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 262.144 tokens).
+- Procesamiento de imágenes: acepta partes `image_url` en `/v1/chat/completions` mediante el proyector `mmproj-Inkling-2-Mini-F16.gguf` o `mmproj-Inkling-2-Mini-Q8_0.gguf`.
+- Razonamiento y conversación de tipo agente, según los escenarios de evaluación declarados (coding, agentic, RAG).
+- API compatible con OpenAI servida por `llama-server` en `http://127.0.0.1:8080`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Asistente de código en estación de trabajo con GPU de 8-12 GB**: el modelo puede mantener conversaciones largas sobre repositorios completos gracias a su contexto de hasta 262.144 tokens, y la validación de calidad incluye chats de código, lo que respalda su uso para revisión, explicación y generación de parches en un entorno local sin depender de la nube.
-- **RAG sobre documentación extensa en hardware consumer**: con 262.144 tokens de contexto y KV cache en 4 bits, es posible inyectar decenas de documentos recuperados en un solo prompt; el caso de RAG está explícitamente cubierto en la evaluación de KLD del autor.
-- **Análisis de imágenes en local**: cargando el proyector `mmproj-Inkling-2-Mini-F16.gguf` (0,64 GB) o el `Q8_0` (0,35 GB), el servidor acepta imágenes junto con texto, útil para transcripción de capturas, descripción de diagramas o extracción de datos de documentos escaneados en un equipo sin GPU de gran capacidad.
-- **Automatización agéntica de tareas multi-paso**: el modelo base está evaluado en chats agénticos y el runtime expone API compatible con OpenAI, lo que permite conectarlo a frameworks de agentes que envían historiales largos; la caché de expertos en VRAM mantiene un throughput aceptable (38-60 tok/s de decodificación según tarjeta).
-- **Prototipado de chatbots de atención al cliente con contexto largo**: la ventana de 212.992-262.144 tokens permite arrastrar el historial completo de una conversación y el catálogo de productos sin truncar; el despliegue en una RTX 3060 de 12 GB o similar reduce costes frente a instancias cloud.
-- **Investigación y experimentación con MoE en GPUs pequeñas**: este repositorio sirve como banco de pruebas para estudiar el comportamiento de un MoE de 26B con offload de expertos, comparando presets de 8, 10 y 12 GB y midiendo KLD y throughput en hardware asequible.
-- **Despliegue de inferencia local con API compatible OpenAI en Windows o Linux**: el servidor `llama-server` escucha en `http://127.0.0.1:8080` y puede integrarse en pipelines internos que ya consumen la API de OpenAI, sustituyendo llamadas externas por inferencia local.
+- Asistente conversacional local en estaciones de trabajo con GPU de 8-12 GB: el modelo cabe en una RTX 3060 Ti, 3070, 3080 o similar manteniendo conversaciones multi-turno con contexto de hasta 212.992-262.144 tokens, suficiente para adjuntar documentación extensa o historiales largos.
+- Análisis de documentos e imágenes combinados: gracias al pipeline image-text-to-text y al proyector de visión, se pueden enviar capturas, diagramas o páginas escaneadas junto con preguntas en texto, útil para extracción de información de facturas, informes o interfaces.
+- RAG sobre corpus grandes: la ventana de 262.144 tokens permite inyectar muchos fragmentos recuperados sin truncar, y la evaluación de calidad de la cuantización incluye precisamente chats de RAG.
+- Asistencia de código en local: los escenarios de evaluación cubren conversaciones de coding, por lo que es adecuado para autocompletado, revisión y explicación de código sin enviar datos a la nube.
+- Prototipado de agentes con contexto largo: la API compatible con OpenAI facilita integrarlo en frameworks de agentes existentes, y el contexto extendido permite mantener el estado de tareas de varios pasos.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local (VRAM más RAM del sistema) y con licencia Apache 2.0, encaja en escenarios donde no se permite externalizar datos.
+- Investigación sobre inferencia MoE en hardware consumer: sirve como banco de pruebas para medir el impacto del offload de expertos y de la cuantización 4-bit del KV cache en calidad (KLD) y velocidad.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí incluye métricas de calidad de cuantización (divergencia KL) y de velocidad medidas en una RTX 3090 limitada a la VRAM de cada preset, PCIe 4.0 x16, drafter desactivado, con una respuesta de 5.120 tokens a temperatura 1 tras un prompt de 100K tokens, 6 semillas por build:
+La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye métricas de calidad de cuantización y de velocidad:
 
-| Tarjeta | Fichero | Decode (tok/s) | Prefill (tok/s) |
-|---|---|---:|---:|
-| 12 GB | `Inkling-2-Mini-ATX-12GB-4.2bpw.gguf` | 60,0 | 638 |
-| 10 GB | `Inkling-2-Mini-ATX-8GB-10GB-3.7bpw.gguf` | 58,0 | 403 |
-| 8 GB | `Inkling-2-Mini-ATX-8GB-10GB-3.7bpw.gguf` | 38,8 | 404 |
+| Metrica | 8GB-10GB-3.7bpw | 12GB-4.2bpw |
+|---|---|---|
+| Tamano del fichero | 12,21 GB | 13,54 GB |
+| Bits por peso | 3.7 | 4.2 |
+| KLD media (referencia FP) | 0,011 | 0,0080 |
+| Coincidencia token top-1 | 96,1 % | 96,5 % |
+| Contexto maximo | 212.992 (8 GB) / 262.144 (10 GB) | 262.144 |
 
-Calidad de cuantización (KLD frente a referencia en precisión completa, 16.200 tokens evaluados, KV de 4 bits):
+En velocidad, la model card reporta pruebas en una RTX 3090 limitada al VRAM de cada perfil, PCIe 4.0 x16, sin drafter, con contexto de 262.144 tokens (212.992 en 8 GB), respuesta de 5.120 tokens a temperatura 1 tras un prompt de 100K tokens y 6 semillas por build. Los valores concretos de tokens por segundo quedan truncados en la información disponible.
 
-| Fichero | Tamaño | KLD media | Mismo token top-1 |
-|---|---|---:|---:|
-| `Inkling-2-Mini-ATX-8GB-10GB-3.7bpw.gguf` | 12,21 GB | 0,011 | 96,1% |
-| `Inkling-2-Mini-ATX-12GB-4.2bpw.gguf` | 13,54 GB | 0,0080 | 96,5% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: 8, 10 o 12 GB según el preset (`--preset 8ink`, `10ink`, `12ink`). Los presets asumen un escritorio que consume ~1 GB de VRAM; en tarjetas headless se usa la variante `-headless` (por ejemplo `8ink-headless`) que reserva un margen de 500 MiB.
-- **RAM del sistema**: al menos el tamaño del fichero (12,2 GB o 13,6 GB) libre por encima del uso del sistema operativo, porque los expertos se leen desde RAM. El mínimo de RAM no está validado por el autor.
-- **GPU recomendadas**: RTX 30-series (Ampere) de 8, 10 o 12 GB; las pruebas se hicieron en una RTX 3090 limitada a la VRAM de cada preset. Para tarjetas de 24 GB existe el repositorio hermano `jakeatx/Inkling-2-Mini-ATX-GGUF`.
-- **Cabe en GPU consumer**: sí, en RTX 3060 12 GB, RTX 3060 Ti / 3070 / 3070 Ti 8 GB, RTX 3080 10 GB, RTX 3080 Ti 12 GB y equivalentes, siempre que se use llamAmpere.
-- **Opciones de despliegue**: exclusivamente llamAmpere v0.7.4.1 o superior (Linux y Windows); los ficheros no cargan en llama.cpp estándar. El servidor `llama-server` expone API compatible con OpenAI en `http://127.0.0.1:8080`. Para entrada de imágenes, añadir `--mmproj models/inkling/mmproj-Inkling-2-Mini-F16.gguf` (o el Q8_0); el proyector corre en CPU por defecto y `--mmproj-offload` lo mueve a GPU (consumiendo VRAM de la caché de expertos).
-- **Latencia y throughput**: 38,8-60,0 tok/s de decodificación y 403-638 tok/s de prefill según tarjeta, medidos con la build v0.7.5 (la v0.7.4.1 es igual o hasta un 4% más lenta). El rendimiento depende del ancho de banda PCIe.
-- **Ajuste automático**: si otros programas ocupan más VRAM de la esperada, el servidor reduce primero el contexto y lo notifica al arrancar; también se puede fijar manualmente con `-c` (por ejemplo `-c 131072`).
+- VRAM: 8, 10 o 12 GB según el preset (`--preset 8ink`, `10ink`, `12ink`); los presets asumen un escritorio que consume ~1 GB de VRAM, y existe variante `-headless` con margen de 500 MiB.
+- RAM del sistema: al menos el tamaño del fichero (12,2 GB o 13,6 GB) libre por encima de lo que use el sistema operativo; el mínimo no está validado según el autor.
+- GPU recomendadas: RTX 30-series (Ampere) de 8, 10 o 12 GB (por ejemplo RTX 3060 Ti, 3070, 3080). Para 24 GB existe otra publicación del mismo autor (`jakeatx/Inkling-2-Mini-ATX-GGUF`).
+- Cabe en GPU consumer: sí, en tarjetas Ampere de 8-12 GB, con los expertos en RAM.
+- Despliegue: exclusivamente llamAmpere v0.7.4.1 o superior (Linux y Windows); no carga en llama.cpp estándar. Existe una versión más rápida de 12 GB (4.1 bpw) que requiere llamAmpere v0.8 o superior en `jakeatx/Inkling-2-Mini-ATX-12GB-4.1bpw-GGUF`.
+- Latencia y throughput: la model card incluye tablas de velocidad pero los valores numéricos no están completos en la información disponible; sí se indica que llamAmpere v0.7.5 es igual o hasta un 4 % más rápido que v0.7.4.1.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar del modelo base ni de esta cuantización, por lo que la comparación se limita a parámetros, contexto y licencia frente a alternativas de la misma categoría (MoE de ~20-30B ejecutables en hardware consumer). Los datos de los modelos comparados no están en la información proporcionada y se marcan como no disponibles cuando no se conocen con certeza.
-
-| Modelo | Parámetros totales | Contexto | Licencia | Formato / runtime | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini (esta cuantización) | 26,07 B (MoE) | 262.144 (212.992 en 8 GB) | Apache 2.0 | GGUF + llamAmpere | Hugging Face, 595 descargas |
-| Inkling-2-Mini (base, full precision) | 26,07 B (MoE) | no disponible | Apache 2.0 | safetensors | Hugging Face (thinkingmachines/Inkling-2-Mini) |
-| Inkling-2-Mini ATX GGUF (24 GB) | 26,07 B (MoE) | no disponible | Apache 2.0 | GGUF + llamAmpere | Hugging Face (jakeatx/Inkling-2-Mini-ATX-GGUF) |
-| Otras alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling 2 Mini ATX SmallCard (esta ficha) | 26,07 B (MoE) | 212.992-262.144 | GGUF (llamAmpere) | Apache 2.0 | Optimizado para 8-12 GB, expertos en RAM |
+| Inkling 2 Mini ATX (24 GB) | 26,07 B (MoE) | no disponible | GGUF | Apache 2.0 | Misma base, pensado para 24 GB de VRAM |
+| Inkling 2 Mini (base) | 26,07 B (MoE) | no disponible | safetensors | Apache 2.0 | Modelo original de Thinking Machines, precisión completa |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de un fork no estándar**: los ficheros no cargan en llama.cpp estándar; requieren llamAmpere v0.7.4.1 o superior. Esto limita la portabilidad, el soporte comunitario y la integración con herramientas que asumen llama.cpp upstream (Ollama, LM Studio, TGI, vLLM, etc. no están soportados según la información disponible).
-- **Gestión manual de la VRAM**: si otras aplicaciones consumen VRAM, el servidor reduce el contexto automáticamente; en producción conviene monitorizar y fijar el contexto con `-c` para evitar degradaciones silenciosas.
-- **Requisito de RAM del sistema**: los expertos se leen desde RAM, por lo que se necesita al menos el tamaño del fichero (12,2-13,6 GB) libre; el mínimo de RAM no está validado por el autor, lo que introduce incertidumbre en despliegues con poca memoria.
-- **El fichero de 12 GB fue reemplazado en v0.7.4.1**: si se descargó la versión anterior, debe volverse a descargar para obtener la build más rápida y con menor KLD.
-- **Idiomas no especificados**: la model card no documenta los idiomas soportados; no se puede asumir un rendimiento multilingüe equilibrado sin evaluación propia.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación en la información disponible; como en cualquier LLM, es esperable en ausencia de datos.
-- **Sesgos**: no se documentan sesgos conocidos del modelo base ni de la cuantización; se desconoce la composición del dataset de entrenamiento.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la licencia del runtime llamAmpere no se detalla en la información proporcionada y debe verificarse por separado.
-- **Calidad de cuantización**: la KLD de 0,011 (3.7 bpw) y 0,0080 (4.2 bpw) es baja pero no nula; en tareas sensibles a la precisión (código crítico, matemáticas exactas) conviene validar contra la versión full precision.
-- **Proyector visual en CPU por defecto**: con imágenes, el proyector corre en CPU salvo que se use `--mmproj-offload`, lo que añade latencia en entrada visual; activarlo reduce la caché de expertos en VRAM.
+- Dependencia de un fork no estándar: los ficheros no cargan en llama.cpp oficial; requieren llamAmpere, lo que limita la portabilidad y el soporte a largo plazo.
+- El fichero de 12 GB fue reemplazado en v0.7.4.1 con el mismo nombre; hay que volver a descargarlo si se tenía la versión antigua.
+- Requiere RAM del sistema igual o superior al tamaño del fichero además de la VRAM indicada; el mínimo de RAM no está validado por el autor.
+- El proyector de visión corre en CPU por defecto; moverlo a GPU reduce el caché de expertos y puede afectar a la velocidad de texto.
+- Si otros programas ocupan más VRAM de la prevista, el servidor reduce el contexto automáticamente al arrancar.
+- La cuantización introduce pérdida de calidad medible (KLD 0,011 y 0,0080 frente a precisión completa); para tareas sensibles a la fidelidad exacta conviene valorar el modelo base.
+- Idiomas soportados no documentados en esta publicación; no se puede garantizar un comportamiento multilingüe sin consultar la model card del modelo base.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible; aplican los del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del motor llamAmpere.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/jakeatx/Inkling-2-Mini-ATX-SmallCard-GGUF
+- Repositorio Hugging Face: https://huggingface.co/jakeatx/Inkling-2-Mini-ATX-SmallCard-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantización para tarjetas de 24 GB: https://huggingface.co/jakeatx/Inkling-2-Mini-ATX-GGUF
+- Versión 12 GB 4.1 bpw para llamAmpere v0.8: https://huggingface.co/jakeatx/Inkling-2-Mini-ATX-12GB-4.1bpw-GGUF
+- Versión para 24 GB: https://huggingface.co/jakeatx/Inkling-2-Mini-ATX-GGUF
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Runtime llamAmpere: no disponible en la información proporcionada (la model card lo menciona pero no enlaza repositorio)
-- Paper del modelo base: no disponible
-- Blog o demo: no disponible

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/lion-gemma-7b-cn-GGUF",
+  "slug": "mradermacher-lion-gemma-7b-cn-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/lion-gemma-7b-cn-GGUF",
+  "created_at": "2025-01-04T13:05:32.000Z",
+  "updated_at": "2026-12-04T10:54:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "zh",
+    "base_model:KeyonZeng/lion-gemma-7b-cn",
+    "base_model:quantized:KeyonZeng/lion-gemma-7b-cn",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": 8537680896,
+  "parameters_human": "8.54B",
+  "storage_bytes": 77018478336,
+  "storage_human": "77.0 GB",
+  "context_length": 8192,
+  "base_model": "KeyonZeng/lion-gemma-7b-cn",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

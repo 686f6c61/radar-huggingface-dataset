@@ -2,93 +2,86 @@
 
 ## Resumen
 
-Minico M1 1105 es un modelo de lenguaje de 354 millones de parámetros (350M) especializado en razonamiento, desarrollado por Mincofficial como un ajuste fino del modelo LFM2.5-350M de Liquid AI. Su propuesta diferencial es un sistema de cinco niveles de esfuerzo de razonamiento (`off`, `low`, `medium`, `high`, `max`) que permite controlar cuántos tokens de "pensamiento" genera el modelo antes de dar la respuesta final, algo poco habitual en modelos de este tamaño.
+Minico M1 1105 es un modelo de lenguaje de 354.483.968 parámetros (aproximadamente 350M) especializado en razonamiento, desarrollado por Mincofficial como un fine-tuning del modelo LiquidAI/LFM2.5-350M de Liquid AI. Su rasgo más distintivo es la incorporación de cinco niveles de esfuerzo de razonamiento (`off`, `low`, `medium`, `high`, `max`) que permiten al usuario controlar cuántos tokens dedica el modelo a "pensar" antes de emitir una respuesta, equilibrando latencia y calidad según la tarea.
 
-El modelo está pensado para ejecución en dispositivo (on-device) y entornos con recursos muy limitados. Esta ficha describe la versión cuantizada en GGUF, publicada para su uso con llama.cpp, Ollama y LM Studio, con ficheros que van desde 229 MB (Q4_K_M) hasta 711 MB (F16/BF16). El repositorio acumula 921 descargas y 2 likes en el momento de la consulta.
+El modelo está diseñado explícitamente para ejecución en dispositivo (on-device), con pesos en formato GGUF que van desde los 229 MB en cuantización Q4_K_M hasta los 711 MB en F16/BF16. Esto lo hace viable en hardware de consumo modesto, portátiles e incluso entornos embebidos, un nicho donde los modelos de razonamiento de mayor tamaño no pueden desplegarse.
 
-Es relevante porque demuestra que es posible incorporar razonamiento multi-paso controlable en modelos por debajo de los 400M de parámetros, con licencia que permite uso comercial bajo umbral de ingresos. La información disponible sobre arquitectura interna y datos de entrenamiento es escasa; los detalles que no constan se marcan como no disponibles.
+La relevancia actual del modelo reside en su propuesta de razonamiento configurable a muy baja escala: en lugar de un único modo de pensamiento, el usuario elige el coste computacional. Esta ficha documenta la versión GGUF (Minicofficial/Minico-M1-1105-GGUF), que es la variante distribuida para llama.cpp, Ollama y LM Studio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `lfm2`, derivado de LiquidAI/LFM2.5-350M) |
-| Parámetros totales | 354.483.968 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Basada en LFM2.5-350M (familia LFM2 de Liquid AI); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 354.483.968 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q6_K, Q8_0, F16, BF16 |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | LFM Open License v1.0 (`lfm1.0`); uso comercial permitido bajo umbral de ingresos |
-| Formato de pesos | GGUF (repositorio cuantizado); modelo base en formato no especificado |
-| Tamaño del repositorio | 4,7 GB |
-| Pipeline | text-generation |
-| Modelo base | Mincofficial/Minico-M1-1105 (a su vez derivado de LiquidAI/LFM2.5-350M) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, F16, BF16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | GGUF (repo); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del LFM2.5-350M de Liquid AI, etiquetado con el tag `lfm2`. La model card indica que los pesos se modificaron mediante SFT, DPO y GRPO, además de fusión de pesos (weight merging). No se especifican el número de tokens de entrenamiento, la composición del dataset ni los detalles de la arquitectura interna (tipo de atención, capas, dimensión oculta), por lo que esos datos deben considerarse no disponibles.
+El modelo se construye sobre LiquidAI/LFM2.5-350M, un modelo de 350M parámetros de la familia LFM2 de Liquid AI. La model card indica que Minico M1 1105 es una versión modificada del modelo base, obtenida mediante fine-tuning con SFT, DPO y GRPO, además de fusión de pesos (weight merging). No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni los detalles internos de la arquitectura (tipo de atención, capas, etc.).
 
-La innovación técnica destacable es el sistema de niveles de esfuerzo de razonamiento, integrado en la plantilla de chat (`--jinja` en llama.cpp). Cada nivel fija un presupuesto máximo de tokens nuevos: `off` 1024, `low` 640, `medium` 1152, `high` 2368 y `max` 4608. En el nivel `off` se rellena previamente un bloque de pensamiento vacío para que el modelo responda directamente. La plantilla acepta alias (`none`, `minimal`, `xhigh`, entre otros) y el parámetro `enable_thinking=False`, equivalente a `off`. El valor por defecto es `high` desde el 8 de noviembre de 2026 (antes era `medium`).
+La innovación técnica destacable es el sistema de niveles de esfuerzo de razonamiento, implementado a través de la plantilla de chat. El modelo fue entrenado con conversaciones que mantienen un único ajuste de esfuerzo de principio a fin, y la plantilla acepta valores como `off`, `low`, `medium`, `high`, `max`, además de alias (`none`, `minimal`, `xhigh`) y el parámetro `enable_thinking=False` (equivalente a `off`). Los valores desconocidos recaen en `medium`. El nivel `off` rellena previamente un bloque think vacío para forzar una respuesta directa.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Razonamiento multi-paso con esfuerzo configurable en cinco niveles (`off`, `low`, `medium`, `high`, `max`).
-- Modo "thinking" con bloque de pensamiento explícito, desactivable mediante `off` o `enable_thinking=False`.
-- Ajuste del presupuesto de razonamiento por conversación, con presupuestos máximos de tokens definidos por nivel.
-- Ejecución on-device en hardware de gama baja gracias a su tamaño reducido.
-- Compatibilidad con llama.cpp, Ollama y LM Studio mediante ficheros GGUF.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
-- Visión o audio: no disponible.
+- Razonamiento con esfuerzo configurable en cinco niveles: `off` (sin pensamiento), `low`, `medium` (por defecto), `high` y `max`.
+- Modo de pensamiento controlable mediante la plantilla de chat (etiquetas think) o mediante mensaje de sistema en Ollama (`Reasoning effort: high`, etc.).
+- Ejecución en dispositivo (on-device) gracias a su reducido tamaño y a los pesos GGUF.
+- Compatibilidad con llama.cpp, Ollama y LM Studio.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos de gama baja: con el fichero Q4_K_M (229 MB) el modelo cabe en memoria de móviles, Raspberry Pi o portátiles sin GPU dedicada, permitiendo un asistente conversacional totalmente offline.
-- Razonamiento con coste controlado: en tareas donde la latencia importa, el nivel `off` o `low` reduce el número de tokens generados (hasta 640 en `low`), útil para clasificación o respuestas directas en producción.
-- Razonamiento profundo en tareas acotadas: el nivel `max` (hasta 4608 tokens nuevos) permite abordar problemas de lógica o matemáticas sencillas donde un modelo de 350M necesita descomponer el problema paso a paso.
-- Prototipado de pipelines de razonamiento: investigadores pueden comparar el efecto del esfuerzo de razonamiento sobre la calidad de salida con un modelo pequeño y barato de ejecutar, antes de escalar a modelos mayores.
-- Integración en aplicaciones de escritorio: mediante LM Studio u Ollama se puede embeber el modelo en herramientas de escritorio para autocompletado, resumen o generación de texto en inglés sin depender de la nube.
-- Educación y experimentación: al ser un modelo abierto y ligero, sirve para enseñar conceptos de cuantización, plantillas de chat y control de decodificación en cursos de IA.
-- Filtrado y preprocesado de texto en inglés: con el nivel `off` y baja latencia, puede usarse como clasificador o generador de etiquetas en pipelines de datos.
+- Asistentes locales en portátiles y equipos de consumo: con cuantización Q4_K_M (229 MB), el modelo puede ejecutarse en CPU o GPU integrada para tareas de chat y respuesta a preguntas sin conexión, usando el nivel `off` o `low` para minimizar latencia.
+- Clasificación y extracción de información en pipelines de borde: el nivel `off` permite respuestas directas y rápidas para tareas de etiquetado o extracción de campos en inglés, adecuado para despliegues con recursos limitados.
+- Razonamiento ligero en aplicaciones móviles o embebidas: el nivel `medium` o `high` ofrece un compromiso entre calidad de razonamiento y consumo de tokens, útil en asistentes integrados en aplicaciones.
+- Prototipado rápido de agentes conversacionales: la compatibilidad con Ollama y LM Studio permite integrar el modelo en flujos de prueba con mensajes de sistema que fijan el esfuerzo de razonamiento.
+- Filtrado y moderación de contenido en inglés: el modelo puede clasificar o resumir texto en entornos con presupuesto computacional muy ajustado, usando cuantización Q4_K_M o Q6_K.
+- Educación y demostraciones de razonamiento configurable: sirve para ilustrar cómo el esfuerzo de razonamiento afecta a la salida y al coste, con niveles que van de 640 a 4608 tokens máximos de nueva generación según la tabla de la model card.
+- Inferencia en entornos sin GPU dedicada: al caber en menos de 1 GB en F16, puede desplegarse en servidores pequeños o contenedores con llama.cpp y `--jinja`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio principal (Mincofficial/Minico-M1-1105) para consultar benchmarks y detalles, pero esos datos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio principal (Mincofficial/Minico-M1-1105) para consultar benchmarks y detalles, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,25 GB en Q4_K_M, 0,3 GB en Q6_K, 0,4 GB en Q8_0 y 0,75 GB en F16/BF16, según los tamaños de fichero publicados.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el modelo está diseñado para ejecución en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, integradas con memoria compartida) e incluso en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y LM Studio. En llama.cpp debe usarse `--jinja` para activar la plantilla de chat con niveles de esfuerzo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 229 MB (Q4_K_M), 293 MB (Q6_K), 379 MB (Q8_0) y 711 MB (F16/BF16) solo para los pesos; añadir overhead de contexto y runtime.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU de consumo reciente (por ejemplo, RTX 3060 en adelante) o incluso GPU integradas pueden alojarlo.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones; también es viable en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), Ollama (`ollama run hf.co/Mincofficial/Minico-M1-1105-GGUF:Q8_0`) y LM Studio.
+- Latencia y throughput: no disponibles en la información proporcionada. La model card sugiere límites máximos de tokens nuevos por nivel de esfuerzo (1024 en `off`, 640 en `low`, 1152 en `medium`, 2368 en `high`, 4608 en `max`), lo que da una idea del coste relativo.
+- Muestreo recomendado: temperatura 0,1–0,3, top_k 50, repetition penalty 1,05.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Razonamiento configurable | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Minico M1 1105 | 354M | no disponible | Sí (5 niveles) | LFM Open License v1.0 | GGUF en Hugging Face |
-| LiquidAI/LFM2.5-350M (base) | 350M | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de ~350M | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Minico M1 1105 | 354M | no disponible | LFM Open License v1.0 | GGUF / safetensors | Razonamiento con 5 niveles de esfuerzo |
+| LiquidAI/LFM2.5-350M | ~350M | no disponible | no disponible en la informacion | no disponible | Modelo base del que deriva Minico M1 1105 |
+| Alternativas de ~350M | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparado ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparativa se limita al modelo base declarado.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declara soporte de castellano ni de otros idiomas.
-- Con 354M de parámetros, la capacidad de razonamiento y el conocimiento factual son limitados; riesgo alto de alucinación en preguntas abiertas o de dominio específico.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a alternativas.
-- No se recomienda cambiar el nivel de esfuerzo a mitad de conversación: el modelo fue entrenado con una configuración fija por chat; para cambiarla hay que iniciar una conversación nueva.
-- La licencia LFM Open License v1.0 permite uso comercial solo a organizaciones por debajo del umbral de ingresos definido en la licencia; es necesario leerla antes de un uso comercial.
-- Es una versión cuantizada de un modelo ya ajustado; las cuantizaciones Q4_K_M y Q6_K pueden degradar ligeramente la calidad respecto a Q8_0 o F16.
-- La fecha de creación del repositorio (2026) y el valor por defecto de esfuerzo cambiado el 8 de noviembre de 2026 indican que el proyecto es reciente y puede cambiar sin aviso.
-- No consta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Solo soporta inglés; no se documentan capacidades multilingües.
+- Riesgo de alucinación inherente a un modelo de 350M; la calidad de razonamiento es limitada en comparación con modelos de mayor escala.
+- El cambio de nivel de esfuerzo a mitad de conversación no está recomendado: el modelo fue entrenado con un ajuste constante por conversación; para cambiarlo hay que iniciar un chat nuevo.
+- La licencia LFM Open License v1.0 permite uso comercial solo a organizaciones por debajo del umbral de ingresos establecido en la licencia; es necesario leerla antes de un uso comercial.
+- Es una versión modificada del modelo base; se mantienen los avisos de atribución en el archivo LICENSE.
+- No se documentan capacidades de tool calling, agentes ni visión, por lo que no debe asumirse su disponibilidad en producción.
+- La longitud de contexto no está especificada en la información disponible, lo que impide garantizar conversaciones largas.
+- El uso de `--jinja` es necesario en llama.cpp para que se aplique la plantilla de chat con los niveles de esfuerzo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Mincofficial/Minico-M1-1105-GGUF
-- Modelo base ajustado: https://huggingface.co/Mincofficial/Minico-M1-1105
+- Modelo base (Minicofficial): https://huggingface.co/Mincofficial/Minico-M1-1105
 - Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Licencia: fichero `LICENSE` del repositorio (LFM Open License v1.0)

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Surya OCR 2.5 es un modelo de OCR (reconocimiento óptico de caracteres) desarrollado por Datalab, especializado en inteligencia documental. Con 689 millones de parámetros, se posiciona como el modelo abierto de menos de 1B de parámetros con mayor precisión según sus autores, alcanzando 85.9 puntos en OmniParseBench y un 83.7 % en olmOCR-bench. No se limita a transcribir texto: también realiza análisis de layout (tablas, imágenes, cabeceras) con orden de lectura, y genera tablas en HTML con celdas combinadas mediante colspan/rowspan.
+Surya OCR 2.5 es un modelo de visión-lenguaje (VLM) de 689 millones de parámetros desarrollado por Datalab, especializado en reconocimiento óptico de caracteres (OCR) y análisis de maquetación de documentos. Convierte imágenes de páginas —PDF escaneados, formularios, artículos, periódicos o documentos manuscritos— en texto estructurado, Markdown y representaciones de layout con orden de lectura, resolución de tablas en HTML y estimación de tokens por región. Está construido sobre la arquitectura Qwen3.5, según la etiqueta `qwen3_5` del repositorio, y se distribuye en formato safetensors con un tamaño de repositorio de 1,4 GB.
 
-El modelo está construido sobre la arquitectura qwen3_5 (según los tags del repositorio) y se distribuye en formato safetensors compatible con la librería transformers. Su relevancia actual radica en el auge de los pipelines de document intelligence: extraer texto estructurado en Markdown o HTML de PDFs, formularios, periódicos o documentos manuscritos es un requisito habitual en sistemas RAG, digitalización de archivos y automatización de procesos. Surya 2.5 destaca además por su velocidad (4.5 páginas/s en una H100 a 192 DPI) y su cobertura multilingüe (91 idiomas evaluados internamente).
+El modelo destaca por su relación entre precisión y coste computacional: con menos de mil millones de parámetros alcanza 85,9 puntos en OmniParseBench y un 83,7 % en olmOCR-bench, situándose según el autor como el mejor modelo abierto por debajo de 1B en esa métrica. Además, procesa 4,5 páginas por segundo en una sola H100 a 192 DPI, con una mejora de 1,7x respecto a Surya 2 gracias al uso de decodificación multi-token (MTP).
 
-Datalab acompaña el modelo con herramientas complementarias más pequeñas para detección de líneas de texto y detección de errores de OCR, y ofrece una plataforma gestionada de pago (con playground público) para quien prefiera no desplegarlo por su cuenta.
+Su relevancia actual reside en que cubre un caso de uso muy demandado en pipelines de datos y agentes —la digitalización fiable de documentos con estructura— sin exigir GPUs de gran tamaño, y con una arquitectura de despliegue ligera: el paquete `surya-ocr` actúa como cliente que delega la inferencia en vLLM, llama.cpp o MLX, sin dependencias ML pesadas en local. Soporta 15 idiomas declarados y una licencia OpenRAIL-M que permite uso comercial con restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en qwen3_5 (image-text-to-text), detalles completos no disponibles |
-| Parametros totales | 689.356.864 |
-| Parametros activos | No aplicable (no es MoE) |
+| Arquitectura | Transformer vision-lenguaje basada en Qwen3.5 (etiqueta `qwen3_5`) |
+| Parametros totales | 689.356.864 (≈689M) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos originales en safetensors, 1.4 GB) |
-| Idiomas soportados | Multilingüe: 91 idiomas evaluados en benchmark interno (74.9 % de precisión); lista completa no disponible |
-| Licencia | OpenRAIL-M (el código asociado usa Apache-2.0) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion GGUF posible vía llama.cpp, no confirmada por el autor) |
+| Idiomas soportados | ar, bn, zh, en, fr, de, hi, it, ja, ko, fa, pt, ru, es, vi |
+| Licencia | OpenRAIL-M (modelo); el codigo de `surya-ocr` es Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Surya 2.5 es un modelo multimodal image-text-to-text basado en la arquitectura qwen3_5, integrado con la librería transformers de Hugging Face. Con 689M de parámetros, pertenece a la gama de modelos compactos optimizados para tareas concretas de visión documental en lugar de conversación general. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque los ejemplos mostrados (periódicos históricos, artículos matemáticos, formularios gubernamentales, cartas manuscritas, documentos corporativos y formularios fiscales japoneses) sugieren un entrenamiento sobre documentos muy heterogéneos.
+Surya OCR 2.5 es un VLM de tipo image-text-to-text construido sobre Qwen3.5, con 689M parámetros totales. El modelo recibe una imagen de página y genera secuencias de texto que codifican tanto el contenido OCR como anotaciones de maquetación (etiquetas de región como `Table`, `Picture`, `SectionHeader`, `Equation` o `Form`), orden de lectura y estimaciones de tokens. Las tablas se emiten como HTML con `<table>`, `<tr>`, `<th>`, `<td>` y celdas combinadas representadas mediante `colspan` y `rowspan`.
 
-Una innovación destacable es el uso de MTP (multi-token prediction), que según Datalab multiplica por 1.7 el rendimiento respecto a Surya 2, alcanzando 4.5 páginas/s en una H100 a 192 DPI. El modelo genera salidas estructuradas en HTML y Markdown, e incorpora módulos auxiliares (modelos más pequeños para detección de líneas de texto y detección de errores de OCR) que forman parte del ecosistema. No hay información disponible sobre el uso de RLHF o DPO en su entrenamiento.
+El autor no detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Sí se documenta una innovación técnica relevante: el uso de decodificación multi-token (MTP), que aporta una mejora de throughput de 1,7x respecto a Surya 2 en una H100. La integración de layout, OCR y orden de lectura en un único modelo generativo sustituye el pipeline clásico de detección de regiones + OCR por documento, simplificando el despliegue.
 
 ## Capacidades
 
-- OCR de alta precisión sobre documentos diversos: periódicos, libros de referencia, artículos científicos con matemáticas, formularios, texto manuscrito y documentos corporativos.
-- Análisis de layout: detección de elementos estructurales (tablas, imágenes, cabeceras, etc.) con identificación del orden de lectura.
-- Generación de tablas en HTML, incluyendo celdas combinadas mediante colspan/rowspan (la geometría de filas y columnas requiere un checkpoint de Surya 2, según las limitaciones indicadas por el autor).
-- Salida en Markdown y HTML para integración en pipelines de procesamiento documental.
-- Soporte multilingüe: 74.9 % de precisión en un benchmark interno de 91 idiomas.
-- Detección de errores de OCR mediante modelos auxiliares más pequeños incluidos en el ecosistema.
-- Detección de líneas de texto (text-line detection) con modelos complementarios.
-- Procesamiento a alta velocidad: 4.5 páginas/s en una H100 a 192 DPI.
+- OCR multilingüe en 15 idiomas (árabe, bengalí, chino, inglés, francés, alemán, hindi, italiano, japonés, coreano, persa, portugués, ruso, español y vietnamita).
+- Análisis de maquetación con etiquetas de región (`Table`, `Picture`, `SectionHeader`, `Equation`, `Form`, etc.), orden de lectura y estimación de tokens por bloque.
+- Extracción de tablas en HTML, incluyendo celdas combinadas mediante `colspan` y `rowspan`.
+- Conversión de documentos a Markdown estructurado.
+- Procesamiento de documentos manuscritos, formularios gubernamentales, periódicos históricos, artículos matemáticos y documentación corporativa.
+- Inferencia como cliente ligero: `surya-ocr` orquesta vLLM (Docker/Podman), `llama-server` (llama.cpp) o `mlx_vlm.server` (Apple Silicon) sin dependencias ML pesadas en local.
+- Soporte de entrada image-text-to-text conversacional a través de la librería transformers.
+- No se documenta soporte explícito de tool calling, agentes multi-paso ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: periódicos antiguos y libros de referencia escaneados pueden transcribirse a texto estructurado, aprovechando su buen rendimiento en documentos con layouts complejos (los ejemplos oficiales incluyen un periódico de 1881).
-- Extracción de datos de formularios: formularios gubernamentales y fiscales (incluidos documentos japoneses) pueden procesarse detectando el layout y extrayendo los campos relevantes.
-- Ingesta de documentos para sistemas RAG: la salida en Markdown con orden de lectura correcto facilita la fragmentación semántica de PDFs y documentos corporativos antes de indexarlos en bases vectoriales.
-- Transcripción de texto manuscrito: cartas y notas a mano (como los ejemplos de la Library of Congress) pueden digitalizarse para archivos personales, bibliotecas o investigación histórica.
-- Procesamiento de artículos científicos con matemáticas: el modelo maneja papers con notación matemática, útil para construir corpus científicos o herramientas de búsqueda académica.
-- Automatización de backoffice documental: empresas pueden procesar grandes volúmenes de documentos corporativos a alta velocidad (4.5 páginas/s por H100) en pipelines de facturación, contratos o cumplimiento normativo.
-- Control de calidad de OCR existente: los modelos auxiliares de detección de errores permiten auditar y corregir transcripciones generadas por otros sistemas.
-- Análisis de layout para enriquecimiento documental: la detección de tablas, imágenes y cabeceras con orden de lectura sirve para reconstruir la estructura original de documentos en flujos de editorial digital.
+- Digitalización masiva de PDF escaneados: el modelo convierte páginas a Markdown con estructura preservada a 4,5 páginas/s en una H100, lo que permite procesar corpus de decenas de miles de páginas en horas con una sola GPU.
+- Extracción de datos de formularios: gracias a la detección de regiones `Form` y a la salida estructurada, se pueden mapear campos de formularios fiscales o administrativos (incluido el ejemplo de formulario fiscal japonés) a esquemas JSON en pipelines de back office.
+- Construcción de RAG sobre documentos corporativos: la combinación de OCR, layout y orden de lectura produce chunks con jerarquía semántica correcta, mejorando la recuperación en sistemas de preguntas y respuestas sobre contratos, informes y manuales.
+- Procesamiento de tablas financieras y científicas: la salida HTML con `colspan`/`rowspan` permite reconstruir tablas complejas de artículos y balances para su carga en bases de datos o hojas de cálculo.
+- Preservación de archivos históricos: el modelo maneja periódicos del siglo XIX y manuscritos (los ejemplos incluyen The Alpha de 1881 y cartas de la Library of Congress), lo que lo hace adecuado para proyectos de digitalización patrimonial.
+- Ingesta de documentación multilingüe: con 74,9 % en un benchmark interno de 91 idiomas y 15 idiomas declarados, sirve para normalizar documentación internacional en una única representación Markdown antes de traducción o análisis.
+- Despliegue en estaciones de trabajo Apple Silicon: mediante `mlx_vlm.server`, equipos con chip M-series pueden ejecutar OCR local sin GPU dedicada, útil para procesamiento de documentos sensibles que no pueden salir de la organización.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
 |---|---|
-| OmniParseBench | 85.9 (el más alto entre modelos abiertos <1B según Datalab) |
-| olmOCR-bench | 83.7 % |
-| Benchmark interno multilingüe (91 idiomas) | 74.9 % |
-| Throughput (H100, 192 DPI) | 4.5 páginas/s |
+| OmniParseBench | 85,9 |
+| olmOCR-bench | 83,7 % |
+| Benchmark interno multilingüe (91 idiomas) | 74,9 % |
+| Throughput en 1x H100 a 192 DPI | 4,5 páginas/s |
+| Mejora vs. Surya 2 (con MTP) | 1,7x |
 
-Nota: Datalab no publica en la model card los valores de otros modelos en estos benchmarks, por lo que no es posible incluir una tabla comparativa con números exactos sin inventar datos.
+El autor afirma que 85,9 en OmniParseBench es la puntuación más alta entre los modelos abiertos de menos de 1B parámetros evaluados por Datalab. No se proporcionan resultados desglosados por tarea (tablas, fórmulas, manuscritos) ni comparaciones numéricas con modelos competidores concretos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 1.4 GB en safetensors, por lo que un modelo de 689M de parámetros debería funcionar con holgura en GPUs con 8 GB de VRAM o menos; no hay cifras oficiales de VRAM.
-- GPU recomendadas: una H100 se usa como referencia de throughput (4.5 páginas/s a 192 DPI); no hay recomendaciones oficiales para otras GPUs.
-- Consumer GPUs: dado su tamaño reducido (689M), es plausible que funcione en GPUs de consumo como una RTX 3060 o RTX 4090, aunque no hay confirmación oficial.
-- Opciones de despliegue: librería transformers de Hugging Face (endpoints compatibles); Datalab ofrece además una plataforma gestionada y un playground público. No se menciona soporte para llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: 4.5 páginas/s en una H100 a 192 DPI; 1.7x más rápido que Surya 2 gracias a MTP. No hay datos de latencia individual.
+- VRAM estimada para inferencia: con 689M parámetros en safetensors (aproximadamente 1,4 GB en fp16), el modelo requiere del orden de 2-4 GB de VRAM para los pesos, más memoria para el procesamiento de imágenes y el KV cache; la cifra exacta no está publicada.
+- GPU recomendadas: H100 para máximo throughput (4,5 páginas/s a 192 DPI); A100 y L40S como alternativas de centro de datos; RTX 4090 y GPUs consumer de 8 GB o más deberían acomodar el modelo en fp16.
+- Cabe en GPU consumer: sí, por el tamaño reducido del modelo; se espera funcionamiento en RTX 3060/4060 de 8 GB o superiores, aunque el rendimiento no está documentado para esas tarjetas.
+- Opciones de despliegue: vLLM (vía Docker o Podman), `llama-server` de llama.cpp y `mlx_vlm.server` en Apple Silicon; el paquete `surya-ocr` actúa como cliente orquestador.
+- Latencia y throughput: 4,5 páginas/s en una H100 a 192 DPI con MTP; no se publican cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-La model card no publica los resultados de los modelos competidores, por lo que la siguiente comparativa se limita a los datos verificables:
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Surya OCR 2.5 | 689M | no disponible | 85,9 OmniParseBench; 83,7 % olmOCR-bench | OpenRAIL-M | Hugging Face |
+| Surya 2 | no disponible | no disponible | 1,7x menor throughput que 2.5 | no disponible | Referenciado por el autor |
+| Chandra (Datalab) | no disponible | no disponible | Modelo de mayor precisión de Datalab, sin cifras en esta ficha | no disponible | GitHub datalab-to/chandra |
 
-| Modelo | Parametros | Benchmarks publicados | Licencia | Notas |
-|---|---|---|---|---|
-| Surya OCR 2.5 (Datalab) | 689M | 85.9 OmniParseBench; 83.7 % olmOCR-bench | OpenRAIL-M | Layout, orden de lectura, tablas HTML, 91 idiomas |
-| Surya 2 (Datalab) | no disponible | no disponible | no disponible | 1.7x más lento que 2.5; necesario para geometría de tablas |
-| Chandra (Datalab) | no disponible | no disponible | no disponible | Modelo de mayor precisión de Datalab, con variantes en su plataforma gestionada |
-| olmOCR (Ai2) | no disponible | benchmark propio (olmOCR-bench) usado por Surya | no disponible | Competidor de referencia en OCR documental |
+No se dispone en la información proporcionada de datos numéricos de modelos competidores de la misma categoría (por ejemplo, otros VLM de OCR como olmOCR o similares) para establecer una comparación cuantitativa rigurosa. La comparación con Surya 2 se limita a la mejora de throughput indicada por el autor.
 
 ## Limitaciones y advertencias
 
-- La geometría de filas y columnas en tablas requiere un checkpoint de Surya 2; Surya 2.5 genera las tablas en HTML pero no la geometría completa, según indica el propio autor.
-- La licencia OpenRAIL-M incluye restricciones de uso (open responsible AI license); conviene revisar el archivo LICENSE antes de un despliegue comercial, aunque el código asociado es Apache-2.0.
-- La precisión multilingüe (74.9 % en 91 idiomas) deja margen de error, especialmente en idiomas de baja dotación o con escrituras complejas; no hay desglose por idioma.
-- El texto manuscrito y documentos degradados (periódicos históricos) pueden seguir produciendo errores de transcripción; se recomienda usar los modelos auxiliares de detección de errores en producción.
-- No hay datos publicados sobre tasas de alucinación ni sobre el comportamiento ante documentos fuera de distribución.
-- La longitud de contexto y las cuantizaciones disponibles no están documentadas en la model card.
-- Los benchmarks (OmniParseBench, olmOCR-bench) proceden del propio autor o de conjuntos donde el autor ha evaluado; conviene validar con datos propios antes de decisiones de producción.
+- No se documentan sesgos conocidos del modelo en la información disponible; al entrenarse sobre documentos, puede heredar sesgos de representación de los corpus utilizados.
+- Riesgo de alucinación inherente a los modelos generativos: en regiones de baja calidad, texto manuscrito o tablas complejas puede generar contenido plausible pero incorrecto, por lo que se recomienda validación en flujos críticos.
+- La longitud de contexto no está publicada, lo que dificulta planificar el procesamiento de páginas muy densas o de documentos de varias páginas en una sola pasada.
+- Cobertura lingüística limitada a 15 idiomas declarados; el rendimiento en idiomas no listados no está garantizado.
+- Licencia OpenRAIL-M: permite uso comercial pero impone restricciones de uso (cláusulas de uso responsable); es necesario revisar el archivo LICENSE antes de integrarlo en productos. El código de `surya-ocr` es Apache 2.0, pero los pesos no.
+- El despliegue requiere un servidor de inferencia externo (vLLM, llama.cpp o MLX); no es un paquete autónomo con backend ML embebido, lo que añade complejidad operativa.
+- No se documentan garantías de precisión para documentos con resoluciones inferiores a las de referencia (192 DPI) ni para imágenes degradadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/datalab-to/surya-ocr-2.5
-- Benchmark OmniParseBench: https://huggingface.co/datasets/datalab-to/omni_parse_bench
-- Benchmark olmOCR-bench: https://huggingface.co/datasets/allenai/olmOCR-bench
-- Web de Datalab: https://www.datalab.to
-- Documentación: https://documentation.datalab.to
+- Página principal de Datalab: https://www.datalab.to
+- Documentación: https://docs.datalab.to
 - Playground público: https://www.datalab.to/playground
-- Repositorio de Chandra (modelo hermano): https://github.com/datalab-to/chandra
-- Discord de la comunidad: https://discord.gg/KuZwXNGnfH
-- Precios de la plataforma gestionada: https://www.datalab.to/pricing
+- Comunidad en Slack: https://www.datalab.to/community
+- Precios y licencias: https://www.datalab.to/pricing
+- Dataset OmniParseBench: https://huggingface.co/datasets/datalab-to/omni_parse_bench
+- Dataset olmOCR-bench: https://huggingface.co/datasets/allenai/olmOCR-bench
+- Dataset ParseBench: https://huggingface.co/datasets/llamaindex/ParseBench
+- Repositorio de Chandra: https://github.com/datalab-to/chandra

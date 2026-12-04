@@ -5,14 +5,14 @@
   "author": "sammlapp",
   "url": "https://huggingface.co/sammlapp/BirdNET-v3.0",
   "created_at": "2026-12-03T22:44:24.000Z",
-  "updated_at": "2026-12-03T22:44:24.000Z",
+  "updated_at": "2026-12-03T23:21:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "license:apache-2.0",
+    "onnx",
     "region:us"
   ],
   "likes": 0,
@@ -20,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 598509249,
+  "storage_human": "599 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

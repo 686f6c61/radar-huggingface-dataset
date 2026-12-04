@@ -19,8 +19,6 @@
     "gguf",
     "vi",
     "en",
-    "base_model:vnbot-ai/VNBot-MotaZ-27B",
-    "base_model:quantized:vnbot-ai/VNBot-MotaZ-27B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

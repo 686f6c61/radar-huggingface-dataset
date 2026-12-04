@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "poskyin/beto-qa-historia-es-onnx-int8",
+  "slug": "poskyin-beto-qa-historia-es-onnx-int8",
+  "author": "poskyin",
+  "url": "https://huggingface.co/poskyin/beto-qa-historia-es-onnx-int8",
+  "created_at": "2026-12-04T12:12:11.000Z",
+  "updated_at": "2026-12-04T12:16:49.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "question-answering",
+  "library": "onnx",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "onnx",
+    "bert",
+    "historia",
+    "extractive-qa",
+    "spanish",
+    "int8",
+    "question-answering",
+    "es",
+    "dataset:avacaondata/sqac_fixed",
+    "base_model:poskyin/beto-qa-historia-es",
+    "base_model:quantized:poskyin/beto-qa-historia-es",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 110684539,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": "poskyin/beto-qa-historia-es",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

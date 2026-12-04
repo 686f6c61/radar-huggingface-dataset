@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-PI64K-V-GGUF es una cuantizacion GGUF de precision mixta, guiada por importance matrix, del modelo Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario JohnAKuntz. Su proposito es empaquetar un modelo MoE disperso de vision de 35.500 millones de parametros totales (3.000 millones activos) en unos 12,5 GB, de modo que quepa y funcione a 65.536 tokens de contexto en una Raspberry Pi 5 de 16 GB con el escritorio completo de Raspberry Pi OS y la aplicacion Hermes en marcha. No es un modelo nuevo, sino una receta de cuantizacion orientada a hardware de borde.
+Qwen3.6-35B-A3B-PI64K-V-GGUF es una cuantización GGUF mixta de precisión guiada por imatrix del modelo Qwen3.6-35B-A3B de Qwen (Alibaba), publicada por el usuario JohnAKuntz. El objetivo declarado es ejecutar un modelo MoE disperso con capacidades de visión en una Raspberry Pi 5 de 16 GB con el escritorio completo de Raspberry Pi OS y la aplicación Hermes, sobre llama.cpp y Ollama actuales. Incluye el proyector de visión y una ventana de contexto fijada en 65.536 tokens mediante un Modelfile.
 
-El modelo base combina una arquitectura hibrida de atencion lineal (Gated DeltaNet) con mezcla de expertos: solo 10 de sus 40 capas almacenan cache KV, lo que reduce el coste de memoria del contexto a 520 MiB con K=q8_0 y V=q4_0 a 64K. Esa es la razon tecnica por la que un contexto de 64K cabe en una placa de 16 GB, algo imposible con un transformer de atencion completa de esta clase. El autor declara 262K de contexto nativo en el modelo original y soporte de vision, tool calling y modo thinking.
+El modelo base es un transformer híbrido con atención lineal (Gated DeltaNet) y mezcla de expertos: 34.660.610.688 parámetros totales según safetensors, con aproximadamente 3B parámetros activos por token. Solo 10 de las 40 capas almacenan caché KV, lo que reduce el coste de contexto a 520 MiB a 64K con K=q8_0/V=q4_0, frente a los 3+ GiB de un modelo de atención completa equivalente. Esa es la razón técnica por la que 64K de contexto caben en una placa de 16 GB.
 
-La relevancia de esta ficha es doble: documenta una tecnica concreta de cuantizacion por capas con imatrix y ranking de importancia por tensor, y ofrece mediciones reales de rendimiento en CPU (i5-6600K) y estimaciones para Raspberry Pi 5. La licencia Apache-2.0 del modelo base se mantiene, y el repositorio incluye tambien el proyector de vision en Q8_0.
+La relevancia actual reside en que combina visión de documentos y GUI, uso agéntico de herramientas y razonamiento en un paquete que corre en hardware de borde. Según la model card, el modelo base obtiene SWE-bench Verified 73,4, Terminal-Bench 51,5, GPQA 86,0, MMMU 77,4 y ScreenSpot 92,9 en fp16. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con mezcla de expertos (MoE) y atencion lineal Gated DeltaNet; 40 capas, de las cuales solo 10 cachean KV |
-| Parametros totales | 35.505.251.456 (35,5 B) |
-| Parametros activos | 3 B (aproximado, segun el nombre A3B y la model card) |
-| Longitud de contexto | 65.536 tokens en esta build; 262K nativo en el modelo base |
-| Tipos de cuantizacion | GGUF de precision mixta: IQ2_S, IQ2_XS, Q4_K, Q5_K, Q6_K, Q8_0, normas en F32; media de 2,83 bpw |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer MoE híbrido con atención lineal Gated DeltaNet (10 de 40 capas con caché KV) y capa MTP (multi-token prediction) |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 65.536 tokens en esta build (262K nativos en el modelo base) |
+| Tipos de cuantizacion | IQ2_S mixta con expertos IQ2_XS e IQ3_XXS según tensor; media de 2,83 bpw; proyector de visión en Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp y Ollama); dos ficheros: modelo de 12,5 GB y proyector de vision mmproj Q8_0 de 586 MB |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un transformer con mezcla de expertos de 40 capas y 256 expertos enrutados por capa, con un experto compartido siempre activo de 0,13 B de parametros. La innovacion estructural es la atencion hibrida Gated DeltaNet: solo 10 de las 40 capas mantienen cache KV, y el resto usa estado recurrente, lo que reduce drasticamente la memoria necesaria para contextos largos. El modelo incluye ademas una capa MTP (multi-token prediction) para decodificacion especulativa, que en esta build se conserva pero se desactiva por defecto.
+El modelo base Qwen3.6-35B-A3B emplea una arquitectura de mezcla de expertos con atención híbrida: capas de atención lineal Gated DeltaNet combinadas con capas de atención convencional, de modo que solo una cuarta parte de las capas mantiene estado KV persistente. El estado recurrente de DeltaNet añade 0,06 GiB adicionales. Incluye además una capa de predicción multi-token (MTP) que actúa como borrador para decodificación especulativa.
 
-Esta publicacion no entrena el modelo: parte del Q8_0 oficial de Qwen y aplica una cuantizacion guiada por una importance matrix de calibracion de unsloth (76 fragmentos). El reparto es asimetrico por clase de tensor: los 32,2 B de expertos enrutados van a IQ2_S (113 tensores) e IQ2_XS (7 tensores, elegidos por ranking de importancia) a 2,60 bpw; atencion y capas GDN/SSM a Q4_K/Q5_K/Q6_K/Q8_0 a 4,88 bpw; embeddings y cabeza de salida a Q6_K/Q5_K a 6,03 bpw; el experto compartido a Q8_0 a 8,42 bpw; y la capa MTP a Q4_K a 4,5 bpw. El autor indica cero fallbacks en el proceso.
+Esta publicación concreta no reentrena el modelo: parte del Q8_0 oficial y aplica cuantización mixta guiada por una imatrix de calibración de unsloth, con un esquema de clases siempre activas. Los expertos enrutados usan IQ2_S en 113 tensores e IQ2_XS en 7, con un suelo de 2,06 bpw. La build hermana PI32K-Q poda la capa MTP y sube 27 tensores de expertos a IQ3_XXS, pero requiere poner a cero el flag `qwen35moe.nextn_predict_layers`, ya que dejarlo colgando corrompe la recuperación de largo alcance (el test needle a 16K devolvía `BLUE-Harbors-7319` en lugar de `BLUE-HARBOR-7319`). No se dispone de detalles sobre el dataset de entrenamiento original, el volumen de tokens ni las fases de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con modo thinking activado por defecto (se desactiva con `enable_thinking: false` para modo instruct rapido).
-- Vision: comprension de graficos, documentos y tablas densas mediante el proyector mmproj Q8_0 incluido; el autor verifico 3 de 3 pruebas de vision (grafico, hechos de documento, OCR de tabla densa).
-- Tool calling y function calling, segun los tags y la model card.
-- Uso agentico y razonamiento multi-paso, respaldado por sus resultados declarados en SWE-bench Verified y Terminal-Bench.
-- Interaccion con interfaces graficas (ScreenSpot), util para agentes que operan GUIs.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- API compatible con OpenAI a traves de llama-server (`/v1/chat/completions`) y soporte de imagenes en base64.
+- Generación de texto conversacional multi-turno con modo thinking activado por defecto (se desactiva con `enable_thinking: false` para modo instruct rápido).
+- Razonamiento de varios pasos y uso agéntico de herramientas (tool calling / function calling).
+- Codificación agéntica: resolución de issues y tareas de terminal según los resultados declarados del modelo base (SWE-bench Verified 73,4; Terminal-Bench 51,5).
+- Visión: comprensión de documentos (OmniDocBench 80,2), interfaces gráficas (ScreenSpot 92,9) y preguntas multimodales (MMMU 77,4; MMMU-Pro 69,9), mediante el proyector mmproj incluido.
+- Recuperación de información en contexto largo: needle a 16K verificado exacto en esta build.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de escritorio en Raspberry Pi 5: el modelo corre junto al escritorio de Raspberry Pi OS y la aplicacion Hermes, sirviendo contexto de 64K para sesiones largas de agente sin salir de la placa. Es adecuado porque el KV cache a 64K ocupa solo 520 MiB y el total del servidor ronda 12,9 GiB.
-- Asistente documental con vision en el borde: con el proyector mmproj puede leer graficos, documentos y tablas densas desde imagenes enviadas por la API, util en entornos sin conectividad a la nube.
-- Automatizacion de tareas de codigo en local: sus puntuaciones declaradas en SWE-bench Verified (73,4) y Terminal-Bench (51,5) lo hacen apto para agentes que editan repositorios y ejecutan comandos en terminal, integrable mediante tool calling.
-- Analisis de capturas de pantalla y GUIs: ScreenSpot 92,9 declarado permite construir agentes que localizan elementos de interfaz para automatizar flujos de escritorio.
-- Servidor OpenAI-compatible en red local: llama-server expone `/v1/chat/completions` en el puerto 8080, de modo que varias aplicaciones de una red domestica o de laboratorio pueden consumir el modelo sin GPU.
-- Prototipado y evaluacion de cuantizaciones de baja precision: el repositorio documenta la receta por capas y las mediciones de calidad (MMLU-200 al 81,0% frente a 80,5% de la referencia IQ2_M de unsloth, con McNemar p=1,000), lo que sirve como base para reproducir o ajustar el esquema.
-- Despliegue educativo o de laboratorio con presupuesto minimo: permite experimentar con un MoE de vision de 35 B en hardware de menos de 100 euros de coste de placa, a unos 5 tok/s estimados de generacion.
+- Asistente de escritorio en Raspberry Pi 5: el modelo corre junto al escritorio completo y la app Hermes con un presupuesto de ~12,9 GiB de servidor y ~2,2 GiB para el SO y Electron, dejando ~0,5 GiB de margen. Adecuado para un asistente local siempre encendido sin dependencia de la nube.
+- Automatización de GUI y soporte remoto: con ScreenSpot 92,9 y entrada de imágenes, puede interpretar capturas de pantalla y guiar o ejecutar flujos sobre interfaces de escritorio, útil en entornos de borde o sin conectividad.
+- Procesamiento de documentos in situ: OmniDocBench 80,2 y contexto de 64K permiten extraer y resumir información de PDFs y formularios escaneados en el propio dispositivo, sin enviar datos sensibles a terceros.
+- Agente de codificación en terminal: Terminal-Bench 51,5 y SWE-bench 73,4 lo hacen apto para tareas de parcheo de repositorios y ejecución de comandos en pipelines ligeros, con tool calling para invocar el shell.
+- Atención al cliente con contexto largo: la ventana de 65.536 tokens y la caché KV reducida (520 MiB) permiten mantener historiales extensos de conversación en hardware modesto, con degradación gradual bajo presión de memoria en lugar de OOM.
+- Despliegue en flotas de dispositivos de bajo consumo: el formato GGUF y los ~5 tok/s esperados en Pi 5 (ancla de 5,0-5,5 tok/s a ~2,7 bpw) permiten distribuir el mismo modelo a muchos nodos de borde con Ollama y un Modelfile que fija `num_ctx 65536`.
+- Prototipado de visión y agentes en local: investigadores pueden validar pipelines multimodales y agénticos en un equipo de 16 GB antes de escalar a GPU, usando el mismo GGUF con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para el modelo base (puntuaciones de model card en fp16) y mediciones propias de esta build en un i5-6600K con llama.cpp v1.1.0-dev:
+Resultados declarados en la model card para esta build y el modelo base:
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| SWE-bench Verified | 73,4 | Modelo base, fp16 (declarado) |
-| Terminal-Bench | 51,5 | Modelo base, fp16 (declarado) |
-| GPQA | 86,0 | Modelo base, fp16 (declarado) |
-| MMMU | 77,4 | Modelo base, fp16 (declarado) |
-| MMMU-Pro | 69,9 | Modelo base, fp16 (declarado) |
-| OmniDocBench | 80,2 | Modelo base, fp16 (declarado) |
-| ScreenSpot | 92,9 | Modelo base, fp16 (declarado) |
-| MMLU-200 (greedy, thinking off) | 81,0% (162/200) | Esta build GGUF, i5-6600K |
-| MMLU-200, referencia unsloth UD-IQ2_M | 80,5% | Referencia de 11,9 GB; paridad estadistica, McNemar p=1,000 |
-| Pruebas de vision (grafico, documento, tabla) | 3/3 superadas | Esta build GGUF |
-| Needle-in-haystack a 16K, profundidad 0,5 | Encontrado (frase exacta) | KV K=q8_0 / V=q4_0 |
-| Generacion | 9,7-10,4 tok/s | i5-6600K; ~5 tok/s estimado en Pi 5 |
-| Prefill | 21,7 tok/s | i5-6600K; ~11-14 tok/s estimado en Pi 5 |
-| Decodificacion especulativa MTP | Aceptacion 0,42, mas lenta (7,1 frente a 9,7 tok/s) | Desactivada por defecto |
+| Benchmark | Modelo base (fp16, model card) | PI64K-V (IQ2_S) | PI32K-Q (IQ3_XXS) |
+|---|---|---|---|
+| MMLU-200 | no disponible | 81,0% | 80,0% (McNemar p=0,688 frente a PI64K) |
+| SWE-bench Verified | 73,4 | no disponible | no disponible |
+| Terminal-Bench | 51,5 | no disponible | no disponible |
+| GPQA | 86,0 | no disponible | no disponible |
+| MMMU | 77,4 | no disponible | no disponible |
+| MMMU-Pro | 69,9 | no disponible | no disponible |
+| OmniDocBench | 80,2 | no disponible | no disponible |
+| ScreenSpot | 92,9 | no disponible | no disponible |
+| Sondas de visión | no disponible | 3/3 | 2/3 (dos fallos menores de OCR) |
+| Needle 16K | no disponible | encontrado exacto | encontrado exacto (tras corregir metadatos) |
 
-Comparaciones declaradas por el autor: MiniCPM-V-4.7-35B-A3B en IQ2_S produce texto incoherente a ese regimen (1,0% en el mismo set MMLU) y su cuantizacion oficial mas pequena (15,6 GB IQ3_XS) no cabe en la placa; Gemma-4-26B-A4B rinde ~3,2 tok/s en Pi 5 con SWE-bench 17,4 y un KV de 3,3 GiB a 64K.
+Velocidad medida en host i5-6600K: 9,7-10,4 tok/s para PI64K-V y 10,2 tok/s para PI32K-Q. En Raspberry Pi 5 se esperan ~5 tok/s de generación según el ancla de ByteShape (5,0-5,5 tok/s a ~2,7 bpw).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 12,9 GiB de RSS estable para el servidor completo a 64K (11,7 GiB de pesos en mmap, 0,52 GiB de KV, 0,06 GiB de estado recurrente, ~0,1 GiB de buffers de computo y 0,55 GiB de proyector de vision). Medido entre 12,5 y 13,0 GiB en el equipo de compilacion, con hasta 1,0 GiB transitorio al codificar imagenes grandes.
-- Memoria del sistema: con escritorio de Raspberry Pi OS y Hermes (Electron) se suman ~2,2 GiB, dejando ~0,5 GiB de margen en una placa de 16 GB. Se recomienda `MALLOC_ARENA_MAX=2` en sesiones de agente largas.
-- GPU recomendadas: no disponibles en la informacion proporcionada; las mediciones son en CPU (i5-6600K) y en Raspberry Pi 5.
-- GPU de consumo: el autor no documenta pruebas en GPU; el objetivo declarado es CPU y placas de borde.
-- Opciones de despliegue: llama.cpp (llama-server, master actual) y Ollama 0.40 o superior con un Modelfile de dos `FROM` (modelo y mmproj). Parametros clave: `--ctx-size 65536 --parallel 1 --threads 4 --threads-batch 4 --batch-size 512 --ubatch-size 256 --flash-attn on --cache-type-k q8_0 --cache-type-v q4_0 --no-repack --ctx-checkpoints 0 --jinja --image-min-tokens 1024`. En Ollama, definir `OLLAMA_KV_CACHE_TYPE=q4_0`.
-- Latencia y throughput: 9,7-10,4 tok/s de generacion y 21,7 tok/s de prefill en i5-6600K; en Raspberry Pi 5 se estiman ~5 tok/s de generacion y 11-14 tok/s de prefill, con un prefill de 64K que tarda minutos y hace recomendable el cache de prompts.
+- VRAM/RAM estimada: ~12,9 GiB de servidor a 64K (11,7 de pesos, 0,52 de KV, 0,06 de estado DeltaNet, ~0,1 de buffers de cómputo, 0,55 de proyector de visión) y ~12,7 GiB a 32K.
+- Hardware objetivo: Raspberry Pi 5 de 16 GB con escritorio completo; funciona con mmap y el kernel expulsa páginas limpias bajo presión en lugar de matar el proceso por OOM.
+- GPU: no se especifican requisitos de GPU en la información; el diseño está orientado a CPU/edge. Con 34,7B parámetros totales, la inferencia en GPU consumer requeriría descarga de expertos a RAM.
+- Cabe en consumer GPU: no disponible (no se documenta en la información proporcionada).
+- Despliegue: llama.cpp (script `run-pi.sh` con `CTX=65536` y `MMPROJ`), Ollama (Modelfile con `num_ctx 65536`, o `ollama run hf.co/JohnAKuntz/Qwen3.6-35B-A3B-PI64K-V-GGUF:IQ2_S` con contexto por defecto), y endpoints compatibles.
+- Latencia y throughput: ~5 tok/s esperados en Pi 5; 9,7-10,4 tok/s en i5-6600K. Se recomienda `MALLOC_ARENA_MAX=2` para sesiones agénticas largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad en 16 GB |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad en ~12 GB |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-PI64K-V (esta build) | 35,5 B totales, 3 B activos | 64K en esta build; 262K nativo | MMLU-200 81,0%; SWE-bench 73,4; MMMU 77,4 (base fp16) | Apache-2.0 | Si, ~12,9 GiB con escritorio |
-| MiniCPM-V-4.7-35B-A3B (IQ2_S) | 35 B clase A3B | No disponible | 1,0% en MMLU-200 a ese bitrate segun el autor | No disponible | No: la cuantizacion oficial menor (15,6 GB IQ3_XS) no cabe |
-| Gemma-4-26B-A4B | 26 B clase A4B | No disponible | SWE-bench 17,4; ~3,2 tok/s en Pi 5 | No disponible | Si, pero con KV de 3,3 GiB a 64K y menor capacidad agentica |
-| Qwen3.6-35B-A3B (Q8_0 oficial) | 35,5 B totales, 3 B activos | 262K nativo | Referencia de calidad completa | Apache-2.0 | No: tamano muy superior a 16 GB |
+| Qwen3.6-35B-A3B (esta build) | 34,7B totales, ~3B activos | 64K (262K nativos) | SWE-bench 73,4; MMMU 77,4; ScreenSpot 92,9 | Apache-2.0 | Sí, IQ2_S 12,5 GB con visión |
+| MiniCPM-V-4.7-35B-A3B | 35B, A3B | no disponible | Mejores puntuaciones de visión en papel | no disponible | No: IQ2_S emite texto incoherente (1,0% en MMLU-200, 195/200 sin parsear); la cuantización oficial mínima IQ3_XS ocupa 15,6 GB |
+| Gemma-4-26B-A4B | 26B, A4B | no disponible | SWE-bench 17,4; ~3,2 tok/s en Pi 5; 3,3 GiB de KV a 64K | no disponible | Sí, pero codificación agéntica débil |
+| Ornith-1.5-35B-A3B | 35B, A3B | no disponible | Mejores puntuaciones agénticas de la familia qwen35moe; sin benchmarks de visión publicados | no disponible | no disponible |
+| Inkling-2-Mini | no disponible | no disponible | Líder agéntico, ~2,7 veces más lento por token | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,83 bpw media degrada la calidad respecto al modelo base en fp16; los benchmarks de SWE-bench, GPQA, MMMU y ScreenSpot son del modelo base y no de esta build.
-- El autor solo aporta una medicion de calidad propia (MMLU-200, 200 items) y tres pruebas de vision; no hay evaluacion exhaustiva de esta cuantizacion en tareas agenticas o de codigo.
-- La decodificacion especulativa MTP esta desactivada por defecto porque en CPU resulta mas lenta (aceptacion 0,42); no debe activarse `draft_num_predict` en Ollama.
-- El rendimiento en Raspberry Pi 5 es una estimacion (~5 tok/s), no una medicion publicada en la model card.
-- Con 64K de contexto el prefill tarda minutos en la placa; sin cache de prompts la experiencia interactiva se resiente.
-- `--parallel 1` es obligatorio en llama.cpp: cada slot multiplica la asignacion de KV y puede provocar falta de memoria.
-- El modelo puede alucinar, como cualquier LLM; no hay documentacion de sesgos especificos en la informacion proporcionada.
-- Idiomas soportados no documentados en esta ficha; conviene verificar el comportamiento en castellano antes de usarlo en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.6-35B-A3B; revisar la model card original para clausulas adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 27 de noviembre de 2026; es una publicacion reciente sin validacion comunitaria independiente.
-- Bajo presion de memoria el kernel expulsa paginas mmap y las vuelve a cargar, lo que degrada el rendimiento en lugar de matar el proceso, pero puede causar pausas perceptibles.
+- La cuantización IQ2_S degrada capacidades: MMLU-200 baja a 81,0% y las sondas de visión quedan en 3/3, pero no hay medición de SWE-bench ni MMMU sobre esta build, por lo que el rendimiento agéntico real puede diferir del fp16.
+- La build PI32K-Q requiere poner a cero `qwen35moe.nextn_predict_layers` tras podar la capa MTP; si se deja colgando, la recuperación de largo alcance se corrompe de forma silenciosa (pasa las evaluaciones de contexto corto).
+- El modo thinking está activado por defecto: sin `enable_thinking: false` aumenta la latencia y el consumo de tokens en tareas simples.
+- Bajo presión de memoria, el kernel expulsa páginas de pesos mapeadas y las vuelve a cargar, lo que provoca picos de latencia; el margen es de solo ~0,5 GiB a 64K con el escritorio activo.
+- Idiomas soportados no documentados en esta publicación; no se puede garantizar calidad multilingüe más allá de lo que ofrezca el modelo base.
+- Riesgo de alucinación y sesgos: no hay evaluación específica en la información proporcionada; aplican los del modelo base.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar los términos del modelo base Qwen3.6-35B-A3B y las dependencias de llama.cpp y Ollama.
+- El rendimiento de ~5 tok/s en Pi 5 limita su uso a tareas asíncronas o interactivas de baja frecuencia, no a generación de alto volumen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JohnAKuntz/Qwen3.6-35B-A3B-PI64K-V-GGUF
+- Hugging Face: https://huggingface.co/JohnAKuntz/Qwen3.6-35B-A3B-PI64K-V-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Calibracion de unsloth citada por el autor: no disponible como enlace directo en la informacion proporcionada
-- llama.cpp: no disponible como enlace directo en la informacion proporcionada
-- Ollama: no disponible como enlace directo en la informacion proporcionada
-- Hermes desktop: no disponible como enlace directo en la informacion proporcionada
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- Repositorio de calibración imatrix (unsloth): no disponible en la información proporcionada
+- Referencia de rendimiento en Raspberry Pi 5 (ByteShape): no disponible en la información proporcionada

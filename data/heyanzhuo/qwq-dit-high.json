@@ -5,7 +5,7 @@
   "author": "heyanzhuo",
   "url": "https://huggingface.co/heyanzhuo/qwq-dit-high",
   "created_at": "2026-12-04T01:35:54.000Z",
-  "updated_at": "2026-12-04T01:38:27.000Z",
+  "updated_at": "2026-12-04T07:07:17.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -23,8 +23,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1176933598,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 2185251758,
+  "storage_human": "2.2 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "heyanzhuo/Legit-DiT",
+  "renamed_at": "2026-12-04T08:02:51.441Z",
   "benchmarks": [],
   "sources": []
 }

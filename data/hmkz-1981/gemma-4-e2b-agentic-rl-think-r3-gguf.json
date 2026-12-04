@@ -22,6 +22,8 @@
     "instruction-following",
     "ja",
     "en",
+    "base_model:hmkz-1981/gemma-4-e2b-agentic-rl-think-r3",
+    "base_model:quantized:hmkz-1981/gemma-4-e2b-agentic-rl-think-r3",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

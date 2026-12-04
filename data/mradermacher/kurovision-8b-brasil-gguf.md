@@ -2,49 +2,50 @@
 
 ## Resumen
 
-KuroVision-8B-Brasil-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo KuroVision-8B-Brasil, publicado por el usuario mradermacher a partir del modelo original de engenho-ai. El repositorio contiene unicamente los pesos convertidos y cuantizados, no el modelo base ni su documentacion tecnica, por lo que la mayor parte de las especificaciones del modelo original no estan disponibles en la informacion proporcionada.
+KuroVision-8B-Brasil es un modelo de lenguaje y vision de 8.190.735.360 parametros (aproximadamente 8,2 mil millones) desarrollado por engenho-ai dentro de la denominada "linha-kuro". El modelo esta especializado en tareas de vision-language, con un enfasis declarado en OCR para el portugues de Brasil y en su uso como agente de interfaces graficas (GUI agent). Esta ficha describe la version cuantizada en formato GGUF publicada por mradermacher, que facilita la ejecucion local del modelo mediante llama.cpp y herramientas compatibles.
 
-El modelo base cuenta con 8.190.735.360 parametros (aproximadamente 8,2 mil millones), lo que lo situa en la categoria de modelos de tamano medio aptos para inferencia en GPU de consumo con cuantizaciones agresivas. La denominacion "Vision" en el nombre sugiere capacidades multimodales, y el sufijo "Brasil" apunta a un ajuste orientado al portugues de Brasil, aunque ninguno de estos extremos puede confirmarse con los datos disponibles.
+La relevancia de esta publicacion radica en que traslada un modelo multimodal de 8B a formatos ligeros (desde 3,4 GB en Q2_K hasta 16,5 GB en f16) que caben en GPUs de consumo, manteniendo los ficheros mmproj necesarios para el procesamiento de imagenes. El modelo base esta publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas.
 
-La relevancia de esta ficha es practica: permite desplegar el modelo con llama.cpp u otros runners compatibles con GGUF sin necesidad de convertir pesos desde safetensors. El repositorio ocupa 54,1 GB e incluye 11 variantes de cuantizacion, desde Q2_K hasta F16, lo que cubre desde escenarios con VRAM muy limitada hasta inferencia practicamente sin perdida.
+No se dispone de informacion publica sobre la longitud de contexto, la composicion del dataset de entrenamiento ni los resultados de benchmarks en la informacion proporcionada. Los datos tecnicos disponibles se limitan a los parametros totales, la licencia, los idiomas declarados (portugues e ingles) y el listado de cuantizaciones generadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere componentes multimodales, sin confirmar) |
-| Parametros totales | 8.190.735.360 (8,2 B) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | no disponible (modelo vision-language basado en transformers) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible (el sufijo "Brasil" sugiere portugues de Brasil, sin confirmar) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | portugues (pt) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. El unico dato estructural cierto es el numero de parametros (8,2 B) y el hecho de que mradermacher ha generado cuantizaciones estaticas a partir de los pesos en safetensors del repositorio engenho-ai/KuroVision-8B-Brasil, con el pipeline de conversion `hf` a GGUF. Los metadatos de la model card indican `output_tensor_quantised: 1`, es decir, los tensores de salida tambien se cuantizan, y no consta que se haya omitido el proyector multimodal (`skip_mmproj` vacio), lo que deja abierta la posibilidad de que las cuantizaciones conserven componentes de vision.
+La informacion disponible no detalla la arquitectura interna del modelo base engenho-ai/KuroVision-8B-Brasil. Por el nombre, el tamano (8B) y las etiquetas de la model card, se trata de un modelo vision-language que combina un codificador visual con un modelo de lenguaje, empaquetado en formato GGUF junto con un fichero mmproj que contiene los pesos del proyector multimodal. El repositorio cuantizado incluye dos variantes del mmproj (Q8_0 de 0,9 GB y f16 de 1,3 GB), lo que confirma la presencia de una torre de vision separada.
 
-No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda pendiente de la documentacion del modelo original.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card del repositorio cuantizado se limita a describir el proceso de cuantizacion estatica (quantize_version 2, convert_type hf) y a listar los ficheros generados.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Posible soporte multimodal: el nombre "Vision" sugiere entrada de imagenes, pero no se confirma en la informacion disponible.
-- Posible especializacion en portugues de Brasil: el sufijo "Brasil" lo sugiere, sin verificacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en portugues e ingles.
+- Procesamiento de imagenes y comprension visual (vision-language).
+- OCR especializado en documentos y texto en portugues de Brasil.
+- Uso como agente de interfaces graficas (GUI agent), segun las etiquetas del modelo.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs de inferencia.
+- Formato conversacional (tag conversational) para dialogos multi-turno.
+- No se dispone de informacion sobre soporte de tool calling, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 8,2 B en GPUs con 6-8 GB de VRAM mediante llama.cpp u Ollama, sin depender de servicios en la nube.
-- Prototipado de asistentes conversacionales en portugues: si se confirma la especializacion en portugues de Brasil, el modelo serviria para construir chatbots de atencion al cliente en ese idioma con un coste de inferencia bajo.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 11 variantes, lo que permite medir la degradacion de calidad entre Q2_K y F16 sobre el mismo modelo base en tareas de generacion y razonamiento.
-- Integracion en pipelines de CI/CD para pruebas de regresion: al ser GGUF, se puede cargar en runners ligeros y ejecutar baterias de prompts fijos para detectar cambios de comportamiento entre versiones.
-- Investigacion sobre modelos pequenos especializados por region o idioma: el modelo sirve como caso de estudio de ajuste regional ("Brasil") sobre una base de 8 B.
-- Experimentacion multimodal en entornos con recursos limitados: si las cuantizaciones conservan el proyector de vision, seria un candidato para tareas de descripcion de imagenes en hardware modesto, pendiente de verificacion.
+- Digitalizacion de documentos brasilenos: el modelo puede extraer texto de facturas, formularios y documentos escaneados en portugues de Brasil gracias a su especializacion en OCR, procesando la imagen y devolviendo el contenido estructurado.
+- Automatizacion de tareas de escritorio: como GUI agent, puede interpretar capturas de pantalla e identificar elementos de interfaz para guiar flujos de automatizacion en aplicaciones de escritorio.
+- Atencion al cliente en portugues: al ser conversacional y bilingue, puede gestionar dialogos multi-turno con usuarios brasilenos, aunque la longitud de contexto no esta documentada.
+- Analisis de imagenes con texto: util para moderacion de contenido o extraccion de informacion de capturas, carteles y fotografias que contengan texto en portugues.
+- Asistencia a personas con discapacidad visual: descripcion de imagenes y lectura de texto en pantalla en portugues, desplegado localmente con llama.cpp.
+- Prototipado en entornos con recursos limitados: las cuantizaciones Q4_K_S (4,9 GB) y Q4_K_M (5,1 GB) permiten ejecutar el modelo en GPUs de consumo para pruebas de concepto de vision-language sin infraestructura cloud.
+- Investigacion en OCR multilingue: como punto de partida para experimentos de reconocimiento de texto en portugues frente a otros modelos multimodales.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (8,2 B de parametros, calculo orientativo):
-  - Q2_K: en torno a 3,5-4 GB.
-  - Q4_K_M / IQ4_XS: en torno a 5-6 GB.
-  - Q6_K: en torno a 7 GB.
-  - Q8_0: en torno a 9 GB.
-  - F16: en torno a 16-17 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100 o H100 solo si se necesita throughput elevado o F16 con contexto largo.
-- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB con Q4_K_S hasta una RTX 4090 con Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa generalizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 4 y 5 GB con Q4_K_S o Q4_K_M (mas el mmproj Q8_0 de 0,9 GB); en torno a 9-10 GB con Q8_0; aproximadamente 17-18 GB con f16 incluyendo el proyector.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q5; RTX 4090 o A100 para Q8_0 y f16.
+- Cabe en GPU de consumo: si, con cuantizaciones Q2_K a Q5_K_M en tarjetas de 6-8 GB (Q2_K ocupa 3,4 GB), y con Q4_K_M en tarjetas de 8 GB o superiores.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; requiere cargar el fichero mmproj correspondiente para las funciones de vision. El modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KuroVision-8B-Brasil-GGUF | 8,2 B | no disponible | no disponible | GGUF | Cuantizaciones de un modelo de engenho-ai; sin benchmarks publicos |
-| Llama 3.1 8B Instruct | 8,0 B | 128 K | Llama 3.1 Community | safetensors, GGUF | Referencia de la categoria; ampliamente evaluado |
-| Qwen2.5 7B Instruct | 7,6 B | 128 K | Apache 2.0 | safetensors, GGUF | Buen rendimiento en codigo y multilingue |
-| Mistral 7B Instruct v0.3 | 7,2 B | 32 K | Apache 2.0 | safetensors, GGUF | Alternativa consolidada de tamano similar |
+| KuroVision-8B-Brasil (esta ficha) | 8,19B | no disponible | Apache 2.0 | GGUF, safetensors | Vision-language con OCR en portugues y GUI agent |
+| Alternativas de 7-8B vision-language | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-La comparacion es estructural: no existen datos de rendimiento del modelo analizado que permitan contrastar calidad frente a estas alternativas.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos concretos de la misma categoria. Se recomienda consultar el modelo base engenho-ai/KuroVision-8B-Brasil para obtener datos comparativos adicionales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre datos de entrenamiento, sesgos, contexto ni idiomas, lo que dificulta evaluar su idoneidad para produccion.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio original engenho-ai/KuroVision-8B-Brasil antes de desplegarlo.
-- Riesgo de alucinacion: inherente a los modelos generativos de 8 B; sin benchmarks no se puede acotar su magnitud.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan de forma notable la coherencia y el razonamiento; para uso real se recomienda Q4_K_M o superior.
-- El sufijo "Brasil" sugiere un ajuste regional que podria reducir el rendimiento en castellano o en otros idiomas; sin datos que lo confirmen.
-- Posible perdida de capacidades multimodales si el proceso de cuantizacion no preserva correctamente el proyector de vision; conviene verificar con pruebas propias.
-- Repositorio con 0 descargas y creado recientemente: no hay evidencia de uso en comunidad ni validacion independiente.
+- No se dispone de informacion sobre sesgos conocidos del modelo; al estar especializado en portugues de Brasil, su rendimiento en otros idiomas o variantes del portugues puede ser inferior.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 8B, especialmente en tareas de OCR con imagenes de baja calidad o texto manuscrito.
+- La longitud de contexto no esta documentada, lo que impide garantizar el rendimiento en conversaciones o documentos largos.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- La licencia Apache 2.0 permite uso comercial, pero se desconoce si el modelo base impone restricciones adicionales sobre los datos de entrenamiento o los pesos del codificador visual.
+- El modelo esta optimizado para portugues de Brasil; su uso en castellano no esta documentado ni garantizado.
+- No hay datos publicados de evaluacion que permitan estimar la fiabilidad en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/KuroVision-8B-Brasil-GGUF
-- Modelo original: https://huggingface.co/engenho-ai/KuroVision-8B-Brasil
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/engenho-ai/KuroVision-8B-Brasil
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/KuroVision-8B-Brasil-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#KuroVision-8B-Brasil-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

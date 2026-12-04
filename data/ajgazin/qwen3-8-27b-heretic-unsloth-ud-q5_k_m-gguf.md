@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF en formato Q5_K_M dinámico del modelo Qwen3.8-27B tras aplicar la técnica de abliteración "Heretic" (Magnitude-Preserving Orthogonal Ablation). El autor, ajgazin, parte del trabajo de llmfan46, que ya había producido una versión sin censura del modelo base de Qwen, y lo combina con la receta de cuantización dinámica v3.0 de Unsloth, que emplea una matriz de importancia y una distribución de tipos de tensor por capa. El resultado es un archivo de 18,4 GB que, según las mediciones del autor, presenta una divergencia KL menor frente al modelo de referencia que el Q5_K_M estático equivalente, a la vez que ocupa ligeramente menos espacio.
+Este repositorio no contiene un modelo entrenado desde cero, sino una cuantización GGUF dinámica de un derivado "abliterated" (sin censura) del Qwen3.8-27B. El autor, ajgazin, parte del BF16 de llmfan46 —que aplica una ablación ortogonal preservadora de magnitud (MPOA, variante Heretic v2.0.0.dev0) sobre el Qwen3.8-27B original de Alibaba— y lo recuantiza con el layout per-tensor de Unsloth Dynamic v3.0 y una importance matrix. El resultado son ficheros más pequeños y con menor divergencia KL que los K-quants estáticos equivalentes del repositorio fuente.
 
-El modelo base Qwen3.8-27B es un modelo de lenguaje multimodal (visión y texto) con 27 320 millones de parámetros, una ventana de contexto nativa de 256 000 tokens y licencia Apache-2.0. Esta versión cuantizada conserva los 15 tensores de predicción multi-token (MTP) y el proyector de visión en un archivo separado opcional. La relevancia de esta ficha radica en que ofrece una alternativa de alta fidelidad para quienes necesitan ejecutar un modelo sin filtros de seguridad en hardware local, con una calidad de cuantización superior a la de los quants estáticos convencionales.
+El modelo subyacente es un transformer denso de 27.320.697.856 parámetros (unos 27,3 mil millones), multimodal nativo (visión-lenguaje) con 15 tensores MTP (multi-token prediction) preservados y un proyector visual separado en `mmproj-BF16.gguf`. La licencia declarada es Apache-2.0, heredada del Qwen3.8-27B original.
+
+Su relevancia práctica es doble: por un lado, ofrece una vía de ejecución local en llama.cpp con calidad cercana al BF16 para GPUs de 24-32 GB; por otro, documenta de forma reproducible la metodología de cuantización dinámica (fichero `tensor_types.tsv`, regex ancladas, imatrix de Unsloth) y publica mediciones de divergencia KL que permiten comparar métodos de cuantización con rigor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), arquitectura interna no especificada en la informacion disponible |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | 256 000 tokens (nativo); en la practica se recomienda 8192 para este GGUF |
-| Tipos de cuantizacion | Q5_K_M dinamico (Unsloth recipe) con distribucion por tensor: 189xQ5_K, 160xQ6_K, 124xQ8_0, 19xIQ4_XS, 12xQ4_K, 2xIQ4_NL, 360xF32 |
+| Arquitectura | Transformer denso multimodal (visión-lenguaje) con MTP; derivado de Qwen3.8-27B |
+| Parametros totales | 27.320.697.856 (~27,3 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de uso emplean `-c 8192`) |
+| Tipos de cuantizacion | UD-Q4_K_XL, UD-Q5_K_M, UD-Q6_K_XL, UD-Q8_K_XL (layout dinámico per-tensor Unsloth v3.0 + imatrix) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); proyector visual en GGUF BF16 separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un modelo de lenguaje multimodal desarrollado por Qwen, con capacidades de vision (imagen y video) y razonamiento. No se dispone de detalles sobre su arquitectura interna (si es un transformer denso o con mezcla de expertos) ni sobre los datos de entrenamiento (numero de tokens, composicion del dataset, metodos de alineacion como RLHF o DPO). La informacion disponible se limita a la documentacion publica de Qwen, que indica una ventana de contexto de 256K y un rendimiento destacado en tareas de codificacion agente y chat.
+La arquitectura es la del Qwen3.8-27B: un transformer denso de ~27,3 B parámetros con capacidad multimodal nativa (el codificador visual reside en `mmproj-BF16.gguf` y es opcional para uso solo texto). El modelo incorpora 15 tensores de multi-token prediction (MTP), que en esta cuantización se preservan íntegramente. Sobre los pesos originales, llmfan46 aplicó una ablación MPOA (Magnitude-Preserving Orthogonal Ablation) en su variante Heretic v2.0.0.dev0, que elimina direcciones de rechazo del espacio de activaciones preservando la magnitud de los pesos; el proyector visual no se modifica.
 
-Sobre esta base, llmfan46 aplico la tecnica de abliteracion "Heretic" (v2.0.0.dev0), una variante de ablacion ortogonal que preserva la magnitud de los pesos. Esta tecnica elimina de forma selectiva las direcciones en el espacio de activaciones asociadas al comportamiento de rechazo ("refusal"), manteniendo intactas las capacidades generales del modelo. El resultado es un modelo "uncensored" que no filtra contenido sensible. Posteriormente, ajgazin realizo una requantizacion dinamica siguiendo la receta de Unsloth: utilizo la matriz de importancia publicada por Unsloth (calibrada sobre el modelo original no abliterado) y una tabla de tipos de tensor por capa copiada exactamente del GGUF dinamico de Unsloth. La cuantizacion se ejecuto con `llama-quantize --allow-requantize`, produciendo una distribucion de tipos de tensor identica a la de Unsloth (866/866 tensores, 0 discrepancias). Los 15 tensores MTP se conservan, y el proyector de vision no se ve afectado por la abliteracion ni por la cuantizacion.
+El trabajo de este repositorio es exclusivamente de cuantización: se usa `llama-quantize --allow-requantize` con la `imatrix_unsloth.gguf` publicada por Unsloth y un `--tensor-type-file` per-tensor generado a partir del GGUF de Unsloth del modelo original del mismo tamaño. El layout se verifica idéntico al de su homólogo Unsloth (866/866 tensores, 0 discrepancias de tipo). La imatrix se calibró sobre el modelo original no abliterated; el autor justifica su validez como proxy de importancia por la proximidad entre ambos. No se dispone de datos sobre el volumen o composición del dataset de entrenamiento original en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas, heredadas del modelo base Qwen3.8-27B.
-- Vision multimodal: soporta entrada de imagenes y video mediante el archivo `mmproj-BF16.gguf` (opcional, no incluido en el archivo principal).
-- Prediccion multi-token (MTP): los 15 tensores MTP estan preservados, lo que puede acelerar la inferencia en entornos compatibles.
-- Tool calling y function calling: probablemente soportado, dado que Qwen3.8 esta disenado para tareas agente, aunque no se confirma en la informacion proporcionada.
-- Razonamiento multi-paso y modo "thinking": el modelo base incluye un modo de pensamiento, y la model card recomienda parametros de muestreo especificos (temperature 1.0, top_p 0.95, top_k 20, min_p 0.0).
-- Ausencia de filtros de seguridad: el modelo ha sido abliterado, por lo que no rechaza contenido sensible, controvertido o inapropiado.
-- Capacidades multilingues: no confirmadas en la informacion disponible.
+- Generación de texto conversacional multi-turno en llama.cpp.
+- Razonamiento con modo "thinking" (la model card recomienda `temperature 1.0, top_p 0.95, top_k 20, min_p 0.0` para ese modo).
+- Entrada de imagen y vídeo mediante el proyector visual opcional `mmproj-BF16.gguf` y `llama-mtmd-cli`.
+- Predicción multi-token (MTP) con los 15 tensores preservados, lo que habilita decodificación especulativa en runtimes que la soporten.
+- Comportamiento sin censura (abliterated): menor tendencia a rechazar peticiones, orientado a investigación y generación creativa sin filtros.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags) para servir el modelo tras una API.
+- Capacidades de código, matemáticas y tool calling: no confirmadas explícitamente en la información proporcionada, aunque plausibles por herencia del modelo base Qwen3.8.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA: estudiar el comportamiento de modelos sin filtros de seguridad en entornos controlados, por ejemplo para analizar sesgos o vulnerabilidades de jailbreak.
-- Generacion de contenido creativo sin restricciones: redaccion de ficcion, guiones o material que requiera explorar temas tabu o controversiales sin que el modelo se niegue a responder.
-- Desarrollo de agentes autonomos en entornos de pruebas: al no tener rechazo, el modelo puede ejecutar tareas de razonamiento multi-paso sin interrupciones por politicas de seguridad, util para evaluar pipelines agente.
-- Fine-tuning posterior para dominios especificos: al ser un modelo abliterado, puede servir como base para ajuste fino en tareas donde se necesite una salida sin censura, como generacion de dialogos en videojuegos o simulaciones.
-- Despliegue local en hardware de consumo: con 18,4 GB de peso, cabe en GPUs de 24 GB (p. ej., RTX 4090) o en CPU con suficiente RAM, permitiendo ejecutar un modelo de 27B sin depender de servicios en la nube.
-- Pruebas de cuantizacion y calidad: comparar la fidelidad de diferentes metodos de cuantizacion (dinamico vs. estatico) utilizando las metricas de divergencia KL publicadas en la model card.
+- Investigación sobre alineación y ablación: el modelo permite estudiar cómo la MPOA afecta al comportamiento de rechazo manteniendo el resto de capacidades, comparando directamente contra el Qwen3.8-27B original con la misma cuantización.
+- Evaluación de métodos de cuantización: el repositorio incluye el protocolo completo (imatrix, `tensor_types.tsv`, medición de KLD sobre wikitext-2 con `-c 8192` y KV en f16), lo que sirve como caso reproducible para comparar cuantización dinámica frente a estática.
+- Generación creativa sin filtros en local: escritura de ficción, guiones o material editorial con temáticas sensibles que los modelos alineados rechazan, ejecutando el GGUF en una estación de trabajo con GPU de 24 GB (UD-Q4_K_XL, 16,4 GiB).
+- Procesamiento de documentos con imágenes en local: con `mmproj-BF16.gguf` y `llama-mtmd-cli` se pueden extraer descripciones o responder preguntas sobre capturas, diagramas o fotogramas de vídeo sin enviar datos a la nube.
+- Asistente personal privado: despliegue con llama.cpp u Ollama en hardware propio, sin telemetría externa, adecuado para entornos con requisitos de confidencialidad.
+- Prototipado de agentes con decodificación especulativa: los tensores MTP preservados permiten experimentar con generación acelerada en runtimes que implementen MTP, útil para medir latencia en pipelines de agentes.
+- Base para fine-tuning o merge: al ser Apache-2.0 y estar disponible en BF16 en el repositorio de llmfan46, puede servir de punto de partida para adaptaciones con LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye una comparacion de divergencia KL frente a un modelo de referencia no abliterado (Unsloth Q8_0), que se reproduce a continuacion:
+El autor publica una medición de divergencia KL frente a una referencia Unsloth Q8_0 no abliterated (wikitext-2 test, `-c 8192`, KV en f16; suelo de autocontrol: KLD media 0,000000, top-1 99,994 %). La comparación aísla el método de cuantización porque ambas Q5 portan la misma ablación:
 
-| Q5 del modelo Heretic | Mean KLD | Median KLD | 99% KLD | Same top-1 | Tamano de archivo |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Este repo (Unsloth dinamico)** | **0.070421** | **0.008692** | **0.898** | **92.327 %** | **18.4 GB** |
-| Q5_K_M estatico (repo fuente) | 0.076442 | 0.010440 | 0.985 | 91.886 % | 18.7 GB |
+| Q5 del modelo Heretic | KLD media | KLD mediana | KLD p99 | Mismo top-1 | Tamano |
+|---|---:|---:|---:|---:|---:|
+| Este repo (Unsloth dynamic) | 0,070421 | 0,008692 | 0,898 | 92,327 % | 18,4 GiB |
+| Q5_K_M estatico (repo fuente) | 0,076442 | 0,010440 | 0,985 | 91,886 % | 18,7 GiB |
 
-Estos datos indican que la cuantizacion dinamica produce una menor divergencia respecto al modelo de precision completa que la estatica, con un archivo mas pequeno. No hay datos de latencia ni throughput.
+Como referencia adicional, el Q5 dinámico de Unsloth sobre el modelo original no abliterated obtiene 0,021978 de KLD media y 96,933 % de top-1 frente a la misma base; según el autor, el resto de la divergencia de este modelo corresponde a la ablación intencionada, no a la cuantización. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 20 GB para el archivo Q5_K_M de 18,4 GB, considerando el contexto y las claves/valores en memoria. Con contexto de 8192 tokens, puede caber en una GPU de 24 GB.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40 GB o 80 GB), H100 (80 GB). En GPUs de 16 GB (p. ej., RTX 4080) podria no caber con contexto largo.
-- Si cabe en consumer GPU: si, en GPUs de 24 GB como la RTX 4090 o 3090. En GPUs de 12 GB (p. ej., RTX 3060) no es viable sin offloading a CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli), Ollama (si se importa el GGUF), vLLM (con adaptacion), o cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles. Se espera un rendimiento similar a otros modelos de 27B cuantizados a Q5, con la posible ventaja del MTP en entornos que lo soporten.
+- VRAM estimada: UD-Q4_K_XL 16,4 GiB; UD-Q5_K_M 18,4 GiB; UD-Q6_K_XL 23,6 GiB; UD-Q8_K_XL 29,3 GiB. El proyector visual añade 0,9 GiB si se usa entrada de imagen o vídeo.
+- GPUs recomendadas: RTX 4090 o RTX 3090 (24 GB) para UD-Q4_K_XL con contexto amplio; GPUs de 32 GB (RTX 5090, A100 40 GB, L40S) para UD-Q6_K_XL; UD-Q8_K_XL requiere más de 32 GB de VRAM o descarga parcial a CPU.
+- Cabe en GPU de consumo: sí, las variantes Q4 y Q5 en tarjetas de 24 GB; la Q6 en 32 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama y cualquier runtime compatible con GGUF; los tags indican compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada. El uso de MTP puede reducir la latencia de decodificación en runtimes que lo implementen, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Notas |
-| :--- | :---: | :---: | :---: | :--- | :--- |
-| Qwen3.8-27B (original) | 27B | 256K | Apache-2.0 | BF16, GGUF | Modelo base con filtros de seguridad |
-| Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved (llmfan46) | 27B | 256K | Apache-2.0 | BF16 | Abliterado, sin cuantizar |
-| Este repo (ajgazin) | 27B | 256K | Apache-2.0 | Q5_K_M dinamico | Abliterado + cuantizacion dinamica |
-| Qwen3.8-27B-UD-Q5_K_M (Unsloth) | 27B | 256K | Apache-2.0 | Q5_K_M dinamico | Cuantizacion dinamica sin abliteracion |
-
-La principal diferencia entre este modelo y el de Unsloth es la abliteracion: este repo elimina los rechazos de seguridad, mientras que el de Unsloth mantiene los filtros. Frente al modelo estatico de llmfan46, este ofrece una cuantizacion de mayor fidelidad y menor tamano.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este repo (Qwen3.8-27B Heretic UD-Q5_K_M) | ~27,3 B | no disponible | GGUF dinámico Q5_K_M, 18,4 GiB | Apache-2.0 | Sin censura, MTP y visión preservados, KLD media 0,0704 |
+| llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved | ~27,3 B | no disponible | BF16 y K-quants estáticos | Apache-2.0 | Fuente de la ablación; su Q5 estático tiene mayor KLD (0,0764) y mayor tamaño (18,7 GiB) |
+| Qwen/Qwen3.8-27B (original) | ~27,3 B | no disponible | BF16 y GGUF Unsloth | Apache-2.0 | Alineado (con rechazos); su Q5 dinámico logra KLD media 0,0220 |
+| Alternativas de ~27-32 B sin censura | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": los filtros de seguridad han sido sustancialmente eliminados. Puede generar contenido sensible, controvertido, ofensivo o ilegal. El autor advierte explicitamente que la responsabilidad del contenido generado recae en el usuario.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede producir informacion falsa o inventada, especialmente en temas especializados.
-- Limitaciones de contexto: aunque el contexto nativo es de 256K, la cuantizacion y el hardware pueden limitar el contexto util en la practica. La model card recomienda 8192 tokens para uso con llama.cpp.
-- Idiomas: no se ha confirmado la lista de idiomas soportados; el modelo base de Qwen probablemente soporta multiples idiomas, pero no hay datos concretos.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero el caracter "uncensored" puede implicar riesgos legales o eticos en ciertos contextos. El usuario debe verificar el cumplimiento normativo.
-- Degradacion por cuantizacion: aunque la cuantizacion dinamica reduce la perdida de calidad, sigue siendo una perdida respecto al modelo en BF16. Para tareas de maxima precision, se recomienda usar el modelo sin cuantizar.
-- Dependencia del proyector de vision: el archivo `mmproj-BF16.gguf` es necesario para entrada de imagenes o video; sin el, el modelo solo funciona en modo texto.
+- La ablación elimina mecanismos de rechazo: el modelo puede producir contenido sensible, ofensivo o inseguro sin advertir. No es adecuado para aplicaciones de cara al público sin filtros externos.
+- Riesgo de alucinación propio de un modelo de ~27 B, agravado por la pérdida de alineación: no se debe confiar en él para información factual sin verificación.
+- La divergencia KL medida (0,0704 de media, p99 de 0,898) implica degradación respecto al BF16, especialmente en la cola de la distribución; para tareas sensibles a la precisión conviene usar UD-Q6_K_XL o UD-Q8_K_XL.
+- La imatrix se calibró sobre el modelo original no abliterated; es una aproximación razonable, pero no óptima para los pesos ablacionados.
+- Idiomas soportados no documentados en este repositorio; la cobertura multilingüe depende del modelo base.
+- Longitud de contexto no especificada; los ejemplos usan 8192 tokens y no hay confirmación de la ventana máxima efectiva tras la cuantización.
+- Licencia Apache-2.0 permite uso comercial, pero el usuario asume la responsabilidad legal y ética del contenido generado sin filtros.
+- El repositorio ocupa 95 GB y contiene varias cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ajgazin/Qwen3.8-27B-Heretic-unsloth-UD-Q5_K_M-GGUF
-- Modelo base abliterado (llmfan46): https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Documentacion de Unsloth para Qwen3.8: https://unsloth.ai/docs/models/qwen3.8
-- Herramienta de abliteracion Heretic: https://github.com/p-e-w/heretic
+- Modelo base (abliterated, BF16): https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Unsloth (layout dinámico e imatrix): https://huggingface.co/unsloth
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp

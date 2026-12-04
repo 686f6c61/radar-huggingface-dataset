@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Inkling 2 Mini 2-bit GGUF es una cuantización de precisión mixta del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `xenecode`. El objetivo declarado es ejecutar un modelo de mezcla de expertos (MoE) con 26.070.390.272 parámetros totales en una GPU de 8 GB de VRAM, algo que el fichero original de Unsloth (`UD-IQ2_XXS`) no consigue con holgura. Para ello se modifican dos grupos de tensores: las 85 tensores de atención pasan de `Q8_0` a `Q6_K`, y los 144 tensores de bucle ("loop tensors") pasan de 32 a 16 bits, ahorrando unos 140 MB.
+Inkling 2 Mini 2-bit GGUF es una cuantizacion agresiva del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario xenecode y orientada especificamente a ejecutar un modelo de arquitectura mixture-of-experts (MoE) en GPUs de consumo con solo 8 GB de VRAM. El modelo original cuenta con 26.070.390.272 parametros totales, y esta version lo comprime a ficheros GGUF de entre 7,82 y 7,94 GiB mediante cuantizacion UD-IQ2_XXS de Unsloth, con tensores de atencion en 4 o 6 bits y tensores de bucle en F16.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización selectiva orientada a hardware de consumo (RTX 4060 8 GB), con datos de rendimiento medidos: 43,7 tokens/s en escritura y 734 tokens/s en lectura de prompt con contexto de 64K. Por otro lado, sirve como ejemplo de despliegue híbrido GPU/CPU mediante el fork de llama.cpp de Unsloth, usando el *expert cache* y el *offload* selectivo de expertos a RAM.
+La relevancia de esta ficha radica en que demuestra una tecnica de despliegue hibrido GPU/CPU: los expertos de determinadas capas se mantienen en RAM del sistema mientras que las capas que se ejecutan varias veces por token residen en la GPU, logrando 51,6 tokens/s de generacion en una RTX 4060 de 8 GB con contexto de 48K. Es un caso practico de ingenieria de inferencia mas que un modelo nuevo, y resulta util para desarrolladores que quieran aprovechar hardware modesto con modelos MoE de gran tamano.
 
-La calidad se mantiene prácticamente idéntica al fichero original según el autor: perplejidad 7,8825 frente a 7,8846 (16 chunks, contexto 512). El repositorio ocupa 8,3 GB y la licencia es Apache 2.0. No hay información publicada sobre idiomas soportados, benchmarks estándar ni detalles del entrenamiento del modelo base.
+La licencia es Apache 2.0, lo que facilita el uso comercial, y el repo acumula 1760 descargas desde su publicacion en noviembre de 2026. No se dispone de informacion sobre los idiomas soportados ni sobre el pipeline declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, con tensores de atención y tensores de bucle; cuantización GGUF para llama.cpp |
+| Arquitectura | Mixture-of-experts (MoE) sobre transformer, derivada de thinkingmachines/Inkling-2-Mini |
 | Parametros totales | 26.070.390.272 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (64K), según la configuración de ejemplo del autor |
-| Tipos de cuantizacion | GGUF `UD-IQ2_XXS` con atención en `Q6_K` y tensores de bucle en 16 bits; caché KV en `q4_0` en la receta de ejemplo |
+| Longitud de contexto | 48K configurado en la receta de referencia (49152 tokens) |
+| Tipos de cuantizacion | UD-IQ2_XXS con atencion en Q4_K o Q6_K, tensores de bucle en F16, KV cache q4_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `Inkling-2-Mini-UD-IQ2_XXS-q6att-loopf16.gguf`) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `thinkingmachines/Inkling-2-Mini`, descrito en la model card como un modelo de mezcla de expertos. La model card del quantizado no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información no está disponible en la documentación proporcionada. La arquitectura concreta (número de expertos, ratio de activación, tipo de atención) tampoco se detalla más allá de la mención a "loop tensors" y "attention tensors".
+El modelo base Inkling-2-Mini es un transformer con mezcla de expertos (MoE), segun las etiquetas del repo y la propia model card. Esta publicacion no reentrena el modelo: aplica cuantizacion post-entrenamiento con la tecnica UD-IQ2_XXS de Unsloth y ajusta de forma selectiva la precision de los tensores. En concreto, los tensores de atencion se cuantizan a Q4_K (variante recomendada) o Q6_K, mientras que los tensores de bucle se mantienen en F16 para preservar calidad en las capas que se reutilizan varias veces por token. La KV cache se cuantiza a q4_0.
 
-La innovación técnica de esta publicación no está en el modelo sino en la cuantización. Partiendo del fichero `UD-IQ2_XXS` de Unsloth, el autor aplica dos cambios: bajada de precisión de las 85 tensores de atención a `Q6_K` y de los 144 tensores de bucle a 16 bits. El ahorro de ~140 MB se reinvierte en la caché de expertos de llama.cpp (`--moe-cache-mib 1408`), lo que acelera la inferencia. La receta de ejecución usa `--fit off`, offload selectivo con `-ot` para mantener los expertos de las capas 0-5 y 18-23 en RAM (las capas 6-17 se ejecutan tres veces por token y sus expertos van a la GPU), atención *flash* (`-fa on`), `-ub 1024` y `--moe-cache-cpu-share 0.95`.
+La innovacion tecnica principal no esta en el entrenamiento sino en la receta de despliegue hibrido. Mediante la opcion `-ot` de llama.cpp se fuerzan los expertos de las capas 0-5 y 18-23 a CPU, mientras que los de las capas 6-17 (que se ejecutan tres veces por token) permanecen en GPU. Se anade una cache de expertos de 1536 MiB con un 95% de cuota en CPU (`--moe-cache-cpu-share 0.95`) y se usa `--load-mode none` para evitar la inflacion de RAM por mmap en Windows, manteniendo los expertos de CPU en memoria fijada CUDA_Host. La perplexity de la variante q4att es 8,0457 frente a 7,9617 de la q6att (+1,05%, dentro de +/-0,33 de error estandar en 16 chunks con contexto 512), y la variante q6att iguala practicamente la perplexity del fichero original (7,8825 frente a 7,8846).
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio y el pipeline de chat de llama.cpp indican uso orientado a diálogo.
-- Razonamiento y generación de texto general, heredados del modelo base `Inkling-2-Mini` (no se detallan capacidades específicas en la documentación disponible).
-- Ejecución en hardware de consumo: el modelo está empaquetado y tuneado para GPUs de 8 GB de VRAM.
-- Soporte de contexto largo: hasta 64K tokens según la configuración de ejemplo.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con servicios de inferencia tipo API.
-- Capacidades de tool calling, agentes, visión, audio o modo *thinking*: no disponibles en la información proporcionada.
+- Generacion de texto conversacional, segun la etiqueta `conversational` del repo.
+- Razonamiento y generacion de codigo heredados del modelo base, aunque no se detallan capacidades especificas en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con llama.cpp mediante el fork de Unsloth (build b12722 o superior).
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de consumo: con 7,07 GB de VRAM ocupados en una RTX 4060 8 GB, el modelo permite desplegar un chatbot privado en un equipo de escritorio sin depender de la nube, manteniendo conversaciones multi-turno gracias a los 64K tokens de contexto.
-- Prototipado y evaluación de modelos MoE en hardware limitado: investigadores sin acceso a A100/H100 pueden probar un MoE de 26B parámetros totales usando el *expert cache* y el offload selectivo a RAM, midiendo latencia y calidad antes de escalar a infraestructura mayor.
-- Generación de texto en lote con requisitos de privacidad: al ejecutarse íntegramente en local, es adecuado para procesar documentos sensibles (informes internos, datos de clientes) sin enviarlos a APIs externas.
-- Desarrollo de aplicaciones de escritorio con IA integrada: la compatibilidad con `llama-server` y endpoints permite embeber el modelo en herramientas ofimáticas o IDE locales con una latencia de ~43,7 tokens/s en escritura.
-- Experimentación con cuantización selectiva: el repositorio sirve como referencia reproducible para estudiar el impacto de bajar tensores de atención a `Q6_K` y de bucle a 16 bits en perplejidad y velocidad.
-- Educación y demos técnicas: la receta de ejecución documentada (parámetros `-ot`, `--moe-cache-mib`, `--moe-cache-cpu-share`) es un ejemplo didáctico de despliegue híbrido GPU/CPU con llama.cpp.
-- Evaluación comparativa de cuantizaciones: permite contrastar el fichero original de Unsloth con esta variante en términos de perplejidad (7,8846 vs 7,8825) y throughput (20,4 vs 43,7 tokens/s).
+- Asistente conversacional local en estaciones de trabajo con GPU de 8 GB: el modelo cabe en una RTX 4060 con 7,42-7,55 GB de VRAM y sin derrame a memoria compartida, lo que permite desplegar un asistente privado sin depender de la nube.
+- Generacion de texto en tiempo real: con 51,6 tokens/s en benchmark corto y 38,6 tokens/s a 40K de contexto, es viable para interfaces de chat interactivas donde la latencia percibida importa.
+- Procesamiento de documentos largos: los 48K tokens de contexto configurados permiten resumir o extraer informacion de contratos, informes o hilos de correo extensos en una sola pasada.
+- Prototipado de pipelines RAG: la ventana de contexto amplia y el soporte de llama-server facilitan montar recuperacion aumentada con contexto inyectado sin fragmentar en exceso.
+- Inferencia en entornos con restricciones de hardware: equipos con Ryzen 5 5600X y 16 GB de RAM pueden ejecutar el modelo gracias al reparto de expertos entre CPU y GPU, util para desarrollo en portatiles o mini-PC.
+- Evaluacion comparativa de cuantizaciones: las dos variantes (q4att y q6att) permiten medir el compromiso entre calidad (perplexity) y velocidad en un mismo hardware.
+- Despliegue en produccion ligera con llama.cpp: el servidor compatible con endpoints permite integrar el modelo en servicios HTTP internos con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
+Datos de velocidad publicados por el autor en RTX 4060 8 GB, Ryzen 5 5600X, 16 GB RAM, Windows 11, contexto 48K, variante q4att-loopf16:
+
 | Metrica | Valor |
 |---|---|
-| Perplejidad (16 chunks, contexto 512) | 7,8825 |
-| Perplejidad del fichero original Unsloth | 7,8846 |
-| Velocidad de escritura (RTX 4060 8 GB, Ryzen 5 5600X, 16 GB RAM, Windows 11, 64K contexto) | 43,7 tokens/s |
-| Velocidad de escritura con el fichero original | 20,4 tokens/s |
-| Velocidad de lectura de prompt | 734 tokens/s |
-| VRAM ocupada en GPU | 7,07 GB (sin spill a memoria compartida) |
+| Generacion (temp 0, contexto corto) | 51,6 tokens/s |
+| Generacion (temp 0,6, repeat penalty 1,05, ~4K contexto) | 44-45 tokens/s |
+| Generacion (temp 0,6, ~40K contexto) | 38,6 tokens/s |
+| Lectura de prompt | 734 tokens/s |
+| Memoria GPU usada | 7,42-7,55 GB |
+| RAM libre del sistema | ~6,9 GB (con `--load-mode none`) |
+| Perplexity q4att (contexto 512, q4_0 KV) | 8,0457 |
+| Perplexity q6att (contexto 512, q4_0 KV) | 7,8825 |
+| Perplexity fichero original | 7,8846 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,07 GB en la configuración medida (RTX 4060 8 GB), con contexto de 64K, caché KV en `q4_0` y caché de expertos de 1408 MiB.
-- GPU recomendadas: RTX 4060 8 GB (medida por el autor); cualquier GPU con al menos 8 GB de VRAM y soporte de llama.cpp debería poder ejecutar la receta, aunque no se han publicado mediciones en otras tarjetas.
-- RAM del sistema: 16 GB en el equipo de prueba; la receta mantiene los expertos de las capas 0-5 y 18-23 en RAM, por lo que se necesita memoria del sistema suficiente para alojarlos.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB como la RTX 4060, con offload parcial de expertos a CPU.
-- Opciones de despliegue: llama.cpp (fork de Unsloth, build `b12722` o superior) mediante `llama-server`; la etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de endpoints. No se mencionan vLLM, TGI u Ollama.
-- Latencia y throughput: 43,7 tokens/s en escritura y 734 tokens/s en lectura de prompt en el hardware de referencia.
+- VRAM estimada: 7,42-7,55 GB en la configuracion de referencia con contexto 48K y cache de expertos de 1536 MiB.
+- GPU recomendadas: RTX 4060 8 GB (validada por el autor); cualquier GPU con 8 GB o mas de VRAM deberia poder ejecutar la receta, aunque no se han publicado pruebas en otras.
+- Cabe en GPU de consumo: si, en RTX 4060 8 GB y previsiblemente en RTX 3060 Ti, RTX 3070, RTX 4060 Ti y similares con 8 GB o mas.
+- RAM del sistema: ~6,9 GB libres necesarios en el equipo de referencia (16 GB totales).
+- Opciones de despliegue: llama.cpp (fork de Unsloth, build b12722 o superior) mediante `llama-server`; no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 51,6 tokens/s en generacion corta, 38,6 tokens/s a 40K de contexto, 734 tokens/s de lectura de prompt.
+- Parametros de ejecucion clave: `--fit off`, `-ot` para fijar expertos en CPU, `--ctx-size 49152`, `-ctk q4_0 -ctv q4_0`, `-fa on`, `-ub 1024`, `--moe-cache-mib 1536`, `--moe-cache-cpu-share 0.95`, `--load-mode none`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | VRAM objetivo | Licencia |
 |---|---|---|---|---|---|
-| xenecode/llm-inference-8gb-gpu (esta ficha) | 26.070.390.272 | 64K | GGUF `UD-IQ2_XXS` con atención `Q6_K` | Apache 2.0 | Perplejidad 7,8825; 43,7 tok/s en RTX 4060 |
-| Unsloth `UD-IQ2_XXS` de Inkling-2-Mini (original) | 26.070.390.272 | 64K (configurable) | GGUF `UD-IQ2_XXS` | Apache 2.0 (heredada) | Perplejidad 7,8846; 20,4 tok/s en el mismo hardware |
-| thinkingmachines/Inkling-2-Mini (base) | 26.070.390.272 | no disponible | safetensors | Apache 2.0 | Pesos sin cuantizar; requiere hardware muy superior a 8 GB |
+| Inkling 2 Mini UD-IQ2_XXS q4att (este) | 26,07B totales | 48K | IQ2_XXS + Q4_K att + F16 loop | 8 GB | Apache 2.0 |
+| Inkling 2 Mini UD-IQ2_XXS q6att (este repo) | 26,07B totales | 48K | IQ2_XXS + Q6_K att + F16 loop | 8 GB | Apache 2.0 |
+| Inkling 2 Mini original (UD-IQ2_XXS de Unsloth) | 26,07B totales | no disponible | UD-IQ2_XXS | >8 GB en la practica | Apache 2.0 |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser una cuantización del modelo base, hereda los sesgos de este, que no se documentan.
-- Riesgo de alucinación: no cuantificado; la perplejidad de 7,8825 es prácticamente idéntica a la del fichero original, por lo que la cuantización no debería incrementar significativamente el riesgo, pero no hay evaluaciones de fidelidad factual.
-- Limitaciones de contexto o idioma: el contexto máximo documentado es de 64K tokens; los idiomas soportados no están disponibles. La cuantización a 2 bits puede degradar tareas sensibles a precisión numérica o de código.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini` y de los pesos originales de Unsloth antes de redistribuir.
-- Requiere un fork específico de llama.cpp (build `b12722` o superior de Unsloth) y parámetros de ejecución concretos; la receta no es portable a otras herramientas sin adaptación.
-- El rendimiento medido corresponde a un único equipo (RTX 4060, Ryzen 5 5600X, Windows 11); en otras configuraciones la velocidad y el uso de VRAM pueden variar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- La cuantización a 2 bits (`IQ2_XXS`) es agresiva; para tareas de razonamiento complejo o generación de código en producción conviene evaluar la calidad frente al modelo sin cuantizar.
+- La cuantizacion a 2 bits (IQ2_XXS) implica una perdida de calidad medible: la perplexity sube de 7,8846 (original) a 8,0457 en la variante q4att, un +1,05% que puede traducirse en degradacion en tareas sensibles a matices.
+- La receta de despliegue esta validada unicamente en RTX 4060 8 GB con Windows 11 y Ryzen 5 5600X; el comportamiento en otras GPU, sistemas operativos o versiones de llama.cpp puede variar.
+- Requiere el fork de llama.cpp de Unsloth (build b12722 o superior); no funciona con builds estandar sin las opciones `--moe-cache-mib`, `--moe-cache-cpu-share` y `--load-mode`.
+- El rendimiento depende criticamente del reparto de expertos entre CPU y GPU; un ajuste incorrecto de `-ot` provoca derrame a memoria compartida y caidas severas de velocidad.
+- No se han publicado datos sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base en la informacion disponible.
+- No se especifican los idiomas soportados; el uso en castellano no esta verificado.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las condiciones del modelo base thinkingmachines/Inkling-2-Mini por si anaden restricciones adicionales.
+- El contexto de 48K con KV cache q4_0 puede degradar la fidelidad en recuperacion de informacion en posiciones lejanas; no hay evaluaciones publicadas al respecto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/xenecode/llm-inference-8gb-gpu
-- Repositorio GitHub con la metodología: https://github.com/xenecodd/llm-inference-8gb-gpu
+- Repositorio GitHub con la metodologia: https://github.com/xenecodd/llm-inference-8gb-gpu
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Fork de llama.cpp de Unsloth (referenciado en la model card, sin URL directa en la información disponible)
+- Fork de llama.cpp de Unsloth: no disponible en la informacion proporcionada (referenciado como build b12722 o superior)

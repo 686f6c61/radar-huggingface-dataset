@@ -2,84 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-LV-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo Inkling-2-Mini-LV, publicada por el usuario mradermacher. El modelo original lo desarrolla svensziglevics y se distribuye a través de Hugging Face. Se trata de un modelo conversacional de aproximadamente 26.070 millones de parámetros (26,07 B), según los datos reales de safetensors, lo que lo sitúa en la categoría de modelos de tamaño medio-grande aptos para despliegue en servidores con GPU de alta capacidad o en configuraciones de cuantización agresiva.
+Inkling-2-Mini-LV es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario svensziglevics y especializado en letón (lv) e inglés (en). La versión aquí documentada es una cuantización estática en formato GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo base cuenta con aproximadamente 26.070 millones de parámetros totales, lo que lo sitúa en la categoría de modelos medianos-grandes dentro del ecosistema open source.
 
-El interés de esta ficha reside en que ofrece versiones GGUF listas para usar con llama.cpp y ecosistemas compatibles (Ollama, LM Studio, entre otros), lo que facilita la inferencia local del modelo original sin necesidad de infraestructura de GPU dedicada. La colección incluye un abanico amplio de cuantizaciones, desde Q2_K hasta Q8_0, además de F16, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
+La relevancia de esta ficha radica en que se trata de una de las pocas alternativas abiertas con foco explícito en letón, un idioma con escasa representación en el ecosistema de modelos fundacionales. La licencia Apache 2.0 facilita su uso comercial y su integración en productos, y la disponibilidad de cuantizaciones desde Q2_K hasta Q8_0 (además de variantes IQ y multi-modales) amplía el abanico de despliegues posibles, desde GPUs de consumo hasta servidores con aceleradores profesionales.
 
-No obstante, la información pública disponible es muy limitada: no se especifican arquitectura, contexto, licencia, idiomas ni datos de entrenamiento del modelo original. Esta ficha refleja exclusivamente lo que puede verificarse a partir de los metadatos del repositorio y de la model card del autor de las cuantizaciones, indicando de forma explícita los datos no disponibles.
+La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada: la model card del cuantizador se limita a listar los ficheros GGUF y a remitir al modelo base. Por tanto, varios apartados de esta ficha indican "no disponible" cuando no existen datos verificables.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 26.070.385.152 (26,07 B) |
-| Parámetros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Mixture of Experts (MoE), segun tags del repositorio; detalles internos no disponibles |
+| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo original se distribuye presumiblemente en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal); variantes i1 (imatrix) en repo separado |
+| Idiomas soportados | Leton (lv) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo original Inkling-2-Mini-LV en los datos disponibles. No se confirma si emplea un transformer denso, una arquitectura MoE, SSM o híbrida, ni se detallan innovaciones técnicas como atención lineal o decodificación especulativa. El recuento de parámetros (26,07 B) procede de los metadatos de safetensors del modelo base, no de una descripción arquitectónica.
+El repositorio etiqueta el modelo como MoE (Mixture of Experts), lo que implica que solo una fraccion de los parametros totales se activa por token, reduciendo el coste computacional en inferencia respecto a un modelo denso del mismo tamano. Sin embargo, no se especifica en la informacion disponible el numero de expertos, el numero de parametros activos por token, la estrategia de enrutamiento ni la arquitectura exacta del transformer subyacente.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. La model card del repositorio GGUF se limita a indicar que se trata de cuantizaciones estáticas del modelo de svensziglevics, con los parámetros de conversión `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversión desde pesos en formato Hugging Face.
+Tampoco se detallan los datos de entrenamiento: no hay informacion sobre el numero de tokens procesados, la composicion del corpus (proporcion leton/ingles, fuentes, filtrado), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card del cuantizador unicamente indica que se trata de cuantizaciones estaticas del modelo `svensziglevics/Inkling-2-Mini-LV`, generadas con herramientas del ecosistema (se mencionan tilde y unsloth en los tags). El sufijo "LV" y la etiqueta "latvian" confirman la especializacion en leton, pero no se aportan detalles sobre el proceso de adaptacion o entrenamiento especifico para ese idioma.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio incluye la etiqueta `conversational`, lo que indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a través de infraestructura de inferencia estándar compatible con la API de Hugging Face.
-- Razonamiento, código, matemáticas, visión, audio o tool calling: no disponible; no hay información que confirme ni descarte estas capacidades.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento explícito (thinking mode): no disponible.
+- Generacion de texto conversacional en leton e ingles, segun los tags `conversational` y los idiomas declarados.
+- Razonamiento y generacion de texto general: al ser un modelo de 26B totales en arquitectura MoE, se espera capacidad para tareas de comprension y generacion, aunque no hay evaluaciones publicadas que lo confirmen.
+- Capacidades multimodales: el repositorio incluye ficheros `mmproj` (proyeccion multimodal), lo que sugiere soporte de entrada de imagenes en el modelo base; la naturaleza exacta de esta capacidad no esta documentada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a leton e ingles segun la model card; no se declaran otros idiomas.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo conversacional de 26 B: gracias a las cuantizaciones Q4_K_M y Q5_K_M, es posible ejecutar el modelo en una única GPU de consumo de gama alta (por ejemplo, RTX 4090 con 24 GB de VRAM) con calidad razonable, algo inviable con los pesos en F16.
-- Prototipado de asistentes conversacionales en estaciones de trabajo: el formato GGUF permite usar llama.cpp u Ollama para iterar rápidamente sobre prompts y flujos de diálogo sin montar un servidor de inferencia dedicado.
-- Evaluación comparativa de cuantizaciones: la colección incluye desde Q2_K hasta Q8_0, lo que facilita medir la degradación de calidad frente al ahorro de memoria en un mismo modelo, útil para investigación sobre cuantización.
-- Inferencia en CPU o configuraciones híbridas CPU-GPU: las variantes Q2_K y Q3_K_S reducen el peso a un rango manejable en memoria RAM, permitiendo ejecutar el modelo en equipos sin GPU dedicada, aunque con latencia mayor.
-- Integración en pipelines de generación de texto por lotes: al ser compatible con endpoints, puede servirse mediante soluciones como llama.cpp server o vLLM (con soporte GGUF) para tareas de generación masiva.
-- Experimentación académica con modelos de 26 B: investigadores que necesiten un modelo de este tamaño para estudios de comportamiento, sesgos o alineación pueden usar las cuantizaciones para reducir costes de infraestructura.
+- Atencion al cliente en leton: el modelo puede gestionar conversaciones multi-turno en leton, un idioma con poca cobertura en modelos abiertos, lo que lo hace adecuado para empresas que operan en el mercado leton y necesitan un asistente local sin depender de APIs propietarias.
+- Traduccion leton-ingles: dado que declara ambos idiomas, puede emplearse en pipelines de traduccion automatica o postedicion, especialmente en dominios donde los modelos multilingues genericos rinden peor por falta de datos de leton.
+- Generacion de contenido editorial en leton: redaccion de articulos, resumenes y textos de marketing en leton con control de tono, aprovechando la licencia Apache 2.0 para uso comercial sin restricciones.
+- Procesamiento de documentos con componente visual: gracias a los ficheros `mmproj`, podria emplearse en tareas de extraccion de informacion de imagenes o documentos escaneados, aunque esta capacidad requiere validacion empirica por falta de documentacion.
+- Despliegue en infraestructura local o soberana: al estar disponible en GGUF y con licencia permisiva, encaja en escenarios donde los datos no pueden salir de la organizacion (administracion publica, sector legal en Letonia) y se requiere ejecucion on-premise.
+- Investigacion en modelos de baja resource para lenguas balticas: sirve como base para fine-tuning o evaluacion comparativa de tecnicas de adaptacion linguistica en leton, dado su tamano manejable y su licencia abierta.
+- Prototipado rapido con llama.cpp u Ollama: las cuantizaciones Q4_K_M (17,6 GB) permiten iterar en una estacion de trabajo con GPU de consumo, acelerando el desarrollo de aplicaciones en leton antes de escalar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño del repositorio y el número de parámetros):
-  - F16: en torno a 52 GB (26,07 B × 2 bytes), requiere GPU profesional o múltiples GPU.
-  - Q8_0: en torno a 28 GB.
-  - Q6_K: en torno a 21-22 GB.
-  - Q5_K_M / Q5_K_S: en torno a 18-19 GB.
-  - Q4_K_M / Q4_K_S: en torno a 15-16 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: en torno a 12-14 GB.
-  - Q2_K: en torno a 9-10 GB.
-  - IQ4_XS: en torno a 14-15 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) o A6000 (48 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para Q4 y Q5; GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) para Q2_K y Q3.
-- ¿Cabe en GPU de consumo? Sí, en cuantizaciones Q2_K a Q5_K_M según la VRAM disponible; Q6_K y Q8_0 requieren 24 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; el modelo original en safetensors podría servirse con vLLM o TGI, pero no se confirma compatibilidad.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~11,0 GB
+  - Q3_K_M: ~13,8 GB
+  - IQ4_XS: ~14,9 GB
+  - Q4_K_M: ~17,6 GB
+  - Q5_K_M: ~20,0 GB
+  - Q6_K: ~23,6 GB
+  - Q8_0: ~27,9 GB
+  - Añadir ~0,4-0,7 GB si se usa el suplemento multimodal `mmproj`.
+- GPU recomendadas:
+  - Q4_K_M o inferiores: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) solo con Q2_K/Q3_K_S.
+  - Q5_K_M y superiores: A100 40 GB, H100 80 GB, o configuraciones multi-GPU en consumer.
+  - Despliegue en CPU: viable con llama.cpp para cuantizaciones bajas, con throughput reducido.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones hasta Q6_K; Q8_0 requiere 32 GB o reparto entre GPU y RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). Para el modelo base en safetensors, vLLM o TGI si la arquitectura MoE esta soportada (no confirmado).
+- Latencia y throughput estimados: no disponibles; dependeran del hardware, la cuantizacion y el numero de parametros activos del MoE, que no se ha publicado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables de la misma familia o tamaño con datos verificables de rendimiento, contexto o licencia que permitan una comparación rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones internas suficientes para establecer una comparativa rigurosa con alternativas. A continuacion se ofrece una comparacion a nivel de metadatos verificables:
+
+| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-LV (este) | ~26,07 B (MoE) | no disponible | lv, en | Apache 2.0 | GGUF, safetensors |
+| Modelo base `svensziglevics/Inkling-2-Mini-LV` | ~26,07 B (MoE) | no disponible | lv, en | Apache 2.0 | safetensors |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se identifican en la informacion proporcionada modelos abiertos directamente comparables con foco en leton y tamano similar; la comparativa cuantitativa queda pendiente de benchmarks publicos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar el repositorio del modelo original (svensziglevics/Inkling-2-Mini-LV) antes de cualquier despliegue en producción.
-- Idiomas no documentados: se desconoce si el modelo soporta castellano con calidad suficiente.
-- Sin datos de benchmarks: no hay evidencia publicada sobre calidad, sesgos o alucinación.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de forma notable; para producción se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- El autor de las cuantizaciones (mradermacher) no es el desarrollador del modelo original; la responsabilidad sobre el comportamiento del modelo recae en el autor original.
-- No se confirma la compatibilidad con tool calling ni con APIs de agentes; debe validarse empíricamente antes de integrarlo en flujos automatizados.
+- Ausencia de benchmarks: no hay evaluaciones publicadas de MMLU, HumanEval, GSM8K ni de tareas en leton, por lo que el rendimiento real es desconocido y debe validarse antes de produccion.
+- Sesgos desconocidos: al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, etnicos o politicos; se recomienda auditoria previa en aplicaciones sensibles.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones de factualidad no puede cuantificarse, y es especialmente relevante en un modelo con cobertura limitada de idiomas.
+- Cobertura linguistica restringida: solo letron e ingles declarados; el uso en castellano u otros idiomas probablemente degrade la calidad y no esta soportado oficialmente.
+- Capacidad multimodal sin documentar: la presencia de ficheros `mmproj` sugiere vision, pero no hay model card que describa el encoder, la resolucion de entrada ni el rendimiento; tratarla como experimental.
+- Detalles de arquitectura MoE no publicados: sin conocer parametros activos ni contexto, es dificil estimar coste real de inferencia y planificar capacidad.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_S degradan notablemente la perplejidad (segun la grafica referenciada en la model card); para produccion se recomienda Q4_K_M o superior.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar que el modelo base no imponga restricciones adicionales (la model card del cuantizador declara Apache 2.0, consistente con el base).
+- Repositorio de 190,5 GB: descargar el conjunto completo de cuantizaciones requiere planificar almacenamiento; conviene bajar solo el fichero GGUF necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-LV-GGUF
-- Modelo original: https://huggingface.co/svensziglevics/Inkling-2-Mini-LV
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/Inkling-2-Mini-LV-GGUF
+- Modelo base: https://huggingface.co/svensziglevics/Inkling-2-Mini-LV
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Inkling-2-Mini-LV-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-LV-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

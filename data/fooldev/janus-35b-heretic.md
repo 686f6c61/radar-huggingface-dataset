@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Janus-35B-HERETIC es un modelo de lenguaje multimodal de tipo mixture-of-experts (MoE) derivado de la familia Qwen 3.6, concretamente de la variante 35B-A3B (unos 34.700 millones de parámetros totales con aproximadamente 3.000 millones activos por token). Lo publica el usuario FoolDev en Hugging Face y parte del modelo `llmfan46/Qwen3.6-35B-A3B-uncensored-heretic`, que a su vez es una "abliteración" (eliminación de comportamientos de rechazo) del Qwen 3.6 35B-A3B original. El resultado es un modelo orientado a razonamiento, conversación, agentes y uso multimodal (entrada de imagen y texto), distribuido en formato GGUF y empaquetado para su uso directo con Ollama.
+Janus-35B es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) con aproximadamente 34.700 millones de parámetros totales y unos 3.000 millones activos por token, derivado de Qwen 3.6 35B-A3B. Lo publica el usuario FoolDev en Hugging Face como fork de empaquetado: la model card indica explícitamente que este repositorio no entrena ni cuantiza nada, sino que redistribuye el archivo Q4_K_M de llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, una versión "abliterated" (sin rechazos) del modelo base de Qwen, junto con un envoltorio de Ollama propio.
 
-La propuesta de valor es doble: por un lado, la eficiencia de un MoE con solo ~3B de parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño; por otro lado, una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000 con YaRN. El modelo se distribuye bajo licencia Apache 2.0 y cubre 22 idiomas, incluido el español.
+El modelo se presenta con orientación a razonamiento, conversación, uso de herramientas y capacidades de agente, con soporte declarado de 22 idiomas (entre ellos castellano) y una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000 según la propia ficha. Su relevancia actual radica en combinar una arquitectura MoE de huella activa reducida (apta para hardware de consumo en cuantización Q4) con contexto muy largo y una política de rechazo atenuada, lo que lo hace atractivo para despliegues locales y experimentación sin restricciones de contenido.
 
-Es relevante ahora porque combina tres tendencias del ecosistema abierto: arquitecturas MoE eficientes, modelos "sin censura" (uncensored/heretic) para investigación sobre alineamiento y rechazo, y distribución en GGUF lista para Ollama. Conviene advertir, no obstante, que el propio autor reconoce que el repositorio es un reempaquetado de una cuantización ajena (Q4_K_M de llmfan46) sin entrenamiento ni cuantización propios, y que la atribución de datasets y "teacher" del modelo base no está verificada.
+Conviene subrayar desde el principio que la información de entrenamiento y destilación que aparece en la model card está marcada por el propio autor como no verificada: el modelo base no reclama esos datasets ni ese profesor, y uno de los conjuntos listados no es públicamente accesible. La ficha siguiente refleja lo declarado, distinguiendo lo verificable de lo atribuido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), base Qwen 3.6 35B-A3B |
-| Parametros totales | ~34.660.610.688 (34,7B) |
+| Arquitectura | Transformer MoE (Qwen 3.6 35B-A3B) |
+| Parametros totales | 34.660.610.688 (~34,7B) |
 | Parametros activos | ~3B por token |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.010.000 con YaRN (no incluido por defecto) |
-| Tipos de cuantizacion | GGUF Q4_K_M (distribución principal); otras cuantizaciones no disponibles en la información |
-| Idiomas soportados | en, zh, ru, es, fr, it, ja, ko, de, ar, tr, pl, sv, nl, he, id, uk, fa, pt, ms, fi, el (22 idiomas) |
+| Longitud de contexto | 262.144 nativo / 1.010.000 extensible (según model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (única publicada en este repo) |
+| Idiomas soportados | en, zh, ru, es, fr, it, ja, ko, de, ar, tr, pl, sv, nl, he, id, uk, fa, pt, ms, fi, el (22) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería `gguf`); safetensors no disponible en este repo |
+| Formato de pesos | GGUF (librería gguf; repo de 176,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura de mezcla de expertos (MoE): de los ~34,7B parámetros totales, solo ~3B se activan por token, lo que permite un throughput alto con un coste de memoria de pesos completo. Hereda la base multimodal Qwen 3.6 35B-A3B, por lo que el pipeline declarado es `image-text-to-text` e incluye un proyector de visión (vision projector) que el autor empaqueta para Ollama.
+La arquitectura es un transformer de mezcla de expertos con 34,7B parámetros totales y aproximadamente 3B activos por token, heredada de Qwen 3.6 35B-A3B. El pipeline declarado es image-text-to-text, e incluye un proyector de visión que el envoltorio de Ollama incorpora desde la versión 0.9.18, de modo que el modelo acepta entradas de imagen además de texto. El contexto nativo es de 262.144 tokens, con extensión declarada hasta 1.010.000.
 
-Sobre el entrenamiento hay que ser explícito: el repositorio **no entrena ni cuantiza**. Lo que se publica es el Q4_K_M de `llmfan46/Qwen3.6-35B-A3B-uncensored-heretic`, byte a byte, con un envoltorio de Ollama propio (ficheros `template`, `system`, `params` y `Modelfile`). La model card lista datasets (`Crownelius/Creative_Writing_ShareGPT_Enhanced`, `microsoft/rStar-Coder`, `peteromallet/dataclaw-peteromallet`, `Crownelius/Opus-4.7-Reasoning`, `openbmb/UltraData-Math`, `Crownelius/Crow-Heretic-TeichAI-Unified`) y un "teacher" (Claude Fable 5), pero el propio autor aclara que son atribuciones heredadas de revisiones anteriores de la card, que el base actual no las reclama y que al menos `Crownelius/Opus-4.7-Reasoning` no es accesible públicamente (HTTP 401). Deben tratarse como atribución no verificada, no como registro de entrenamiento. La "abliteración" del modelo base es la innovación técnica relevante: se eliminan direcciones de activación asociadas al rechazo, lo que reduce la negativa a responder pero también los mecanismos de seguridad alineados.
+Sobre el entrenamiento, la model card es transparente y contradictoria a la vez: menciona un profesor "Claude Fable 5" y una lista de datasets (Creative_Writing_ShareGPT_Enhanced, rStar-Coder, dataclaw-peteromallet, Opus-4.7-Reasoning, UltraData-Math, Crow-Heretic-TeichAI-Unified), pero a continuación aclara que el modelo base actual no los reclama, que no se reproducen ni miden en este repositorio y que Opus-4.7-Reasoning no es públicamente accesible (respuesta 401). La relación con el modelo base es "quantized": este repo redistribuye byte a byte el Q4_K_M de llmfan46, sin entrenamiento ni cuantización propia. La innovación técnica destacable es la abliteración (eliminación de la dirección de rechazo en las capas del modelo base), no una técnica de atención o decodificación novedosa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (262K nativos).
-- Razonamiento explícito: el modelo expone una capacidad `thinking` en Ollama.
-- Capacidades multimodales: entrada de imagen y texto (pipeline `image-text-to-text`) mediante proyector de visión.
-- Tool calling / function calling: la plantilla de herramientas está incluida y la capacidad `tools` aparece registrada en Ollama.
-- Uso como agente: soporta razonamiento multi-paso y encadenamiento de herramientas.
-- Capacidades de código y matemáticas (heredadas de la base Qwen 3.6 y de los datasets de destilación atribuidos, no verificados).
-- Multilingüe en 22 idiomas, incluido español.
-- Modo "uncensored": comportamiento de rechazo reducido por diseño (abliteración).
+- Generación de texto y razonamiento conversacional multi-turno.
+- Modo de razonamiento (thinking) registrado como capacidad en el build local de Ollama.
+- Capacidades de código y matemáticas (herencia de los datasets de destilación atribuidos, no verificados).
+- Soporte de tool calling / function calling mediante plantilla específica incluida en el repo.
+- Uso como agente y razonamiento multi-paso.
+- Multimodal: entrada de imagen junto con texto a través del proyector de visión.
+- Multilingüe en 22 idiomas, incluido castellano.
+- Comportamiento "uncensored": rechazos atenuados en la capa base.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada:** conversaciones multi-turno con historial largo gracias a los 262K tokens de contexto, sin truncar el hilo en sesiones extensas.
-- **Agentes con herramientas en producción:** integración de function calling en pipelines de automatización (consultas a APIs, ejecución de acciones) aprovechando la capacidad `tools` y el bajo coste por token del MoE.
-- **Análisis de documentos largos:** resumen y extracción de información sobre contratos, informes o bases de conocimiento de cientos de miles de tokens, con contexto extendido vía YaRN si se acepta la degradación asociada.
-- **Procesamiento de imágenes con texto (OCR semántico, descripción, VQA):** uso del proyector de visión para tareas image-text-to-text en local.
-- **Asistencia a la programación:** generación y revisión de código, con soporte de tool calling para integrarse en flujos de CI/CD o asistentes de IDE.
-- **Investigación sobre alineamiento y rechazo:** el carácter "heretic/uncensored" lo hace útil para estudiar cómo la abliteración afecta a la negativa, la utilidad y los sesgos, en un entorno controlado.
-- **Despliegue local en hardware de gama alta de consumo:** al ser GGUF Q4_K_M, puede ejecutarse con Ollama en estaciones con suficiente VRAM/RAM (ver requisitos).
+- Asistencia conversacional local: con ~3B parámetros activos y cuantización Q4_K_M, puede ejecutarse en una estación de trabajo con GPU de consumo para chats multi-turno de larga duración, aprovechando la ventana de contexto extendida.
+- Análisis de documentos extensos: la ventana nativa de 262.144 tokens permite resumir o extraer información de contratos, informes o bases de código completas en una sola pasada.
+- Agentes con herramientas: la plantilla de tool calling incluida facilita integrarlo en flujos que consulten APIs, bases de datos o sistemas de archivos, con razonamiento multi-paso.
+- Generación de código en pipelines: adecuado para autocompletado, revisión y generación de tests en entornos de desarrollo, integrándose vía Ollama o llama.cpp en herramientas de CI.
+- Procesamiento de imágenes con texto: el proyector de visión permite describir capturas, extraer texto de imágenes o responder preguntas sobre diagramas en aplicaciones de soporte técnico.
+- Experimentación en investigación sobre alineación y seguridad: al ser una variante abliterated, sirve para estudiar comportamiento sin rechazos, sesgos y robustez frente a prompts adversarios en entornos controlados.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y soporte multilingüe para mercados con varios idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas, y el autor no aporta mediciones de calidad propias.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada:** con el contexto nativo completo de 262.144 tokens, ~25,4 GiB con caché KV f16 por defecto y ~23,0 GiB con `OLLAMA_KV_CACHE_TYPE=q8_0`. Con `num_ctx=65536`, ~21,6 GiB medidos. Añadir ~1,1 GiB en el peor caso si se usa el proyector de visión del one-liner de Hugging Face.
-- **Cuantización:** Q4_K_M como distribución principal; el tamaño del repo es de 162,3 GB (incluye todas las revisiones y blobs en historial de git).
-- **GPU recomendadas:** no especificadas en la información. Por el volumen de pesos en Q4_K_M y el contexto, se requiere hardware de gama alta; GPUs de 24 GB o más (RTX 4090, A100, H100) son el rango razonable, aunque el dato exacto no está confirmado por el autor.
-- **¿Cabe en consumer GPU?** No confirmado. El KV cache a contexto completo (~23-25 GiB) ya supera los 24 GB de una RTX 4090 en solitario; reducir `num_ctx` es obligatorio en ese caso.
-- **Despliegue:** Ollama (soporte oficial vía `ollama run hf.co/FoolDev/Janus-35B-HERETIC` o build local con `Modelfile`), llama.cpp (base de Ollama). vLLM y TGI no están confirmados para este GGUF.
-- **Latencia y throughput:** no disponibles. El ratio de ~3B parámetros activos sugiere un throughput alto por token, pero no hay cifras publicadas.
+- VRAM estimada: el archivo Q4_K_M de un modelo de 34,7B ocupa en torno a 20-22 GB, por lo que la inferencia completa requiere aproximadamente 24 GB de VRAM para caber con contexto moderado.
+- GPU recomendadas: RTX 4090 (24 GB) para el Q4_K_M con contexto contenido; A100 40/80 GB o H100 para contexto largo y mayor throughput; configuraciones multi-GPU para explotar los 262K tokens nativos.
+- GPU de consumo: cabe en RTX 4090 y, con cuantizaciones menores no publicadas en este repo, en GPUs de 16-24 GB; por debajo de 16 GB requeriría descarga parcial a RAM (offload) con penalización de latencia.
+- Despliegue: Ollama (soporte oficial del repo, con one-liner vía Hugging Face o build local con Modelfile), llama.cpp por ser formato GGUF, y vLLM/TGI solo si se dispone de los pesos en safetensors, que este repo no incluye.
+- Latencia y throughput: no disponibles; al ser MoE con ~3B activos, se espera un throughput notablemente superior al de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Janus-35B-HERETIC | ~34,7B | ~3B | 262K (1M YaRN) | Apache 2.0 | GGUF | Abliterado, multimodal, uncensored |
-| Qwen 3.6 35B-A3B (base) | ~34,7B | ~3B | 262K | Apache 2.0 | safetensors/GGUF | Modelo original alineado |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | ~34,7B | ~3B | 262K | Apache 2.0 | GGUF | Base directa de este repo |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Janus-35B (este) | ~34,7B | ~3B | 262K nativo | Apache 2.0 | GGUF Q4_K_M en HF |
+| Qwen 3.6 35B-A3B (base original) | ~34,7B | ~3B | 262K | Apache 2.0 | Pesos completos en HF |
+| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | ~34,7B | ~3B | 262K | Apache 2.0 | GGUF en HF |
+| FoolDev/Thanatos-27B-HERETIC (hermano) | ~27B (denso) | 27B | no disponible | Apache 2.0 | GGUF en HF |
 
-No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con alternativas de la misma categoría.
+La comparación con modelos de otras familias (Llama, Mistral, DeepSeek) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Atribución no verificada:** los datasets y el "teacher" listados no están confirmados por el modelo base; uno de los datasets no es accesible públicamente. No deben citarse como registro de entrenamiento.
-- **Sin entrenamiento ni cuantización propios:** el repo reempaqueta el Q4_K_M de llmfan46; la calidad depende enteramente de ese artefacto.
-- **Riesgo de alucinación:** inherente a los modelos de lenguaje; sin benchmarks publicados no hay evidencia de mitigación.
-- **Sesgos:** la abliteración elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de contenido sesgado, ofensivo o inseguro. No es adecuado para aplicaciones orientadas al público sin filtros adicionales.
-- **Seguridad:** el carácter "uncensored/heretic" implica que las salvaguardas alineadas están reducidas; requiere supervisión y capas de moderación en producción.
-- **Contexto extendido:** más allá de ~262K tokens el rendimiento degrada porque YaRN no está incluido por defecto.
-- **Licencia:** Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado y sobre el cumplimiento normativo (por ejemplo, en la UE).
-- **Compatibilidad Ollama:** el proyector de visión solo está probado en versiones concretas (0.32.15, 0.33.3, 0.40.6, 0.40.17); en versiones antiguas puede fallar incluso en texto.
-- **Inestabilidad del repo:** el modelo base cambió tres veces el 2026-09-18; conviene verificar la revisión descargada.
+- La atribución de datasets y del profesor "Claude Fable 5" está marcada por el propio autor como no verificada; no debe tratarse como registro de entrenamiento.
+- Al ser una variante abliterated/uncensored, el modelo puede producir contenido que otros modelos rechazarían; requiere filtrado y moderación externos en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la atenuación de rechazos y por la falta de benchmarks publicados.
+- El repositorio ha cambiado de modelo base varias veces (0.7.0, 0.8.0, 0.9.0, 0.10.x, 0.11.0), lo que puede provocar inconsistencias entre pulls; conviene verificar la etiqueta descargada.
+- Solo se publica una cuantización (Q4_K_M); no hay pesos en safetensors ni otras precisiones en este repo.
+- La ventana extensible a 1.010.000 tokens no está respaldada por benchmarks de rendimiento en contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado y sobre posibles sesgos recae en el desplegador.
+- Soporte de visión dependiente de la versión de Ollama; en versiones antiguas la etiqueta es solo texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FoolDev/Janus-35B-HERETIC
-- Modelo base: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
-- Modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Modelo base (Heretic): https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Modelo hermano: https://huggingface.co/FoolDev/Thanatos-27B-HERETIC
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Dataset Creative_Writing_ShareGPT_Enhanced: https://huggingface.co/datasets/Crownelius/Creative_Writing_ShareGPT_Enhanced
+- Dataset rStar-Coder: https://huggingface.co/datasets/microsoft/rStar-Coder
+- Dataset dataclaw-peteromallet: https://huggingface.co/datasets/peteromallet/dataclaw-peteromallet
+- Dataset Opus-4.7-Reasoning: https://huggingface.co/datasets/Crownelius/Opus-4.7-Reasoning (no accesible públicamente)
+- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
+- Dataset Crow-Heretic-TeichAI-Unified: https://huggingface.co/datasets/Crownelius/Crow-Heretic-TeichAI-Unified

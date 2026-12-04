@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "TAPTIC/2026-12-04_cardv2_haptic_visiondeg",
+  "slug": "taptic-2026-12-04_cardv2_haptic_visiondeg",
+  "author": "TAPTIC",
+  "url": "https://huggingface.co/TAPTIC/2026-12-04_cardv2_haptic_visiondeg",
+  "created_at": "2026-12-04T11:11:37.000Z",
+  "updated_at": "2026-12-04T11:13:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8393094161,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "आधार कार्ड अपडेट कराने में कितने रुपये लगते हैं? नाम, पता, मोबाइल से ...",
+      "url": "https://www.zeebiz.com/hindi/banking/aadhaar-card-update-fees-name-address-mobile-biometric-charges-265704",
+      "snippet": "Oct 6, 2026 · आधार कार्ड में नाम, पता, जन्मतिथि, मोबाइल नंबर या ईमेल जैसी डेमोग्राफिक जानकारी अपडेट कराने पर ₹75 फीस लगती है."
+    },
+    {
+      "title": "Aadhaar Update Charges: Fee for Name, Address, DOB Change",
+      "url": "https://www.citizennest.com/guide/aadhar-update-charges-fees",
+      "snippet": "Complete fee structure for Aadhaar updates in 2026. Online demographic update costs ₹50, biometric update is free every 10 years. …Read more"
+    }
+  ]
+}

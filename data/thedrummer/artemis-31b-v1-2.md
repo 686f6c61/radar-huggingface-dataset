@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Artemis 31B v1.2 es un ajuste fino (fine-tune) del modelo google/gemma-4-31B-it, publicado por TheDrummer en Hugging Face. El modelo está orientado principalmente a juegos de rol (roleplay, RP) y escritura creativa de alta calidad, manteniendo intactas las capacidades de propósito general del modelo base, incluyendo el uso de herramientas (tool calling). Con 31.273.088.876 parámetros (aproximadamente 31,3 mil millones), se posiciona como un modelo de tamaño medio-grande que puede ejecutarse en hardware de consumo con cuantización agresiva.
+Artemis 31B v1.2 es un ajuste fino (fine-tune) del modelo google/gemma-4-31B-it, desarrollado por TheDrummer, un creador conocido en la comunidad de modelos de rol (roleplay) y escritura creativa. El modelo parte de los 31.273.088.876 parámetros del Gemma 4 31B instruct y se distribuye en formato safetensors (62,6 GB de repositorio), lo que lo sitúa en la categoría de modelos densos de gran tamano pensados para despliegue en GPU de gama alta o cuantizados en consumer.
 
-La relevancia de este modelo radica en la comunidad que lo ha adoptado: según los testimonios recogidos en la model card, varios evaluadores lo consideran el mejor ajuste de Gemma 4 disponible, con una calidad de prosa que "no se siente como Gemma 4" y un bloque de razonamiento (thinking) que recupera detalles relevantes de contextos de hasta 100k tokens. El autor distribuye también una versión GGUF a través de bartowski, lo que facilita su despliegue local.
+El objetivo declarado del autor es mejorar la prosa, la coherencia narrativa y el seguimiento de personajes y trama respecto al Gemma 4 base, manteniendo intactas las capacidades generales del modelo original: razonamiento con modo thinking, tool calling y uso generalista. La model card recoge testimonios de probadores que destacan la fidelidad al bloque de razonamiento y la consistencia en contextos de hasta 100k tokens.
 
-La información técnica publicada por el autor es escasa: no se detallan la licencia, los idiomas soportados ni los datos de entrenamiento. Los datos disponibles proceden del repositorio de safetensors y de la model card, que se centra en testimonios de usuarios y recomendaciones de muestreo (samplers) más que en especificaciones formales.
+Es relevante ahora porque demuestra que los ajustes finos comunitarios sobre modelos base abiertos pueden competir, en tareas de escritura y rol, con modelos de mayor tamano, y porque mantiene el soporte de plantilla de chat de Gemma 4 en modo thinking y non-thinking. Existe una versión GGUF publicada por bartowski y un "MTP Speed Booster" del propio autor para acelerar la inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-31B-it; detalles internos no disponibles) |
-| Parametros totales | 31.273.088.876 (aprox. 31,3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible oficialmente; los testimonios mencionan coherencia hasta ~100k tokens (un "handoff limpio" a 100k) y buen comportamiento a 20k–32k |
-| Tipos de cuantizacion | no disponible en el repo original; existe versión GGUF de bartowski (tipos concretos no especificados, aunque un tester menciona "q3ks") |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo original); GGUF (repo de bartowski) |
+| Arquitectura | Transformer denso (derivado de google/gemma-4-31B-it) |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible de forma oficial; los probadores citan uso estable a 20k-32k y un caso de 100k |
+| Tipos de cuantizacion | safetensors en BF16/FP16 (repo original); GGUF disponible en bartowski/TheDrummer_Artemis-31B-v1.2-GGUF |
+| Idiomas soportados | no disponible (heredados del modelo base Gemma 4) |
+| Licencia | no disponible en la informacion proporcionada |
+| Formato de pesos | safetensors (original); GGUF (version de terceros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del modelo instructivo google/gemma-4-31B-it, según los metadatos del repositorio (`base_model: google/gemma-4-31B-it`, `base_model:finetune:google/gemma-4-31B-it`). No se publican detalles sobre la arquitectura interna más allá de que hereda la del modelo base Gemma 4, ni sobre el número de tokens de entrenamiento, la composición del dataset o si se emplearon técnicas de RLHF o DPO.
+El modelo es un fine-tune sobre google/gemma-4-31B-it, por lo que conserva la arquitectura transformer densa del base, con sus mecanismos de atencion y su plantilla de chat especifica de Gemma 4, que admite modo thinking y non-thinking. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card no detalla el proceso de ajuste.
 
-La model card indica que el modelo conserva la plantilla de chat de Gemma 4, con modos de pensamiento (thinking) y sin pensamiento (non-thinking), y que el bloque de razonamiento resulta especialmente eficaz para roleplay. El autor recomienda ajustar los samplers con prudencia ("sampler wrangling may be required or be conservative") y enlaza una hoja de cálculo colaborativa con configuraciones de muestreo probadas por la comunidad. No se documenta ninguna innovación técnica específica más allá del ajuste fino en sí.
+La innovacion practica documentada no esta en la arquitectura sino en el ajuste: el autor publica un "MTP Speed Booster" (Artemis-31B-v1.2-MTP) que acelera la inferencia, presumiblemente mediante decodificacion especulativa con cabezas de prediccion multi-token, aunque advierte que puede afectar a las respuestas. Tambien se enlazan hojas de samplers colaborativos, lo que indica que el ajuste es sensible a los parametros de muestreo.
 
 ## Capacidades
 
-- Generación de texto creativo y prosa inmersiva, con diálogos que varios evaluadores describen como más humanos que los del modelo base.
-- Roleplay multi-personaje con seguimiento de trama y detalles a contextos largos (testimonios de coherencia a 20k, 32k y un caso a 100k).
-- Modo de razonamiento (thinking) activable mediante la plantilla de Gemma 4; el bloque de pensamiento recupera detalles relevantes y la respuesta final se mantiene fiel a él.
-- Uso de herramientas (tool calling): un evaluador confirma que el ajuste "sigue haciendo tool calls correctamente".
-- Uso de propósito general, no limitado a roleplay, según testimonios.
-- Capacidades multilingües: no disponibles (no documentadas).
-- Vision, audio u otras modalidades: no disponibles (no documentadas).
+- Generacion de texto y escritura creativa: prosa narrativa y dialogo orientados a ficcion y roleplay, con mejora reportada frente al Gemma 4 base.
+- Razonamiento con modo thinking: el bloque de razonamiento extrae detalles relevantes y la respuesta final se mantiene fiel a el, segun los probadores.
+- Seguimiento de contexto largo: consistencia de personajes y trama citada a 20k-32k tokens y un caso limpio a 100k.
+- Tool calling / function calling: conservado del modelo base; un probador confirma que las llamadas a herramientas siguen funcionando.
+- Uso generalista: mantiene capacidades de proposito general del Gemma 4 31B instruct.
+- Modo non-thinking: disponible mediante la plantilla de Gemma 4.
+- Multilingue: no confirmado en la informacion disponible; depende del modelo base.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duración: el modelo mantiene consistencia de personajes y referencias a detalles de turnos muy anteriores (testimonios de adherencia al escenario a 20k y coherencia a 32k), lo que lo hace adecuado para sesiones extensas de ficción interactiva.
-- Escritura creativa asistida: generación de prosa y diálogos para narrativa, guiones o ficción serializada, aprovechando el estilo que los evaluadores describen como alejado del tono genérico del modelo base.
-- Simulación de personajes para entrenamiento o evaluación: creación de agentes conversacionales con personalidad estable para pruebas de sistemas de diálogo.
-- Asistente general con tool calling: al conservar las capacidades del modelo base, puede integrarse en flujos que requieran llamadas a funciones, aunque el autor no documenta garantías específicas.
-- Despliegue local en hardware de consumo: gracias a la versión GGUF de bartowski, puede ejecutarse en equipos domésticos con cuantización agresiva (un tester reporta ~5 tokens/s en una configuración no especificada).
-- Prototipado rápido de experiencias conversacionales: mediante la API serverless de pago por uso de Kitani anunciada en la model card, sin necesidad de infraestructura propia.
-- Generación de contenido de ficción para comunidades de fans: el perfil de los testimonios (usuarios de roleplay) sugiere un uso natural en plataformas de RP y narrativa colaborativa.
+- Roleplay y ficcion interactiva: el modelo esta ajustado especificamente para conversaciones multi-turno con personajes consistentes, con seguimiento de detalles a 20k-32k tokens, lo que reduce la necesidad de regenerar o editar respuestas.
+- Escritura creativa asistida: generacion de prosa y dialogo con estilo mas humano que el base, util para borradores de narrativa, guiones o dialogos de videojuegos.
+- Agentes conversacionales con memoria larga: su adherencia al escenario en contextos extensos lo hace adecuado para asistentes que deben recordar hechos de conversaciones anteriores.
+- Pipelines con tool calling: al conservar las llamadas a funciones del base, puede integrarse en flujos que consultan APIs o ejecutan acciones estructuradas.
+- Simulacion de personajes para pruebas de UX: util para validar sistemas de dialogo o motores de juegos narrativos con interlocutores sinteticos coherentes.
+- Generacion con modo thinking para tareas que requieren razonamiento trazable: el bloque de pensamiento permite auditar el razonamiento antes de la respuesta final en escenarios de analisis narrativo o planificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card recoge únicamente testimonios cualitativos de usuarios, sin métricas estandarizadas (MMLU, HumanEval, GSM8K u otras).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye testimonios cualitativos de probadores (comparaciones subjetivas con GLM 5.1 y otros ajustes de Gemma 4), sin metricas numericas tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa basada en el tamaño (31,3B parámetros), en FP16 se necesitarían del orden de 62 GB solo para pesos; en cuantizaciones de 4 bits, aproximadamente 16–20 GB; en cuantizaciones de 3 bits, alrededor de 13–15 GB. Estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, cabría esperar ejecución en A100 40/80 GB, H100 o múltiples RTX 4090; no se confirma.
-- ¿Cabe en GPU de consumo? Un evaluador menciona ejecutar "Artemis V1q 31B" a unos 5 tokens/s, lo que sugiere que sí es posible en hardware de consumo con cuantización agresiva, aunque no se especifica la GPU empleada.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) mediante la versión GGUF de bartowski; vLLM o TGI con los safetensors originales (no confirmado por el autor); API serverless de Kitani.
-- Latencia y throughput: no disponibles; el único dato es el testimonio de ~5 tokens/s en una configuración no especificada.
+- VRAM estimada en BF16/FP16: aproximadamente 62 GB solo para pesos, mas overhead de KV cache; requiere GPU de 80 GB (A100, H100) o multi-GPU.
+- Cuantizacion GGUF: la version de bartowski permite Q4/Q5/Q6/Q8; en Q4 el modelo ronda los 18-20 GB, viable en RTX 4090 (24 GB) con contexto moderado.
+- Consumer GPU: cabe en RTX 4090 y GPUs de 24 GB en cuantizaciones Q4/Q5; en Q3 un probador reporta unos 5 tokens/s en hardware no especificado.
+- Despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors en GPU de datacenter; el MTP Speed Booster puede usarse para acelerar la decodificacion.
+- Latencia y throughput: no disponibles de forma oficial; el unico dato es el reporte cualitativo de ~5 t/s en una configuracion cuantizada no detallada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Artemis 31B v1.2 (TheDrummer) | 31,3B | no disponible (coherencia reportada hasta ~100k) | no disponible | Hugging Face (safetensors + GGUF) | Fine-tune de Gemma 4 31B orientado a RP |
-| google/gemma-4-31B-it (base) | ~31B (según el nombre) | no disponible en la información | no disponible | Hugging Face | Modelo instructivo original; un tester considera el thinking de Artemis superior al del base |
-| GLM 5.1 | no disponible | no disponible | no disponible | no disponible | Citado por evaluadores como competidor de "varias clases de peso superior"; sin datos verificables |
-| Skyfall 4.2 | no disponible | no disponible | no disponible | no disponible | Citado por un evaluador como referencia de calidad de escritura; sin datos verificables |
+| Artemis 31B v1.2 | 31,3B denso | no disponible (uso estable 20k-32k reportado) | Fine-tune de rol y escritura sobre Gemma 4 31B | no disponible | HF (safetensors) y GGUF (bartowski) |
+| google/gemma-4-31B-it | 31B denso | el del modelo base | Instruct generalista | la del modelo base | HF |
+| GLM 5.1 | no disponible | no disponible | Generalista de mayor tamano | no disponible | citado en testimonios, sin datos verificables |
 
-La comparación cuantitativa no es posible con la información disponible: los modelos alternativos mencionados en los testimonios (GLM 5.1, Skyfall 4.2) carecen de especificaciones verificables en esta ficha.
+La comparacion con GLM 5.1 procede unicamente de opiniones de probadores recogidas en la model card y no de benchmarks; no debe tomarse como dato objetivo.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifica la licencia del ajuste fino ni las condiciones de uso comercial; debe verificarse antes de cualquier despliegue en producción.
-- Idiomas no documentados: no hay información sobre cobertura multilingüe; el uso en castellano no está garantizado por el autor.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- Orientación a roleplay: aunque conserva capacidades de propósito general y tool calling, el ajuste está optimizado para RP y escritura creativa, lo que puede afectar el rendimiento en tareas analíticas o técnicas frente al modelo base.
-- Dependencia de samplers: el autor advierte que puede requerirse ajuste manual de los parámetros de muestreo; las configuraciones probadas por la comunidad están en una hoja de cálculo externa.
-- Datos de entrenamiento desconocidos: no se detalla el dataset, los tokens vistos ni posibles sesgos introducidos durante el ajuste.
-- Rendimiento en contextos muy largos: la coherencia a 100k se basa en un testimonio aislado, no en una evaluación sistemática.
-- Disponibilidad vía API de terceros: el modelo se ofrece en la API de pago por uso de Kitani, un servicio externo cuyas condiciones no se detallan.
+- Sesgos: no documentados; al heredar el base Gemma 4, arrastra los sesgos de sus datos de entrenamiento, no evaluados en esta ficha.
+- Alucinacion: riesgo presente como en cualquier LLM; el modo thinking reduce pero no elimina respuestas inventadas.
+- Contexto e idioma: la longitud de contexto oficial no esta publicada; los datos de uso a 20k-32k y 100k son reportes cualitativos de terceros. El soporte multilingue no esta confirmado.
+- Licencia: no disponible en la informacion proporcionada; es imprescindible verificar los terminos de Gemma 4 y del autor antes de uso comercial.
+- Samplers: el autor advierte que puede requerir ajuste de parametros de muestreo; los valores por defecto pueden dar resultados inconsistentes.
+- MTP Speed Booster: el propio autor indica que puede afectar a las respuestas; no usar en produccion sin validacion.
+- Uso generalista: aunque se conserva, el ajuste esta orientado a rol y escritura; para tareas tecnicas conviene comparar con el base.
 
 ## Enlaces
 
-- Modelo original en Hugging Face: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
-- Versión GGUF (bartowski): https://huggingface.co/bartowski/TheDrummer_Artemis-31B-v1.2-GGUF
+- Modelo original: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
+- GGUF (bartowski): https://huggingface.co/bartowski/TheDrummer_Artemis-31B-v1.2-GGUF
+- MTP Speed Booster: https://huggingface.co/TheDrummer/Artemis-31B-v1.2-MTP
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Discord de BeaverAI: https://discord.gg/BeaverAI
+- Discord del autor (BeaverAI): https://discord.gg/BeaverAI
 - Patreon del autor: https://www.patreon.com/TheDrummer
 - Enlaces del autor: https://linktr.ee/thelocaldrummer
-- API serverless de Kitani: https://kitani.ai/
-- Hoja de cálculo de samplers de la comunidad: https://docs.google.com/spreadsheets/d/1wil6YEHTnQP3DO9EF35ImQMY3lbmRt5_ns-LJavUqwQ
+- API serverless (Kitani): https://kitani.ai/
+- Hojas de samplers colaborativos: https://docs.google.com/spreadsheets/d/1wil6YEHTnQP3DO9EF35ImQMY3lbmRt5_ns-LJavUqwQ
 - Formulario para compartir samplers: https://docs.google.com/forms/d/e/1FAIpQLSfeiOeLbNt-xc8tr0BopJ4KawMm3YrLGD5mYLjZqg8ehl35BQ/viewform

@@ -2,96 +2,103 @@
 
 ## Resumen
 
-GLM-5.3-MLX es una compilación en formato MLX del modelo oficial `zai-org/GLM-5.3`, publicada por orcarouter. Se trata de la cuantización del modelo insignia de Z.AI, un Mixture-of-Experts (MoE) de 753B parámetros totales y aproximadamente 39B activos por token, construido sobre la arquitectura propietaria `glm_moe_dsa` que combina MLA (Multi-head Latent Attention) con atención dispersa de inspiración DeepSeek y un indexador compartido. El objetivo de esta variante es hacer viable la inferencia del modelo completo en Apple Silicon (y en el backend CUDA de MLX) mediante cuantización dinámica sensible a la sensibilidad de cada tensor.
+GLM-5.3-MLX es una compilación cuantizada en formato MLX del modelo `zai-org/GLM-5.3` de Z.AI, publicada por orcarouter. Se trata de un modelo de lenguaje de arquitectura MoE (mezcla de expertos) con 753B parámetros totales y aproximadamente 39B activos por token, construido sobre la arquitectura propietaria `glm_moe_dsa`, que combina atención multi-cabeza latente (MLA) con atención dispersa de estilo DeepSeek provista de un indexador compartido. Su ventana de contexto alcanza el millón de tokens, lo que lo orienta a tareas de ingeniería agéntica de largo horizonte y generación de código de frontera.
 
-La relevancia de esta publicación radica en que permite ejecutar localmente un modelo de frontera orientado a programación y flujos agénticos de largo horizonte con una ventana de contexto de 1M tokens, algo que hasta ahora requería infraestructura de centro de datos. El autor distribuye cuatro precisiones (2, 3, 4 y 6 bits) como subcarpetas del repositorio, con la versión de 4 bits replicada en la raíz. La cuantización emplea OrcaSAQ, un método sin calibración que asigna más bits a los tensores sensibles (expertos compartidos +2 bits, `down_proj` +1 bit) y mantiene la atención en 8 bits y el indexador DSA en BF16 en todas las variantes.
+La aportación principal de esta ficha no es el modelo base, sino el trabajo de cuantización: cuatro precisiones (2, 3, 4 y 6 bits) generadas con OrcaSAQ, un método de cuantización sensible a la sensibilidad de cada tensor que asigna más bits a las capas críticas (expertos compartidos +2 bits, `down_proj` +1 bit) mientras mantiene la atención en 8 bits y el indexador DSA en BF16. El objetivo es hacer viable la inferencia en Apple Silicon y en el backend CUDA de MLX, donde el modelo original en FP8 no cabría en la mayoría de equipos.
 
-El repositorio tiene un tamaño de 1.820 GB y presenta un volumen de descargas moderado (2.556) y 14 likes, lo que sugiere un uso especializado en entornos de estación de trabajo con memoria unificada muy amplia. Los pesos están en safetensors con cuantización MLX, y la licencia es la propia del modelo base (`glm-5.3`), no una licencia de código abierto estándar.
+El interés actual radica en que permite ejecutar un modelo de escala frontera en hardware de estación de trabajo con memoria unificada, a cambio de requisitos de RAM muy elevados (desde ~390 GB en la variante de 3 bits hasta ~700 GB en la de 6 bits) y de una licencia restrictiva propia de Z.AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `glm_moe_dsa` (MoE con MLA y atención dispersa tipo DeepSeek con indexador compartido) |
-| Parametros totales | 753B (803.774.997.504 según safetensors) |
+| Arquitectura | `glm_moe_dsa`: transformer MoE con MLA y atención dispersa (DSA) con indexador compartido |
+| Parametros totales | 753B (803.774.997.504 según safetensors del repo) |
 | Parametros activos | ~39B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 2, 3, 4 y 6 bits (OrcaSAQ dinámica; atención a 8 bits e indexador DSA en BF16 en todas las variantes) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | MLX 2, 3, 4 y 6 bits (OrcaSAQ, group size 64); atención a 8 bits e indexador DSA en BF16 en todas las variantes |
 | Idiomas soportados | en, zh |
-| Licencia | `glm-5.3` (license: other) |
-| Formato de pesos | MLX safetensors (subcarpetas `2-bit/`, `3-bit/`, `4-bit/`, `6-bit/`; 4 bits en la raíz) |
+| Licencia | `glm-5.3` (licencia propia de Z.AI, etiquetada como `other`) |
+| Formato de pesos | safetensors en formato MLX (subcarpetas `2-bit/`, `3-bit/`, `4-bit/`, `6-bit/`; el 4-bit está replicado en la raíz del repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer disperso de tipo Mixture-of-Experts con 753B parámetros totales y unos 39B activos por token, lo que sitúa su coste computacional por paso en el orden de un modelo denso de 39B. La arquitectura `glm_moe_dsa` incorpora Multi-head Latent Attention (MLA) para comprimir el estado KV y atención dispersa con un indexador compartido, un diseño que reduce el coste de atención sobre secuencias muy largas y habilita la ventana de 1M tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron etapas de RLHF o DPO en la información proporcionada.
+El modelo base emplea la arquitectura `glm_moe_dsa`, una variante de transformer con mezcla de expertos que incorpora atención multi-cabeza latente (MLA) para comprimir el estado de clave-valor y, sobre todo, atención dispersa con un indexador compartido (DSA, al estilo de DeepSeek). Este indexador selecciona qué tokens atender, lo que reduce el coste computacional y de memoria en contextos de hasta un millón de tokens, algo imprescindible para un modelo de 753B parámetros con decenas de miles de millones activos.
 
-La innovación técnica de esta publicación concreta no está en el entrenamiento sino en la cuantización: OrcaSAQ (Sensitivity-Aware Quantization) es un método sin calibración y consciente de la arquitectura que asigna precisión de forma no uniforme. Los expertos compartidos reciben 2 bits adicionales y las proyecciones `down_proj` 1 bit adicional, mientras que las capas de atención se mantienen a 8 bits y el indexador DSA permanece en BF16 en las cuatro variantes. El tamaño de grupo es 64 para 3, 4 y 6 bits, y 32 para 2 bits. El resultado son artefactos de 671 GB (6 bits), 459 GB (4 bits), 368 GB (3 bits) y 322 GB (2 bits).
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del corpus ni si hubo fases de RLHF o DPO; estos datos corresponden a la model card del modelo original de Z.AI y no se reproducen en esta compilación. La innovación técnica documentada aquí es la cuantización OrcaSAQ: sin calibración, consciente de la arquitectura, asigna precisión diferencial por tensor (expertos compartidos con +2 bits, `down_proj` con +1 bit, atención fija a 8 bits, indexador DSA en BF16), de modo que las partes más sensibles del grafo conservan precisión mientras los expertos rutados se comprimen agresivamente.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos, con orientación declarada a ingeniería agéntica de largo horizonte.
-- Programación y generación de código, posicionado por el autor como modelo de frontera para coding.
-- Razonamiento extendido (*thinking*) implícito en la etiqueta `reasoning` del modelo base.
-- Soporte de flujos agénticos y ejecución de tareas encadenadas sobre contexto largo gracias a la ventana de 1M tokens.
-- Capacidades multilingües limitadas a inglés y chino según la model card.
-- Inferencia en Apple Silicon mediante MLX y en el backend CUDA de MLX.
-- No se documentan en la información disponible capacidades de visión, audio ni detalles explícitos sobre tool calling o function calling.
+- Generación de texto y razonamiento de múltiples pasos, con soporte de modo de pensamiento (etiquetas think) según los tags del modelo.
+- Generación y revisión de código, con orientación explícita a ingeniería de software de frontera.
+- Razonamiento agéntico de largo horizonte sobre contextos de hasta 1M tokens.
+- Capacidad declarada de *tool calling* / *function calling* (etiqueta `agentic` y uso previsto en pipelines de agentes).
+- Soporte multilingüe limitado a inglés y chino.
+- Integración con el ecosistema MLX (`mlx-lm`) tanto en Apple Silicon como en el backend CUDA de MLX.
+- No se documentan capacidades de visión, audio ni otros dominios multimodales.
 
 ## Casos de uso
 
-- Revisión de pull requests en local: el modelo puede analizar diffs y repositorios completos aprovechando el contexto de 1M tokens; el propio autor ofrece OrcaCode Review como integración de referencia para esta tarea.
-- Asistencia de programación en estación de trabajo Apple Silicon: con la variante de 4 bits (459 GB) y un Mac con memoria unificada de 512 GB o superior, se puede mantener un asistente de código de frontera sin enviar código a la nube.
-- Refactorización de bases de código extensas: la ventana de 1M tokens permite cargar módulos completos y sus dependencias en una sola pasada, algo útil para migraciones de API o cambios transversales.
-- Agentes autónomos de ingeniería: tareas de varios pasos con lectura de ficheros, ejecución de pruebas y corrección iterativa, donde los ~39B parámetros activos mantienen el coste por token contenido frente a un denso equivalente.
-- Procesamiento de documentación técnica en inglés o chino: resumen y extracción estructurada de manuales, especificaciones y bases de conocimiento en los dos idiomas soportados.
-- Experimentación e investigación en cuantización: las cuatro precisiones publicadas permiten estudiar la degradación de calidad frente a FP8 (el autor califica la de 6 bits como casi sin pérdida y la de 4 bits como valor por defecto recomendado) sobre un modelo de escala frontera.
-- Despliegue tras una puerta de enlace propia: el modelo puede servirse con MLX y exponerse mediante Orca Connect u otra capa compatible con la API de OpenAI para uso interno del equipo.
+- Revisión automática de *pull requests*: el autor enlaza explícitamente OrcaCode Review; con 1M de contexto el modelo puede ingerir un diff completo más el histórico relevante del repositorio y emitir comentarios de revisión sin truncar.
+- Agentes de refactorización multiarchivo: la ventana de 1M tokens permite mantener en contexto varios módulos, sus tests y las trazas de ejecución, y el soporte de *tool calling* habilita ciclos de edición-verificación sobre el sistema de ficheros.
+- Asistente de ingeniería en estación de trabajo Apple Silicon: la variante de 3 o 4 bits permite ejecutar el modelo en un Mac Studio con memoria unificada amplia, sin depender de la nube.
+- Análisis de bases de código extensas: indexación semántica, búsqueda de dependencias cruzadas y explicación de arquitecturas de proyectos que no caben en ventanas de 128K.
+- Migración y traducción técnica inglés-chino: el modelo cubre ambos idiomas de forma nativa, útil para documentación y localización de productos.
+- Generación de código en pipelines de CI/CD: integrado como servicio MLX, puede invocarse desde *hooks* de pre-commit o bots de revisión para detectar regresiones y proponer parches.
+- Evaluación comparativa de cuantizaciones: las cuatro variantes permiten medir la degradación de calidad frente a FP8 en un mismo *harness*, útil para investigación en cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye una valoración cualitativa de la calidad de cada cuantización respecto a FP8 (6 bits: casi sin pérdida; 4 bits: muy buena, recomendada; 3 bits: buena, agresiva pero usable; 2 bits: sin valoración completa en el extracto disponible).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una valoración cualitativa de la calidad relativa frente a FP8 por variante de cuantización:
+
+| Variante | Bits base de expertos | Tamaño | RAM mínima | Calidad frente a FP8 |
+|---|---|---:|---:|---|
+| `6-bit/` | 6 | 671 GB (625 GiB) | ~700 GB | Prácticamente sin pérdida |
+| `4-bit/` | 4 | 459 GB (427 GiB) | ~480 GB | Muy buena; opción por defecto recomendada |
+| `3-bit/` | 3 | 368 GB (343 GiB) | ~390 GB | Buena (descripción truncada en la fuente) |
+| `2-bit/` | 2 | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Memoria mínima estimada por variante, según el autor: ~700 GB (6 bits), ~480 GB (4 bits), ~390 GB (3 bits) y ~340 GB (2 bits).
-- Tamaño en disco de los pesos: 671 GB, 459 GB, 368 GB y 322 GB respectivamente.
-- No cabe en ninguna GPU de consumo convencional: incluso la variante de 2 bits exige ~340 GB, muy por encima de los 24 GB de una RTX 4090 o los 32 GB de una RTX 5090.
-- En Apple Silicon requiere configuraciones de memoria unificada de 512 GB o más (Mac Studio M3 Ultra con 512 GB, por ejemplo) para la variante de 4 bits; la de 6 bits queda al límite o fuera de rango en el hardware actual.
-- En CUDA, el backend MLX permite desplegar sobre nodos con múltiples aceleradores, pero no se dispone de datos de rendimiento ni de recetas de tensor parallelism en la información proporcionada.
-- Opciones de despliegue: MLX (librería declarada), backend CUDA de MLX y servicio vía OrcaRouter como API alojada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: ~390 GB para 3 bits, ~480 GB para 4 bits y ~700 GB para 6 bits. La variante de 2 bits no publica cifra.
+- En Apple Silicon se requiere memoria unificada de al menos esas cifras; en la práctica, equipos con 512 GB o más de memoria unificada para las variantes de 4 y 6 bits.
+- En el backend CUDA de MLX se necesitan GPUs con memoria agregada suficiente: varias H100 80 GB o H200 141 GB en paralelo, o configuraciones con memoria de sistema respaldada por MLX.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones de uno o dos aceleradores convencionales.
+- Despliegue mediante `mlx-lm`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Formato / cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-MLX (esta ficha) | 753B / ~39B | 1M | MLX safetensors, 2-6 bits | `glm-5.3` (other) | Hugging Face, 4 variantes |
-| zai-org/GLM-5.3 (base) | 753B / ~39B | 1M | Pesos originales (no detallado) | `glm-5.3` (other) | Hugging Face y API en OrcaRouter |
-| Alternativas de escala comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GLM-5.3-MLX (esta ficha) | 753B | ~39B | 1M | MLX 2-6 bits | `glm-5.3` | Hugging Face |
+| zai-org/GLM-5.3 (base) | 753B | ~39B | 1M | safetensors FP8 | `glm-5.3` | Hugging Face, API OrcaRouter |
+| Alternativas de escala comparable | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones verificadas de otros modelos de la misma categoría que permitan una comparación cuantitativa fiable.
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos competidores que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Requisitos de memoria extremos: la variante más pequeña necesita ~340 GB, lo que excluye GPU de consumo y limita el despliegue a estaciones de trabajo de gama muy alta o clústeres.
-- Solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni documentado.
-- La licencia `glm-5.3` es una licencia propia con condiciones adicionales; debe revisarse el fichero LICENSE antes de cualquier uso comercial.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan evaluaciones de fidelidad factual en la información disponible.
-- La cuantización a 2 y 3 bits puede degradar de forma apreciable tareas sensibles a precisión numérica, como matemáticas o generación de código con dependencias finas; el autor solo recomienda 4 bits como valor por defecto.
-- No se documentan sesgos conocidos, pero al no haber información sobre la composición del corpus de entrenamiento no es posible evaluar sesgos lingüísticos o culturales.
-- No se confirma soporte de tool calling ni de plantillas de chat específicas en esta compilación MLX; conviene validarlo antes de integrarlo en pipelines agénticos.
-- El repositorio incluye promociones comerciales de OrcaRouter en la model card; no deben confundirse con especificaciones técnicas del modelo.
+- Solo cubre inglés y chino; el rendimiento en castellano no está garantizado ni evaluado.
+- Riesgo de alucinación inherente a modelos de esta escala; no se documentan tasas de error ni evaluaciones de fidelidad.
+- La licencia `glm-5.3` es propia y etiquetada como `other`: es imprescindible revisar el fichero LICENSE del repositorio antes de cualquier uso comercial.
+- La cuantización a 2 y 3 bits puede degradar tareas sensibles a precisión numérica (matemáticas, código con aritmética estricta); la propia model card recomienda 4 bits como opción por defecto.
+- Los requisitos de memoria (desde ~390 GB) excluyen el despliegue en hardware de consumo y limitan el uso a estaciones de trabajo de gama alta o clústeres.
+- El ecosistema de ejecución es MLX; no hay pesos GGUF ni integración con los servidores de inferencia más habituales (vLLM, TGI), lo que reduce las opciones de producción.
+- El repositorio ocupa 1820,1 GB al alojar las cuatro variantes simultáneamente; la descarga selectiva de una sola subcarpeta es necesaria para un uso práctico.
+- No se documentan sesgos específicos del modelo base en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-MLX
+- Repositorio Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-MLX
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
 - Licencia: https://huggingface.co/orcarouter/GLM-5.3-MLX/blob/main/LICENSE
-- Paper referenciado (arXiv:2602.15763): https://arxiv.org/abs/2602.15763
-- Sitio del autor: https://www.orcarouter.ai
+- Paper de referencia (arXiv): https://arxiv.org/abs/2602.15763
+- Sitio de OrcaRouter: https://www.orcarouter.ai
 - Catálogo de modelos: https://www.orcarouter.ai/models
 - API alojada de GLM-5.3: https://www.orcarouter.ai/models/z-ai/glm-5.3
-- GitHub del autor: https://github.com/Continuum-AI-Corp
+- OrcaPod: https://www.orcarouter.ai/pod
+- GitHub de Continuum AI Corp: https://github.com/Continuum-AI-Corp
 - OrcaCode Review: https://github.com/Continuum-AI-Corp/Orca-Code-Review
 - Discord: https://discord.gg/yAh6Tex6kx
-- X: https://x.com/OrcaRouter
+- X (Twitter): https://x.com/OrcaRouter

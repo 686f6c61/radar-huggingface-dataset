@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Flammades-Qwen2.5-32B-GGUF",
+  "slug": "mradermacher-flammades-qwen2-5-32b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Flammades-Qwen2.5-32B-GGUF",
+  "created_at": "2025-03-17T00:42:22.000Z",
+  "updated_at": "2026-12-04T07:15:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:flammenai/Date-DPO-NoAsterisks",
+    "dataset:jondurbin/truthy-dpo-v0.1",
+    "base_model:flammenai/Flammades-Qwen2.5-32B",
+    "base_model:quantized:flammenai/Flammades-Qwen2.5-32B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 192,
+  "trending_score": 0,
+  "parameters": 32759790592,
+  "parameters_human": "32.76B",
+  "storage_bytes": 223968493568,
+  "storage_human": "224.0 GB",
+  "context_length": 131072,
+  "base_model": "flammenai/Flammades-Qwen2.5-32B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

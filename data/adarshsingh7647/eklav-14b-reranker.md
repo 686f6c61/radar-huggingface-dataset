@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Eklav-14B-Reranker (publicado también como Eklav-Passage-14B) es un modelo de reranking de pasajes construido mediante fine-tuning de Qwen/Qwen3-14B. Lo desarrolla AdarshSingh7647 y su rasgo distintivo no es la arquitectura, sino el método de entrenamiento: la técnica Eklav, en la que el razonamiento del modelo profesor se inyecta como pista en el prompt y la pérdida se calcula únicamente sobre la respuesta final. El resultado es un reranker de tipo pointwise que emite razonamiento explícito y termina con `</think> true` o `</think> false`, de forma análoga a Rank1.
+Eklav-14B-Reranker (publicado en la model card como Eklav-Passage-14B) es un modelo de reranking pointwise de pasajes construido sobre Qwen3-14B. Lo desarrolla AdarshSingh7647 y se entrena con el método Eklav, descrito en el artículo "EKLAV: Elicited Key CoT Learning via Answer-Only Supervision" (arXiv:2607.25182). El modelo resuelve el problema de la segunda fase de recuperación de información: dado un par consulta-pasaje, emite un veredicto booleano de relevancia cuya probabilidad se usa como score de ordenación.
 
-El modelo resuelve una tarea concreta y muy demandada en pipelines RAG: reordenar pasajes recuperados por un retriever de primera fase según su relevancia real para la consulta. Con 14.768.307.200 parámetros (14,77 mil millones) y pesos en safetensors, se apoya en la ventana de contexto de Qwen3-14B y en su modo thinking para producir juicios de relevancia razonados en lugar de una simple puntuación de similitud.
+La innovación central es el esquema de supervisión. En lugar de entrenar con cadenas de razonamiento completas (std-CoT) o sin razonamiento (naive-SFT), el prompt incluye la primera mitad del razonamiento de un modelo profesor con las frases de veredicto eliminadas, y la pérdida se calcula únicamente sobre el token final true/false. Según el artículo, esto supera al entrenamiento estándar con CoT en el benchmark BRIGHT: 34,7 frente a 32,5 de nDCG@10×100 en promedio sobre 12 dominios.
 
-Es relevante porque demuestra que el destilado de razonamiento con pistas del profesor mejora de forma medible el reranking sobre el fine-tuning supervisado estándar: en BRIGHT nDCG@10, la variante Eklav sobre Qwen3-14B alcanza 34,7 frente a 32,5 del Std-SFT sobre el mismo modelo base. La ficha se basa únicamente en la información disponible en Hugging Face y en la model card; los datos no publicados se marcan como no disponibles.
+El modelo tiene 14.768.307.200 parámetros, se distribuye en safetensors con licencia Apache 2.0 y está pensado para despliegue con vLLM. Su relevancia actual radica en que ofrece calidad de reranking de dominio científico y técnico con un tamaño que cabe en una sola GPU de 80 GB, y en que el recetario Eklav se publica junto con una familia completa de modelos (0.6B, 4B, 8B, 9B, 14B, 32B) y ablaciones, lo que facilita la reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-14B) con modo de razonamiento; fine-tuning para reranking pointwise |
-| Parametros totales | 14.768.307.200 (14,77 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso configura `max_model_len=20000` en vLLM |
-| Tipos de cuantizacion | no disponible (repo con pesos safetensors; no se listan GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3-14B |
-| Tamano del repositorio | 29,5 GB |
-| Libreria | transformers (compatible con text-generation-inference y endpoints) |
-| Descargas | 3207 |
+| Arquitectura | Transformer decoder-only (Qwen3-14B) con LoRA fusionado |
+| Parametros totales | 14.768.307.200 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso configura max_model_len=20000) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en bf16 en el repo) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-14B, un transformer decoder-only de 14,77 mil millones de parámetros con capacidad de razonamiento en modo thinking. Sobre esa base se aplica un fine-tuning para una tarea de clasificación binaria de relevancia formulada como generación: el modelo recibe un system prompt de asistente de recuperación y una instrucción de tarea, y debe razonar y concluir con `true` o `false`. La puntuación de relevancia no se obtiene del texto generado, sino de la probabilidad del token `true` en el último paso de logprobs, normalizada frente a `false`.
+El modelo parte de Qwen3-14B, un transformer decoder-only denso, y se ajusta mediante LoRA con rango 32 y alpha 64 aplicado a todas las capas lineales, tasa de aprendizaje 1e-4 con scheduler coseno y 5% de warmup, batch efectivo de 128, precisión bf16, dos épocas y un corte de 2.500 tokens. El repositorio contiene el modelo ya fusionado (merged), no los adaptadores LoRA por separado.
 
-La innovación está en el procedimiento de entrenamiento, denominado Eklav: durante el entrenamiento, el razonamiento del modelo profesor se proporciona como pista dentro del prompt, pero la pérdida se calcula exclusivamente sobre la respuesta final. Esto separa la señal de supervisión del proceso de razonamiento y evita que el modelo aprenda a imitar literalmente las cadenas de pensamiento del profesor. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El entrenamiento sigue la receta Eklav con filtrado al 50% del prefijo: el prompt incorpora la primera mitad del razonamiento del profesor con las oraciones de veredicto eliminadas, y la función de pérdida se aplica solo sobre el token final de veredicto (true o false). En inferencia no se usa el contexto del profesor; el modelo genera su propio razonamiento dentro de etiquetas think y termina con el veredicto. El score de relevancia es la probabilidad del token true en esa posición final. El mismo recetario se aplicó de forma homogénea a todos los tamaños de la colección (Qwen3-0.6B, 4B, 8B, 14B, 32B y GLM-Z1-9B), lo que permite comparaciones controladas entre escalas.
 
 ## Capacidades
 
-- Reranking de pasajes pointwise: emite un juicio de relevancia binario (`true`/`false`) con razonamiento previo.
-- Puntuación calibrada: la probabilidad de `true` en el token final, normalizada contra `false`, sirve como score continuo para ordenar pasajes.
-- Razonamiento explícito en modo thinking, activado con `enable_thinking=True` en la plantilla de chat.
-- Generación de texto conversacional heredada de Qwen3-14B, aunque el fine-tuning está orientado a la tarea de reranking.
-- Integración con vLLM para extracción de logprobs y decodificación con temperatura 0.
-- Soporte de plantilla de chat de Qwen3 con roles system/user.
-- No se documentan capacidades de tool calling, agentes, visión ni audio específicas para este fine-tuning.
+- Reranking pointwise de pasajes: emite un veredicto de relevancia binario por par consulta-pasaje, convertible en score continuo mediante la probabilidad del token true.
+- Razonamiento explícito previo al veredicto, generado dentro de etiquetas think.
+- Recuperación en dominios científicos y técnicos: el benchmark BRIGHT cubre biología, ciencias de la Tierra, economía, psicología, robótica, StackOverflow, sostenibilidad, LeetCode, Pony, AoPS, TheoremQA y Theorems.
+- Generación de texto conversacional heredada de Qwen3-14B, aunque el ajuste está orientado a la tarea de reranking.
+- Soporte de plantilla de chat con enable_thinking, integrable con el tokenizer de Qwen3.
+- Compatibilidad con text-generation-inference y endpoints compatibles según los tags del repositorio.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una recuperación densa o híbrida de primer nivel, el modelo reordena los pasajes candidatos calculando la probabilidad de `true`, mejorando la precisión del contexto entregado al generador. Su entrenamiento específico en BRIGHT lo hace adecuado para consultas técnicas y de dominio.
-- Búsqueda en documentación técnica y científica: el modo thinking permite al modelo razonar sobre matices semánticos entre consulta y pasaje, útil cuando la relevancia no es léxica sino conceptual.
-- Filtrado de contextos antes de la generación: dado su formato binario, puede descartar pasajes irrelevantes con un umbral sobre el score normalizado, reduciendo tokens de contexto y coste de inferencia del modelo generador.
-- Evaluación de calidad de recuperación: el score continuo permite construir conjuntos de validación y comparar retrievers sin depender de juicios humanos en cada iteración.
-- Atención al cliente con base de conocimiento: reordenar artículos de ayuda recuperados para una consulta de usuario antes de que un LLM componga la respuesta, con contexto de hasta 20.000 tokens según el ejemplo de despliegue.
-- Sistemas de búsqueda legal o normativa: el razonamiento previo a la decisión facilita la auditoría de por qué un pasaje se consideró relevante, algo útil en dominios con requisitos de trazabilidad.
-- Investigación en destilación de razonamiento: sirve como referencia reproducible del método Eklav frente a Std-SFT, con código disponible en el repositorio Eklavya.
+- Reranking en pipelines RAG técnicos: tras una recuperación densa inicial, el modelo reordena los candidatos con un score calibrado de true/false. Su rendimiento en StackOverflow (33,7) y LeetCode (24,7) lo hace adecuado para asistentes de documentación de software.
+- Búsqueda científica y académica: con 50,6 en biología, 50,0 en ciencias de la Tierra y 44,7 en Theorems, es útil para motores de búsqueda sobre literatura científica donde los embeddings genéricos fallan en vocabulario especializado.
+- Filtrado de contexto antes de generación: al puntuar cada pasaje recuperado, permite recortar el contexto que se envía al modelo generador, reduciendo coste y alucinaciones por contexto irrelevante.
+- Evaluación de calidad de recuperación: el score continuo sirve para monitorizar y comparar indexadores o modelos de embedding en producción sin anotación humana.
+- Atención al cliente con base de conocimiento: el modelo decide si un fragmento de la documentación interna responde a la consulta del usuario antes de que el generador lo use, con veredicto interpretable.
+- Búsqueda jurídica o normativa: el razonamiento previo al veredicto permite auditar por qué un pasaje se considera relevante, algo útil en dominios con requisitos de trazabilidad.
+- Routing de consultas: el score de relevancia puede alimentar un umbral que derive consultas sin respuesta en la base de conocimiento a un flujo alternativo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre BRIGHT con métrica nDCG@10:
+Resultados publicados en el artículo para BRIGHT (nDCG@10×100):
 
-| Metodo | Qwen3-4B | Qwen3-8B | GLM-Z1-9B | Qwen3-14B |
-|---|---|---|---|---|
-| Std-SFT | 29,3 | 31,5 | 30,1 | 32,5 |
-| Eklav | 31,5 | 34,2 | 33,2 | 34,7 |
+| Metrica | Eklav-Passage-14B | Std-SFT-Passage-14B |
+|---|---|---|
+| BRIGHT promedio (12 dominios) | 34,7 | 32,5 |
 
-El modelo Eklav-14B-Reranker corresponde a la columna Qwen3-14B con método Eklav (34,7). No se han publicado en la información disponible resultados de otros benchmarks como MMLU, HumanEval o GSM8K, ni comparaciones con rerankers de referencia como Rank1.
+Desglose por dominio de Eklav-Passage-14B (nDCG@10×100):
+
+| Bio | Earth | Econ | Psych | Rob | StackOv | Sus | Leet | Pony | AoPS | TheoQ | TheoT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 50,6 | 50,0 | 32,7 | 42,4 | 27,4 | 33,7 | 35,5 | 24,7 | 36,1 | 9,7 | 28,3 | 44,7 |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de propósito general para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 29,5 GB solo para pesos, más overhead de KV cache; se recomienda un mínimo de 40 GB y 48-80 GB para contextos largos.
-- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB; en configuraciones con tensor parallelism, 2x A100 40 GB o 2x RTX 4090 24 GB.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB en precisión completa; requeriría cuantización (no publicada en el repo) o sharding multi-GPU.
-- Opciones de despliegue: vLLM es la vía documentada por el autor (necesaria para acceder a logprobs con `logprobs=20`); transformers también es viable. No se documentan GGUF, llama.cpp, Ollama ni TGI para este fine-tuning.
-- Latencia y throughput: no disponibles. El ejemplo usa `temperature=0` y `max_tokens=4096`, lo que implica generaciones de razonamiento potencialmente largas y coste por consulta elevado en comparación con rerankers cross-encoder clásicos.
+- VRAM para inferencia en bf16: aproximadamente 29,5 GB solo para pesos, más overhead de KV cache; en la práctica requiere una GPU de 40-48 GB o superior para contextos largos.
+- VRAM con cuantización de 8 bits: en torno a 15-16 GB de pesos; con 4 bits, en torno a 8-9 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados por el autor.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB. En consumer, una RTX 4090 de 24 GB solo es viable con cuantización de 8 o 4 bits y contextos moderados.
+- Despliegue: el autor proporciona ejemplo con vLLM (max_model_len=20000, SamplingParams con temperature=0, max_tokens=4096 y logprobs=20 para extraer la probabilidad del token de veredicto). También es compatible con text-generation-inference según los tags; llama.cpp u Ollama requerirían conversión a GGUF, no publicada en el repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada. El coste por par es alto en comparación con rerankers cross-encoder pequeños, porque el modelo genera razonamiento completo antes del veredicto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BRIGHT nDCG@10 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | BRIGHT promedio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eklav-14B-Reranker | 14,77B | no disponible (ejemplo con 20k) | 34,7 | no disponible | Hugging Face, safetensors |
-| Std-SFT-Passage-14B | 14,77B | no disponible | 32,5 | no disponible | Hugging Face |
-| Eklav sobre Qwen3-8B | ~8B | no disponible | 34,2 | no disponible | Referencia en model card |
-| Eklav sobre GLM-Z1-9B | ~9B | no disponible | 33,2 | no disponible | Referencia en model card |
-| Rank1-7B | ~7B | no disponible | no disponible | no disponible | Hugging Face (jhu-clsp) |
+| Eklav-Passage-14B | 14,8B | no disponible | 34,7 | Apache 2.0 | Hugging Face |
+| Std-SFT-Passage-14B | 14,8B | no disponible | 32,5 | Apache 2.0 | Hugging Face |
+| Eklav-Passage-32B | no disponible | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| Eklav-Passage-8B | no disponible | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
 
-La comparación directa más informativa es con su propia variante Std-SFT sobre el mismo base: Eklav aporta +2,2 puntos de nDCG@10. Frente a alternativas de menor tamaño como Qwen3-8B con Eklav (34,2), la ventaja del 14B es de solo 0,5 puntos, lo que sugiere un retorno decreciente por parámetro en esta tarea.
+La comparación directa más fiable es con Std-SFT-Passage-14B, entrenado sobre la misma base con cadenas de razonamiento estándar: Eklav gana 2,2 puntos de promedio en BRIGHT. No se dispone de datos de rerankers comerciales (Cohere Rerank, Voyage rerank) en la información proporcionada para establecer comparaciones cruzadas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hereda presumiblemente las condiciones de Qwen3-14B, pero debe verificarse antes de producción.
-- Idiomas no documentados: el comportamiento multilingüe no está evaluado y el entrenamiento parece orientado a inglés según los prompts de ejemplo.
-- Riesgo de alucinación en el razonamiento: el modelo genera cadenas de pensamiento que pueden contener afirmaciones incorrectas aunque la decisión final sea correcta; no deben interpretarse como justificación factual verificada.
-- Coste de inferencia alto: requiere generar hasta 4096 tokens de razonamiento por par consulta-pasaje, lo que limita su uso en reranking de cientos de candidatos por consulta.
-- Dependencia de logprobs y de cadenas de parada específicas: el pipeline de puntuación es sensible a la tokenización de `true`/`false` y al comportamiento de las stop strings en vLLM, con riesgo de off-by-one documentado por el propio autor.
-- Sesgos: no se documentan evaluaciones de sesgo, toxicidad ni robustez adversarial.
-- Sin cuantizaciones publicadas: el despliegue en hardware limitado exige cuantizar por cuenta propia, con posible degradación de la calibración del score.
-- Metadatos incompletos: la model card no detalla dataset de entrenamiento, hiperparámetros ni número de tokens, lo que dificulta la reproducibilidad.
+- El rendimiento cae notablemente en dominios matemáticos: AoPS obtiene 9,7 y LeetCode 24,7, muy por debajo de los dominios científicos. No es adecuado como reranker principal en matemáticas competitivas o código sin una evaluación previa.
+- El modelo genera razonamiento completo antes del veredicto, lo que encarece la inferencia frente a cross-encoders ligeros; en producción conviene limitar max_tokens y medir el coste por consulta.
+- La extracción del score depende de la posición del token de veredicto y de las secuencias de parada; un cambio en la plantilla de chat o en el tokenizer puede degradar la calibración.
+- Riesgo de alucinación en el razonamiento intermedio: el texto generado dentro de las etiquetas think no está supervisado directamente y no debe presentarse al usuario como justificación fiable.
+- No se documentan idiomas soportados; el entrenamiento se describe sobre BRIGHT, mayoritariamente en inglés, por lo que el rendimiento en castellano no está validado.
+- No se han publicado evaluaciones de sesgo ni de robustez adversarial en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-14B tiene sus propios términos que conviene revisar.
+- El identificador del repositorio (Eklav-14B-Reranker) difiere del nombre usado en la model card (Eklav-Passage-14B), lo que puede causar confusión en referencias cruzadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AdarshSingh7647/Eklav-14B-Reranker
-- Variante Std-SFT: https://huggingface.co/AdarshSingh7647/Std-SFT-Passage-14B
-- Código del método Eklav: https://github.com/AdarshSingh7647/Eklavya
-- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
-- Reranker de referencia Rank1: https://huggingface.co/jhu-clsp/rank1-7b
+- Artículo: https://arxiv.org/abs/2607.25182
+- Código y resultados: https://github.com/AdarshSingh7647/Eklavya
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Modelo pareado Std-SFT-Passage-14B: https://huggingface.co/AdarshSingh7647/Std-SFT-Passage-14B
+- Eklav-Passage-32B: https://huggingface.co/AdarshSingh7647/Eklav-Passage-32B
+- Eklav-Passage-8B: https://huggingface.co/AdarshSingh7647/Eklav-Passage-8B
+- Eklav-Passage-4B: https://huggingface.co/AdarshSingh7647/Eklav-Passage-4B
+- Eklav-Passage-0.6B: https://huggingface.co/AdarshSingh7647/Eklav-Passage-0.6B
+- Eklav-Table-8B: https://huggingface.co/AdarshSingh7647/Eklav-Table-8B

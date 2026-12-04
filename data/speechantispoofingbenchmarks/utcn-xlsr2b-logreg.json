@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/UTCN-XLSR2B-LogReg",
   "created_at": "2026-11-10T07:11:48.000Z",
-  "updated_at": "2026-12-02T22:55:12.000Z",
+  "updated_at": "2026-12-03T14:17:55.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,

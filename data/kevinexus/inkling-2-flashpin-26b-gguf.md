@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Inkling-2-FlashPin-26B-GGUF es una cuantización GGUF de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) derivada de `thinkingmachines/TML-d24-varloop-research`, el hermano de investigación de 26,4 mil millones de parámetros con bucle variable de la familia Inkling 2. El autor de la conversión es kevinexus, y el artefacto está específicamente optimizado para ejecutarse en dispositivos Apple con CPU ARM64, en concreto un iPhone 15 Pro, manteniendo los 128 expertos por capa intactos (sin poda) y aplicando una estrategia de caché por capas que fija en RAM los 40 expertos "calientes" mientras el resto se transmite desde almacenamiento NVMe.
+Inkling-2-FlashPin-26B es una cuantizacion GGUF de un modelo MoE de 26.070.385.152 parametros derivado de `thinkingmachines/TML-d24-varloop-research`, el hermano de investigacion con bucle variable de Inkling 2. El autor del checkpoint cuantizado es kevinexus, que lo publica bajo licencia Apache-2.0 con un enfoque muy concreto: hacer que un MoE de 26B funcione en un iPhone 15 Pro usando exclusivamente CPU, con Metal desactivado, mediante un esquema de "expert offloading" que mantiene los expertos calientes fijados en RAM y transmite los frios desde el almacenamiento flash.
 
-El modelo resuelve un problema muy concreto: desplegar un MoE de gran tamaño en hardware móvil con memoria limitada (menos de 4,4 GB de RAM pico) sin degradar la arquitectura. Para ello combina una destilación a una sola pasada de bucle (`-passes 1 -k 4`), una cuantización mixta agresiva (Q2_K, Q2_0, IQ4_NL, Q4_0, Q8_0 según tensor) y kernels personalizados ARM64 NEON/`i8mm`, todo ello sobre un parche opcional de `llama.cpp`.
+La arquitectura es un transformer de tipo mezcla de expertos con 128 expertos por capa y 24 bloques. El checkpoint esta destilado y calibrado para una sola pasada de bucle con top-4 expertos (`-passes 1 -k 4`), conservando los 128/128 expertos sin podar. Los expertos se reordenan por capa para que los 40 mas calientes ocupen los indices `0..39` y puedan fijarse permanentemente en RAM (`GGML_MMID_PIN_N=36..40`), mientras que los expertos frios `40..127` se transmiten bajo demanda desde NVMe.
 
-Es relevante ahora porque demuestra que un MoE de 26,4B con vocabulario de 200K y contexto de 8K puede sostener 21–23,4 tok/s en la CPU de un teléfono con térmicas nominales, abriendo la puerta a inferencia local de modelos de escala media en dispositivos de consumo. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+Su relevancia actual es doble: por un lado demuestra que un MoE de 26B puede ejecutarse en hardware movil de gama alta con un consumo de RAM de unos 4,3 GB y velocidades de decodificacion de 19-22 tok/s; por otro, el checkpoint exige un parche opt-in de llama.cpp con kernels NEON/i8mm personalizados, lo que lo convierte en una pieza de investigacion aplicada mas que en un modelo listo para produccion. La model card lo describe explicitamente como "una demo de velocidad, no un asistente completo todavia".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture-of-Experts), 24 bloques, 128 expertos por capa, bucle variable destilado a 1 pasada |
-| Parametros totales | 26,4B (modelo base); artefacto GGUF de 9,39 GiB |
-| Parametros activos | Top-4 expertos por token (`-k 4`); número exacto de parámetros activos no disponible |
-| Longitud de contexto | 8K (configurado en los benchmarks con KV `Q8_0`) |
-| Tipos de cuantizacion | Mixta: `gate_up` 23× Q2_K + L23 Q4_K; `down` 11× Q2_0 + 10× Q4_0 + 3× IQ4_NL; routers Q8_0; atención Q4_K/Q5_K/Q6_K/Q8_0; `output` Q4_K; `token_embd` IQ4_XS |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un único fichero `inkling2-26b-flashpin-1p-hot40-q2k-i8mm.gguf`, 10.080.548.288 bytes) |
+| Arquitectura | Transformer MoE (128 expertos por capa, 24 bloques), destilado a 1 pasada de bucle con top-4 expertos |
+| Parametros totales | 26.070.385.152 (26,4B) |
+| Parametros activos | top-4 expertos por token (no se publica el recuento exacto de parametros activos) |
+| Longitud de contexto | 200K cabecera (configuracion `200K` head), KV cache `8K Q8_0` en las pruebas publicadas |
+| Tipos de cuantizacion | Mezcla por tensor: `gate_up` 23x Q2_K + L23 Q4_K; `down` 11x Q2_0 + 10x Q4_0 + 3x IQ4_NL; routers Q8_0; attention Q4_K/Q5_K/Q6_K/Q8_0; `output` Q4_K; `token_embd` IQ4_XS |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con parche especifico; tamano de fichero 10.080.548.288 B (9,39 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 24 bloques y 128 expertos por capa, concebido originalmente con un esquema de bucle variable ("varloop"). Esta conversión lo destila y calibra para una única pasada de bucle con enrutamiento top-4, conservando la totalidad de los 128 expertos (cero poda). Los expertos se reordenan por capa de modo que los 40 más utilizados ocupan los índices 0..39 para su fijación permanente en RAM (`GGML_MMID_PIN_N=36..40`), mientras que los expertos fríos 40..127 se transmiten desde flash NVMe bajo demanda. Esta reorganización es la base del nombre "FlashPin".
+El modelo base es un MoE de bucle variable con 26,4B parametros, 24 bloques y 128 expertos por capa. Este checkpoint concreto es un destilado de una sola pasada con enrutamiento top-4, manteniendo intactos los 128 expertos (cero expertos podados). El autor aplica una reordenacion por capa de los expertos para que los 40 mas utilizados queden en los indices `0..39`, lo que permite fijarlos en RAM de forma permanente y transmitir el resto desde almacenamiento flash. La version v2 incorpora ademas un reentrenamiento con destilacion QAT del conjunto de trabajo (`qat40pareto`, 220 pasos) manteniendo exactamente el mismo layout de tensores.
 
-La innovación técnica principal no está en el entrenamiento sino en la ingeniería de inferencia: el artefacto requiere un parche opcional de `llama.cpp` (contra `llama.cpp @ 8a97fa98` / `b12628`) que aporta la anulación a 1 pasada, la fijación de los Hot-40 expertos, solapamiento asíncrono de las matrices `down` emparejadas, el mecanismo `CECAR` y kernels personalizados ARM64 NEON/`i8mm`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El checkpoint requiere un parche opt-in de llama.cpp (contra `llama.cpp @ 8a97fa98` / `b12628`) que anade el override de 1 pasada, el pinning de los Hot-40 expertos, solapamiento asincrono de `down` emparejado, el mecanismo CECAR y kernels ARM64 NEON/i8mm personalizados. No se publican datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La cuantizacion es una mezcla heterogenea por tensor, no un esquema uniforme, lo que explica el tamano final de 9,39 GiB para un modelo de 26B.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos, con un modo de "thinking" configurable mediante límite de tokens (`cap`) y esfuerzo (`e`).
-- Razonamiento matemático y aritmético (evaluado en GSM8K-Hard y MATH-500).
-- Razonamiento lógico y científico (Logic, GPQA Diamond).
-- Tool calling / function calling, evaluado mediante BFCL (Berkeley Function Calling Leaderboard).
-- Seguimiento de instrucciones, evaluado mediante IFEval.
-- Enrutamiento de expertos con caché consciente del contexto y conmutación de dominio (probado con 3 temas mezclados).
-- Capacidades multilingües limitadas al inglés.
-- No se documentan capacidades de visión, audio ni multimodalidad.
+- Generacion de texto conversacional multi-turno (la demo publica muestra una conversacion de 3 turnos en modo avion).
+- Razonamiento aritmetico y matematico basico, evaluado con un prompt especifico de matematicas (`p_math`).
+- Tool calling / function calling, evaluado con BFCL (Berkeley Function Calling Leaderboard).
+- Seguimiento de instrucciones, evaluado con IFEval.
+- Razonamiento logico y de conocimiento general, evaluado con GSM8K-Hard, MATH-500, Logic y GPQA en el conjunto de 236 items.
+- Inferencia on-device en iOS (iPhone 15 Pro) y Apple Silicon, solo CPU, con Metal desactivado.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Inferencia local en iPhone: el artefacto está calibrado para ejecutarse en un iPhone 15 Pro (A17 Pro, 6 GiB de RAM con entitlement `increased-memory-limit`) a 21–23,4 tok/s sostenidos, lo que permite asistentes privados sin conexión con menos de 4,4 GB de RAM pico.
-- Asistentes de bolsillo con contexto medio: los 8K tokens de contexto con KV `Q8_0` permiten conversaciones multi-turno y resumen de documentos cortos directamente en el dispositivo.
-- Enrutamiento de herramientas en el borde: al soportar tool calling (BFCL), puede actuar como planificador local que decide qué API invocar antes de delegar en un servicio remoto, reduciendo latencia y coste.
-- Automatización de tareas de razonamiento acotado: con el modo de thinking limitado por `cap`, es adecuado para pipelines donde se requiere una cadena de razonamiento corta y determinista (verificación, extracción, clasificación).
-- Prototipado de aplicaciones iOS/ARM64: el harness y los parches publicados en `kevindechang/inkling-ios` permiten integrar el modelo en apps nativas y medir latencia, RAM y térmicas con logs reproducibles.
-- Investigación sobre cuantización extrema: sirve como banco de pruebas para estudiar el compromiso entre cuantización mixta (Q2_K, Q2_0, IQ4_NL) y calidad en MoE, con suites de evaluación deterministas publicadas.
-- Despliegue en Apple Silicon de sobremesa: los kernels NEON/`i8mm` y el esquema de fijación de expertos son aplicables a Macs con memoria unificada, donde el streaming desde SSD es menos crítico.
+- Asistente conversacional offline en iPhone: el modelo puede mantener conversaciones multi-turno en modo avion con un consumo de 4,2-4,3 GB de RAM y unos 19,7 tok/s de media en la demo publicada, lo que lo hace adecuado para aplicaciones de asistente personal sin conexion.
+- Pruebas de concepto de LLM on-device: util para investigadores que quieran medir el comportamiento real de un MoE de 26B con expert offloading en hardware movil, con logs crudos y harness iOS publicados en el repositorio `kevindechang/inkling-ios`.
+- Evaluacion de tool calling en entornos con recursos limitados: el modelo obtiene 13/20 (65%) en BFCL con CECAR desactivado y 11/20 (55%) en la ruta OPT, lo que permite experimentar con function calling en dispositivo sin depender de la nube.
+- Generacion de texto con contexto largo en Apple Silicon: la configuracion de 200K de cabecera y KV cache de 8K Q8_0 permite probar tareas de resumen o QA sobre documentos extensos en un Mac M4 Pro con CPU.
+- Investigacion sobre destilacion y cuantizacion de MoE: el layout de cuantizacion mixta (Q2_K, Q2_0, IQ4_NL, IQ4_XS, Q4_K, Q5_K, Q6_K, Q8_0) y el reentrenamiento QAT sirven como caso de estudio reproducible para quienes trabajen en compresion de modelos.
+- Benchmarking de kernels ARM64: los kernels NEON/i8mm personalizados y el esquema de pinning permiten medir el impacto del solapamiento asincrono y del offloading de expertos en latencia y throughput en movil.
+- Prototipado de asistentes con instrucciones en ingles en entornos sin GPU: el modelo puede desplegarse en CPU pura con llama.cpp parcheado, util para entornos embebidos o de laboratorio.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en iPhone 15 Pro (mismo artefacto GGUF, contexto `8K Q8_0`, `-passes 1 -k 4`):
+Resultados publicados en la model card (conjunto de 80 items en Mac M4 Pro, CPU-only, no en el telefono; y conjunto de 236 items en Mac):
 
-| Ejecución | Prompt / generación | Caché / pin / ruta | tok/s sostenidos | TTFT en caliente (40t) | RAM pico / estable | Térmica |
-|---|---|---|---:|---:|---:|---|
-| v35a | p_math (66t) / 200 | 2700 / 36 / OPT λ=0.95 | 23,43 | 0,978 s | 4.081 / 3.945 MB | nominal → nominal |
-| v35d | p_math (66t) / 200 | 2950 / 40 / CECAR=0.35 | 21,78 | 0,761 s | 4.334 / 4.187 MB | nominal → nominal |
-| v35f | p_math (66t) / 375 | 2700 / 36 / OPT λ=0.95, prepack | 21,20 | 1,133 s | 4.062 / 3.927 MB | nominal → nominal |
-| v35f_mix | v34_mix (127t, 3 temas) / 400 | 2700 / 36 / OPT λ=0.95, prepack | 18,36 | 1,126 s | 3.975 / 3.922 MB | nominal → nominal |
-| v35_mix | v34_mix (127t, 3 temas) / 200 | 2700 / 36 / OPT λ=0.95 | 17,46 | 1,038 s | 3.990 / 3.933 MB | nominal → nominal |
-| v35g (cabeza lossy) | p_math (66t) / 200 | 2700 / 36 / OPT λ=0.95, margen (26,1) | 23,62 | 1,131 s | 4.094 / 3.954 MB | nominal → nominal |
+| Benchmark | Configuracion | Resultado |
+|---|---|---|
+| BFCL | v2, CECAR off, ruta OPT, 20 items | 13/20 (65%) |
+| BFCL | v2, ruta OPT, 20 items | 11/20 (55%) |
+| BFCL | v2, 236 items, ruta telefono 2.700 MB / 36 pin, run 1 | 60,5% / 76 |
+| BFCL | v2, 236 items, routing off | 78,9% |
+| IFEval | v2, 236 items, ruta telefono 2.700 MB / 36 pin, run 1 | 47,5% / 40 |
+| IFEval | v2, 236 items, routing off | 65,0% |
+| Razonamiento (GSM8K-Hard 15 + MATH-500 10 + Logic 10 + GPQA 10) | v2, 236 items, ruta telefono, run 1 | 44,2% / 120 |
+| Media de 3 categorias (razonamiento, tool calling, IFEval) | v2, CECAR off | 56,5% |
 
-Calidad sobre suite determinista de 80 ítems (15 GSM8K-Hard, 10 MATH-500, 10 Logic, 10 GPQA Diamond, 20 BFCL, 15 IFEval):
+Rendimiento en iPhone 15 Pro (v2, `v35d`, desenchufado, termica nominal):
 
-| Modo de enrutamiento | GSM8K-Hard | MATH-500 | Logic | GPQA | BFCL | IFEval | Media (N=80) | Think medio (tokens) | Acierto de caché (3000 MB) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Ref: 3 pasadas K=8 BF16/MLX (53 GB) | 95,0% | — | — | — | 100,0% | 70,0% | 65,0% | — | — |
-| CECAR=0 (cap=320, e=0.20) | 60,0% | 30,0% | 10,0% | 10,0% | 80,0% | 66,7% | 59,3% | 245 | 75,3% |
-| OPT λ=0.95 (e=0.45) | 73,3% | 30,0% | 20,0% | 20,0% | 75,0% | 46,7% | 53,9% | 761 | 90,6% |
-| OPT λ=0.95 (e=0.20) | 80,0% | 40,0% | 20,0% | 0,0% | 60,0% | 60,0% | 53,3% | 774 | 91,8% |
-| OPT λ=0.85 (cap=320, e=0.20) | 60,0% | 30,0% | 10,0% | 30,0% | 60,0% | 60,0% | 51,9% | 25 (truncado en la fuente) | no disponible |
+| Metrica | Valor |
+|---|---|
+| Decodificacion mediana (prompt `p_math` de 66 tokens, 200 generados) | 22,46 tok/s (3 runs, 20,79-22,83) |
+| Decodificacion mediana (prompt `v34_mix` de 127 tokens, 200 generados) | 20,86 tok/s (20,64-23,03) |
+| Prefill en caliente + primer logit | ~0,7 s (segundo turno en caliente de 40 tokens, no TTFT extremo a extremo) |
+| RAM pico | 4.315 MB |
+| Ruta corta posterior (cache 2.700 MB, 36 expertos fijados, CECAR bonus 1.0) | 19,6 tok/s (math), 19,2 tok/s (mix), pico 3,74 GB |
+| Decodificacion mas larga publicada (v2) | 285 tokens a 19,26 tok/s (~15 s) |
+| Decodificacion mas larga publicada (v1) | 400 tokens a 18,36 tok/s (~22 s) |
+
+No se ha medido una generacion continua de 10 minutos ni existe una referencia de 3 pasadas a plena precision para este modelo. La model card advierte que el tamano de muestra es pequeno.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero pesa 9,39 GiB; en ejecución con 8K de contexto y KV `Q8_0` el pico medido es de 3,98–4,33 GB de RAM en iPhone 15 Pro, gracias al streaming de expertos fríos desde NVMe.
-- GPU recomendadas: no se documentan; el artefacto está optimizado para CPU ARM64 con extensión `i8mm` (A17 Pro y superiores, Apple Silicon).
-- Cabe en GPU de consumo: no hay datos publicados para GPUs NVIDIA o AMD; el diseño asume memoria unificada y almacenamiento rápido.
-- Opciones de despliegue: `llama.cpp` con el parche obligatorio de `kevindechang/inkling-ios` (contra `b12628`), harness iOS propio; no se documenta compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: 21,20–23,62 tok/s sostenidos en iPhone 15 Pro; TTFT en caliente de 0,761–1,133 s para 40 tokens; 17,46–18,36 tok/s bajo conmutación de 3 dominios.
+- VRAM/RAM estimada: el fichero GGUF ocupa 9,39 GiB; en iPhone 15 Pro el pico medido es de 4.315 MB con la ruta `v35d` y 3,74 GB con la ruta corta de 2.700 MB de cache.
+- GPU recomendadas: no aplica en el caso documentado; la inferencia se ejecuta solo en CPU con Metal desactivado. En Apple Silicon (Mac M4 Pro) se han ejecutado las evaluaciones de calidad en CPU-only.
+- Cabe en consumer GPU: el modelo esta pensado para CPU y almacenamiento flash; no se documenta despliegue en GPU de consumo. El tamano de 9,39 GiB permitiria en teoria cargarlo en GPUs con 12 GB o mas, pero no hay datos publicados de rendimiento en ese escenario.
+- Opciones de despliegue: llama.cpp con el parche `llama.cpp-inkling-ios.patch` (contra `llama.cpp @ 8a97fa98` / `b12628`); harness iOS en `kevindechang/inkling-ios`. No se documenta compatibilidad con vLLM, TGI, Ollama ni otros motores.
+- Latencia y throughput: 22,46 tok/s de decodificacion mediana en iPhone 15 Pro en la ruta `v35d`, 19,6 tok/s en la ruta corta; prefill en caliente de ~0,7 s para 40 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-FlashPin-26B-GGUF | 26,4B MoE (top-4, 128 expertos) | 8K | 21–23,4 tok/s en iPhone 15 Pro; 53,3–59,3% en suite de 80 ítems | Apache 2.0 | GGUF en Hugging Face |
-| thinkingmachines/TML-d24-varloop-research (base) | 26,4B MoE | no disponible | no disponible en esta ficha | Apache 2.0 | Pesos del modelo base |
-| Inkling 2 Mini (3 pasadas fijas) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-FlashPin-26B (este) | 26,4B MoE, top-4 | 200K cabecera, KV 8K Q8_0 | On-device iPhone, CPU, expert offloading | Apache-2.0 | GGUF en HF + parche llama.cpp |
+| thinkingmachines/TML-d24-varloop-research (base) | 26,4B MoE, bucle variable | no disponible | Investigacion, bucle variable | Apache-2.0 | HF |
+| Inkling 2 Mini (mencionado) | no disponible | no disponible | Checkpoint de 3 pasadas fijas | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa se limita al artefacto de referencia BF16/MLX de 53 GB incluido en la propia model card.
+No se dispone de datos publicados de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto requiere un parche específico de `llama.cpp`; sin él no funcionan la anulación a 1 pasada, la fijación de expertos ni los kernels `i8mm`.
-- La destilación a 1 pasada y top-4 degrada la calidad frente a la referencia de 3 pasadas K=8: la media cae de 65,0% a 53,3–59,3% en la suite de 80 ítems, con caídas severas en GPQA (0–30%) y Logic (10–20%).
-- La cuantización mixta agresiva (Q2_K, Q2_0) puede introducir pérdida adicional de precisión, especialmente en razonamiento científico y matemático complejo.
-- Riesgo de alucinación: no se documentan evaluaciones de veracidad ni de calibración.
-- Idiomas: solo inglés; no hay soporte multilingüe declarado.
-- Sesgos: no se documentan análisis de sesgo del modelo base ni de la conversión.
-- El reordenamiento de expertos y la fijación en RAM dependen del hardware (iPhone 15 Pro con entitlement de memoria ampliada); el rendimiento en otros dispositivos no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero la procedencia del modelo base y sus posibles restricciones adicionales deben verificarse en el repositorio original.
-- Contexto limitado a 8K, insuficiente para documentos largos o conversaciones extensas.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Requiere un parche especifico de llama.cpp; no funciona con llama.cpp estandar ni con otros motores de inferencia sin adaptacion.
+- La model card lo describe como "una demo de velocidad, no un asistente completo todavia"; los benchmarks tienen tamano de muestra pequeno (20, 40, 76, 80 y 120 items segun la prueba).
+- No existe una referencia de 3 pasadas a plena precision para medir la perdida de calidad por la destilacion a 1 pasada y la cuantizacion mixta.
+- El rendimiento depende fuertemente de la ruta de ejecucion: con routing off el BFCL sube a 78,9% y el IFEval a 65,0%, frente a 60,5% y 47,5% con la ruta de telefono con pinning.
+- No se ha medido generacion continua de 10 minutos; la decodificacion mas larga publicada es de 285 tokens (v2) y 400 tokens (v1).
+- El modelo esta calibrado para top-4 expertos y 1 pasada; usarlo con otra configuracion puede degradar la calidad de forma no documentada.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks de razonamiento (44,2% en la ruta de telefono) sugieren margen de mejora.
+- Aunque la licencia es Apache-2.0, el uso comercial en produccion requeriria validar el parche de llama.cpp y el harness iOS, que son contribuciones del autor y no forman parte del modelo base.
+- Los ficheros bajo `candidates/` no son la release recomendada; la model card indica que v2 es el fichero recomendado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kevinexus/Inkling-2-FlashPin-26B-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
-- Repositorio con código, parche de llama.cpp, harness iOS y logs: https://github.com/kevindechang/inkling-ios
+- Repositorio del proyecto (codigo, parche llama.cpp, harness iOS, logs): https://github.com/kevindechang/inkling-ios
 - Parche de llama.cpp: https://github.com/kevindechang/inkling-ios/blob/main/patches/llama.cpp-inkling-ios.patch
-- Logs de rendimiento iPhone 15 Pro: https://github.com/kevindechang/inkling-ios/tree/main/eval/results/iphone15pro_v35
-- Logs de calidad (80 ítems): https://github.com/kevindechang/inkling-ios/tree/main/eval/results/quality_80item
+- Documentacion v3: https://github.com/kevindechang/inkling-ios/blob/main/docs/V3.md
+- Logs de evaluacion iPhone 15 Pro v36 v2: https://github.com/kevindechang/inkling-ios/tree/main/eval/results/iphone15pro_v36_v2
+- Demo en X (32 s, modo avion, 3 turnos): https://x.com/kev1nchang/status/2127389645881405585

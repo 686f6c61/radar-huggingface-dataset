@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "BinxNet/fermi-4fgl-rf-classifier",
+  "slug": "binxnet-fermi-4fgl-rf-classifier",
+  "author": "BinxNet",
+  "url": "https://huggingface.co/BinxNet/fermi-4fgl-rf-classifier",
+  "created_at": "2026-12-04T02:10:20.000Z",
+  "updated_at": "2026-12-04T04:00:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "skops",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "skops",
+    "onnx",
+    "tabular-classification",
+    "random-forest",
+    "scikit-learn",
+    "astrophysics",
+    "astronomy",
+    "fermi-lat",
+    "pulsar",
+    "blazar",
+    "en",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 116554645,
+  "storage_human": "117 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Gamma-Ray Source Classification (Blazar / Pulsar / Other)",
+      "dataset": "NASA Fermi-LAT 4FGL-DR4 + Multi-Wavelength Surveys",
+      "metric": "5-Fold OOF Macro OvR ROC-AUC (3-Class MW 21-feat)",
+      "value": 0.9369
+    },
+    {
+      "task": "Gamma-Ray Source Classification (Blazar / Pulsar / Other)",
+      "dataset": "NASA Fermi-LAT 4FGL-DR4 + Multi-Wavelength Surveys",
+      "metric": "5-Fold OOF Pulsar OvR ROC-AUC (3-Class MW 21-feat)",
+      "value": 0.979
+    },
+    {
+      "task": "Gamma-Ray Source Classification (Blazar / Pulsar / Other)",
+      "dataset": "NASA Fermi-LAT 4FGL-DR4 + Multi-Wavelength Surveys",
+      "metric": "5-Fold OOF ROC-AUC (Leak-Free Binary MW 21-feat)",
+      "value": 0.988
+    }
+  ],
+  "sources": []
+}

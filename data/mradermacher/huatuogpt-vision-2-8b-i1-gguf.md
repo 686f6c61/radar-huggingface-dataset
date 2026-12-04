@@ -1,85 +1,95 @@
 # mradermacher/HuatuoGPT-Vision-2-8B-i1-GGUF
 
 ## Resumen
-HuatuoGPT-Vision-2-8B-i1-GGUF es una cuantizacion en formato GGUF realizada por mradermacher sobre el modelo multimodal medico HuatuoGPT-Vision-2-8B, desarrollado originalmente por FreedomIntelligence. El modelo base es un vision-language model de 8.190.735.360 parametros orientado a tareas medicas, capaz de procesar imagenes (radiografias, histologia, informes escaneados) junto con texto para responder consultas clinicas, describir hallazgos o razonar sobre casos. Esta version concreta empaqueta los pesos en cuantizaciones i1 (imatrix) para su uso con llama.cpp y ecosistemas compatibles.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo medico multimodal de 8B en hardware de consumo, algo impensable con los pesos en precision completa. Al estar cuantizado con imatrix (matriz de importancia calibrada), las perdidas de calidad respecto al original son menores que en cuantizaciones estaticas equivalentes. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en prototipos comerciales.
+HuatuoGPT-Vision-2-8B es un modelo multimodal de lenguaje y vision especializado en el dominio medico, desarrollado por FreedomIntelligence. Esta ficha concreta corresponde a la version cuantizada en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo parte de una base de aproximadamente 8.190 millones de parametros y combina comprension de imagenes medicas con generacion de texto conversacional en ingles.
 
-No obstante, conviene subrayar que se trata de una cuantizacion de terceros, no del modelo oficial, y que la informacion publicada por el autor de la cuantizacion es minima: no se detallan datos de entrenamiento, benchmarks ni limitaciones clinicas. Esta ficha refleja exclusivamente lo disponible en la model card y en los metadatos del repositorio.
+La relevancia de esta publicacion radica en que facilita el despliegue local de un modelo medico multimodal sin necesidad de GPUs de datacenter. Las cuantizaciones i1 (imatrix) ofrecen un rango que va desde los 2,2 GB en IQ1_S hasta los 6,8 GB en Q6_K, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria segun el hardware disponible.
+
+El modelo conserva la licencia Apache 2.0 del modelo base, lo que habilita su uso comercial, aunque con las advertencias propias de cualquier sistema medico: no sustituye el juicio clinico profesional y requiere validacion antes de cualquier aplicacion en produccion sanitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base vision-language; presumiblemente transformer multimodal, sin detalle en la informacion) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible (modelo multimodal vision-lenguaje basado en transformer; detalles no especificados en la informacion) |
+| Parametros totales | 8.190.735.360 (~8,19 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K (3,4 GB), i1-IQ3_M (4,0 GB), i1-Q4_K_S (4,9 GB); el autor menciona ademas IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ4_XS, IQ4_NL, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K en el catalogo de quants |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; ademas de cuantizaciones estaticas en el repositorio hermano |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con fichero imatrix separado de 0,1 GB) |
+| Formato de pesos | GGUF (con fichero imatrix separado para crear cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no detalla la arquitectura interna del modelo base HuatuoGPT-Vision-2-8B: no se especifica si emplea un transformer denso con adaptador visual, un esquema tipo LLaVA, Qwen-VL o similar, ni el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del corpus medico, uso de RLHF o DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Lo unico verificable es el proceso de cuantizacion: mradermacher ha generado cuantizaciones i1 (imatrix) a partir de los pesos originales en safetensors, empleando un fichero imatrix de calibracion de 0,1 GB. Las cuantizaciones i1 suelen preservar mejor la perplejidad que las estaticas a igual tamano, especialmente en modelos medicos donde ciertos terminos tecnicos son sensibles a la cuantizacion. El repositorio incluye tambien un repositorio hermano de cuantizaciones estaticas (mradermacher/HuatuoGPT-Vision-2-8B-GGUF) donde, segun la model card, se alojan los ficheros mmproj necesarios para la parte visual.
+No se dispone de informacion detallada sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF/DPO) empleadas en el modelo base FreedomIntelligence/HuatuoGPT-Vision-2-8B. La model card de esta publicacion se limita a describir el proceso de cuantizacion y no reproduce los detalles tecnicos del modelo original.
+
+Lo que si se documenta es el proceso de cuantizacion: se trata de cuantizaciones i1 (imatrix) generadas con un fichero imatrix propio, que permite ponderar la importancia de cada tensor durante la cuantizacion y obtener mejor calidad que las cuantizaciones estaticas equivalentes en tamano. El autor indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar. Los ficheros mmproj (necesarios para la parte de vision) se encuentran en el repositorio estatico asociado, no en este repositorio i1.
 
 ## Capacidades
-- Generacion de texto y razonamiento sobre contenido clinico en ingles.
-- Procesamiento de imagenes medicas (vision-language): el modelo base es multimodal y el repositorio indica que es un modelo de vision, con ficheros mmproj en el repositorio estatico.
-- Conversacion multi-turno (tag `conversational`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+
+- Generacion de texto conversacional en ingles con orientacion al dominio medico.
+- Comprension de imagenes (vision-lenguaje): el modelo es multimodal y requiere los ficheros mmproj para procesar entradas visuales.
+- Razonamiento clinico y respuesta a preguntas de salud a partir de texto e imagenes medicas.
+- Conversacion multi-turno (etiqueta conversational en los metadatos).
+- Compatibilidad con endpoints (tag endpoints_compatible).
 - Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 - Modo thinking, audio u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
-- Analisis de radiografias en prototipos de investigacion: cargando el GGUF con llama.cpp y el mmproj correspondiente, el modelo puede recibir una imagen y una pregunta en ingles para generar una descripcion de hallazgos, util para validar pipelines de vision medica antes de invertir en modelos mayores.
-- Asistencia en educacion medica: estudiantes pueden plantear casos con imagenes (laminas histologicas, ecografias) y obtener explicaciones en ingles; el tamano de 8B permite desplegarlo en un portatil con GPU de gama media.
-- Triaje documental: procesar informes escaneados y extraer resumenes estructurados en ingles, integrable en un flujo local sin enviar datos clinicos a la nube.
-- Investigacion en NLP medico: servir como baseline cuantizado para comparar tecnicas de prompting o de adaptacion sobre modelos medicos de 8B.
-- Despliegue en entornos con recursos limitados: las cuantizaciones i1-Q4_K_S (4,9 GB) caben en GPUs de 8 GB, lo que permite montar demos de vision medica en estaciones de trabajo modestas.
-- Evaluacion de robustez de cuantizaciones: comparar las salidas de i1-Q2_K, i1-IQ3_M e i1-Q4_K_S frente al modelo original para medir la degradacion en terminologia clinica.
-- Prototipos de chatbot medico en ingles: usar el tag `conversational` para construir un asistente multi-turno de demostracion, siempre con supervision humana y sin uso diagnostico.
+
+- Triaje asistido por imagen: el modelo puede recibir una fotografia de una lesion cutanea o de un informe escaneado y generar una descripcion preliminar en ingles, util como primera capa de orientacion en entornos con escasez de personal.
+- Educacion medica: generacion de explicaciones y casos clinicos a partir de imagenes de atlas anatomicos o radiografias, aprovechando la naturaleza conversacional del modelo para sesiones de estudio interactivas.
+- Preprocesamiento de documentacion clinica: extraccion y resumen de hallazgos a partir de capturas de historiales o resultados de laboratorio, integrable en pipelines de digitalizacion.
+- Chatbot de informacion sanitaria: atencion de consultas frecuentes en ingles sobre sintomas y cuidados basicos, con derivacion a profesional cuando el caso lo requiera.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones de 2,2 a 6,8 GB, puede ejecutarse en estaciones de trabajo sin GPU dedicada o con GPUs de consumo, lo que facilita prototipos en clinicas pequenas o laboratorios de investigacion.
+- Investigacion en NLP medico: banco de pruebas para experimentos de vision-lenguaje en dominio sanitario con un modelo de 8B parametros y licencia permisiva, sin depender de APIs externas.
+- Asistencia a la redaccion de informes: generacion de borradores de descripciones a partir de imagenes medicas que el profesional revisa y corrige, reduciendo tiempo de documentacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye metricas (MMLU, MedQA, VQA-RAD, SLAKE u otras) ni comparaciones con el modelo original.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 3,4 GB con i1-Q2_K, 4,0 GB con i1-IQ3_M y 4,9 GB con i1-Q4_K_S, a los que hay que sumar la memoria del proyector visual (mmproj) y el contexto KV, por lo que conviene reservar entre 1 y 3 GB adicionales segun la longitud de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para uso local; A100 o H100 para despliegues concurrentes.
-- Cabe en GPU de consumo: si, desde 8 GB de VRAM con i1-Q4_K_S y contexto moderado; con 6 GB conviene bajar a i1-IQ3_M o i1-Q2_K.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y LM Studio (importando el GGUF), y servidores compatibles con la API de llama.cpp; vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan los pesos originales en safetensors.
+
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni mmproj): aproximadamente 2,2 GB (IQ1_S), 3,4 GB (Q2_K), 4,9 GB (Q4_K_S), 5,1 GB (Q4_K_M), 6,0 GB (Q5_K_M) y 6,8 GB (Q6_K).
+- La parte de vision requiere ademas los ficheros mmproj del repositorio estatico, que anaden memoria y deben descargarse por separado.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones medias y altas; A100/H100 no son necesarias para este tamano, aunque permitirian mayor contexto y throughput.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_M o inferiores; las cuantizaciones IQ2 permiten incluso tarjetas de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio y otros runners compatibles con GGUF; el tag endpoints_compatible sugiere integracion con servidores de inferencia tipo OpenAI-compatible.
 - Latencia y throughput estimados: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| HuatuoGPT-Vision-2-8B-i1-GGUF (este) | 8,19 B | no disponible | Apache 2.0 | GGUF (i1) | Cuantizacion de terceros, solo ingles |
-| HuatuoGPT-Vision-2-8B (original) | 8,19 B | no disponible | Apache 2.0 | safetensors | Pesos completos, referencia de calidad |
-| HuatuoGPT-Vision-2-8B-GGUF (estatico) | 8,19 B | no disponible | Apache 2.0 | GGUF (Q4_K_M, etc.) | Incluye ficheros mmproj para vision |
-| Otros VLM medicos de ~7-8B | no disponible | no disponible | variable | variable | Sin datos en la informacion para comparar rendimiento |
+| HuatuoGPT-Vision-2-8B (i1-GGUF) | ~8,19B | no disponible | Apache 2.0 | GGUF | Version cuantizada de mradermacher; vision medica; solo ingles |
+| HuatuoGPT-Vision-2-8B (original, FreedomIntelligence) | ~8,19B | no disponible | Apache 2.0 | safetensors | Pesos completos en transformers; referencia para re-cuantizar |
+| HuatuoGPT-Vision-2-8B-GGUF (estatico, mradermacher) | ~8,19B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas; incluye ficheros mmproj para vision |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas; la comparativa se limita a parametros, formato y licencia.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo frente a otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- Modelo de investigacion, no dispositivo medico: no debe usarse para diagnostico, triaje clinico ni decision terapeutica sin validacion regulatoria y supervision profesional.
-- Riesgo de alucinacion elevado en dominio medico: la model card no documenta evaluaciones de fidelidad ni tasas de error en hallazgos radiologicos.
-- Solo ingles: la model card declara el idioma `en`; el uso en castellano no esta soportado oficialmente.
-- Cuantizacion de terceros: las cuantizaciones i1 pueden degradar terminologia clinica precisa; se recomienda validar contra el modelo original antes de produccion.
-- Sin datos de sesgos: no se documentan sesgos demograficos, de equipamiento imagenologico ni de poblacion.
-- Contexto desconocido: al no publicarse la longitud de contexto, el diseno de pipelines multi-turno o con imagenes de alta resolucion requiere pruebas empiricas.
-- La parte visual depende del fichero mmproj alojado en el repositorio estatico; sin el, el GGUF solo funciona como modelo de texto.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y etica del uso clinico recae en el integrador.
+
+- Modelo especializado en dominio medico: no debe utilizarse como sustituto del diagnostico o juicio de un profesional sanitario.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en contextos clinicos donde una respuesta erronea puede causar dano.
+- Idiomas: solo ingles segun los metadatos; el rendimiento en castellano no esta garantizado.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K) degradan notablemente la fidelidad de las respuestas; el autor las etiqueta como "for the desperate" o "very low quality".
+- La parte de vision requiere descargar los ficheros mmproj del repositorio estatico; sin ellos el modelo funciona solo como texto.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad regulatoria (por ejemplo, normativa de dispositivos medicos) recae en el integrador.
+- No hay informacion publicada sobre sesgos, composicion del dataset ni evaluaciones de seguridad en la documentacion disponible.
+- El repositorio ocupa 96,4 GB en total por incluir todas las cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
-- Repositorio Hugging Face (cuantizacion i1): https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-i1-GGUF
+
+- Repositorio Hugging Face (esta publicacion): https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-i1-GGUF
 - Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/HuatuoGPT-Vision-2-8B-GGUF
-- Modelo base original: https://huggingface.co/FreedomIntelligence/HuatuoGPT-Vision-2-8B
+- Modelo base: https://huggingface.co/FreedomIntelligence/HuatuoGPT-Vision-2-8B
 - Pagina de descargas del autor: https://hf.tst.eu/model#HuatuoGPT-Vision-2-8B-i1-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

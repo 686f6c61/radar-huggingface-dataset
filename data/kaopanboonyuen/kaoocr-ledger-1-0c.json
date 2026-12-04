@@ -5,7 +5,7 @@
   "author": "kaopanboonyuen",
   "url": "https://huggingface.co/kaopanboonyuen/KaoOCR-Ledger-1.0c",
   "created_at": "2026-11-26T09:14:34.000Z",
-  "updated_at": "2026-11-26T09:27:14.000Z",
+  "updated_at": "2026-12-04T07:44:48.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

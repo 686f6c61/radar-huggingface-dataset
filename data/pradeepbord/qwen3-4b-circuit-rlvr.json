@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pradeepbord/qwen3-4b-circuit-rlvr",
+  "slug": "pradeepbord-qwen3-4b-circuit-rlvr",
+  "author": "pradeepbord",
+  "url": "https://huggingface.co/pradeepbord/qwen3-4b-circuit-rlvr",
+  "created_at": "2026-12-04T08:26:36.000Z",
+  "updated_at": "2026-12-04T08:27:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "circuit-synthesis",
+    "rlvr",
+    "lora",
+    "en",
+    "dataset:pradeepbord/circuit-rlvr-halo",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 275733515,
+  "storage_human": "276 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF es una versión "abliterated" (sin filtros de seguridad) del modelo Mistral-Large-4-1T-A52B de Mistral AI, publicada por el colectivo huihui-ai. Se distribuye exclusivamente en formato GGUF, cuantizado, para su uso con llama.cpp y herramientas compatibles. El proceso de abliteración se realizó íntegramente sobre el modelo GGUF mediante la herramienta cvector-generator de llama.cpp, sin pasar por Transformers.
+Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF es una version "abliterated" (sin censura, con los mecanismos de rechazo suprimidos mediante ablacion de direcciones en el espacio de activaciones) del modelo Mistral-Large-4-1T-A52B de Mistral AI, publicada por el colectivo huihui-ai. El modelo base es un Mixture of Experts de gran escala (segun la nomenclatura, 1T parametros totales y 52B activos por token); esta distribucion se ofrece exclusivamente en formato GGUF, cuantizada para inferencia con llama.cpp.
 
-El modelo base es un Mixture of Experts (MoE) de gran escala: 1.049.357.365.536 parámetros totales (aproximadamente 1,05 billones) con 52B parámetros activos por token, según la nomenclatura A52B del nombre. El repositorio ocupa 377,6 GB y la variante documentada es UD-Q2_K_XL, derivada de la cuantización de unsloth/Mistral-Large-4-1T-A52B, aunque con tipos de cuantización distintos en los pesos ablacionados.
+La ablacion se realizo integramente sobre el propio fichero GGUF usando la herramienta cvector-generator de llama.cpp, sin pasar por Transformers. Esto es relevante porque permite aplicar la tecnica de abliteration directamente sobre pesos ya cuantizados, algo poco habitual, y porque huihui-ai publica parches para reaprovechar las cuantizaciones de unsloth (UD-IQ1_M, UD-IQ1_S, UD-IQ2_XXS, UD-IQ3_XXS, UD-Q2_K_XL, UD-Q3_K_XL) en lugar de redistribuir decenas de gigabytes adicionales.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las pocas distribuciones GGUF de un modelo de escala billón de parámetros, lo que permite ejecutarlo fuera de stacks de Transformers; por otro, advierte de que la abliteración elimina buena parte del filtrado de seguridad, lo que lo hace inadecuado para producción orientada al público sin capas de moderación adicionales. La licencia declarada es MIT.
+El modelo resulta relevante para quienes necesitan un LLM de gran capacidad sin filtros de seguridad en entornos controlados de investigacion (red teaming, evaluacion de sesgos, generacion de datos sinteticos sin restricciones, estudios de alineacion). La licencia declarada es MIT, lo que facilita su uso y redistribucion, aunque el autor advierte explicitamente contra su uso en produccion o en aplicaciones publicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, según nomenclatura A52B del modelo base |
-| Parametros totales | 1.049.357.365.536 (~1,05 billones) |
-| Parametros activos | 52B (según nombre A52B; no verificado en la información disponible) |
-| Longitud de contexto | 262.144 tokens (según el ejemplo de llama-cli con -c 262144) |
-| Tipos de cuantizacion | GGUF; variante documentada UD-Q2_K_XL (9 shards); otras cuantizaciones no detalladas |
-| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl (38 idiomas) |
+| Arquitectura | Mixture of Experts (MoE) transformer, segun nomenclatura del modelo base (no confirmado en detalle en la informacion disponible) |
+| Parametros totales | 1T (segun nombre del modelo base); el campo safetensors del repo indica 6.455.033.856, dato no coherente con el nombre y probablemente correspondiente a un shard |
+| Parametros activos | 52B (segun nombre del modelo base) |
+| Longitud de contexto | 262.144 tokens (segun el ejemplo de ejecucion con `-c 262144` de la model card) |
+| Tipos de cuantizacion | GGUF: UD-IQ1_M, UD-IQ1_S, UD-IQ2_XXS, UD-IQ3_XXS, UD-Q2_K_XL, UD-Q3_K_XL (y variantes derivadas via parche) |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl (39 idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors solo como dato de referencia del modelo base) |
+| Formato de pesos | GGUF (cuantizado, multiplataforma para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un Mixture of Experts de escala billón de parámetros con 52B activos por token, según la convención de nombres de Mistral (A52B). No se dispone en la información proporcionada de detalles sobre el número de expertos, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base más allá de la propia arquitectura MoE.
+El modelo base Mistral-Large-4-1T-A52B es un Mixture of Experts de escala muy grande (1T parametros totales, 52B activos), aunque la model card de esta distribucion no detalla la arquitectura interna (numero de expertos, capas, atencion, etc.). La informacion disponible no incluye datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF/DPO en el modelo base.
 
-La innovación de esta publicación es el proceso de abliteración: se calcula una dirección de rechazo (refusal direction) mediante cvector-generator de llama.cpp y se proyectan fuera los pesos asociados a esa dirección, todo ello operando directamente sobre el GGUF en lugar de sobre los pesos originales en Transformers. La variante UD-Q2_K_XL proviene de la cuantización de unsloth, pero los pesos ablacionados emplean un tipo de cuantización distinto al original, lo que introduce diferencias respecto a una simple re-cuantización.
+La innovacion tecnica de esta ficha es el proceso de abliteration: huihui-ai calcula una direccion de rechazo (refusal direction) en el espacio de activaciones y la resta de los pesos que contribuyen a esa direccion, empleando la herramienta cvector-generator de llama.cpp. El proceso se ejecuta directamente sobre el GGUF cuantizado, sin Transformers. Ademas, el autor publica un parche (patch-unsloth-Q3) que sustituye unicamente los pesos ablacionados por pesos Q3_K, de modo que el tamano final del modelo parcheado difiere del original; esto permite reaprovechar las cuantizaciones de unsloth sin descargar un modelo completo nuevo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en 38 idiomas, incluidos español, inglés, francés, alemán, chino, árabe, hindi y japonés.
-- Razonamiento y respuesta a instrucciones propias de un modelo de gran escala (capacidades heredadas del base Mistral-Large-4-1T-A52B).
-- Generación de código y matemáticas: no documentado explícitamente en la información disponible, pero esperable por el perfil del modelo base.
-- Salida sin filtrado de seguridad (uncensored): el modelo no aplica las capas de rechazo del base, lo que permite respuestas sobre temas que el modelo original declinaría.
-- Compatibilidad con llama.cpp y ecosistema GGUF (llama-cli, llama-server, endpoints compatibles según tags).
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni modo thinking en la información proporcionada.
+- Generacion de texto y razonamiento general, heredadas del modelo base Mistral-Large-4-1T-A52B.
+- Capacidad multilingue amplia (39 idiomas declarados, incluyendo espanol, catalan no listado, euskera no listado, gallego no listado; si estan ga, cy no, etc.).
+- Generacion sin filtros de seguridad: el modelo no aplica rechazo por defecto ante peticiones sensibles o controvertidas.
+- Inferencia local y offline mediante llama.cpp, con soporte de contexto largo (hasta 262.144 tokens en el ejemplo de la model card).
+- Compatibilidad con el ecosistema llama.cpp (llama-cli, llama-server, y potencialmente wrappers como Ollama si se importa el GGUF).
+- No se confirma en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo thinking; estas capacidades dependerian del modelo base y no se documentan aqui.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM de escala billón sin capas de rechazo, comparando sus respuestas con las del base para analizar qué direcciones de activación codifican el rechazo.
-- Evaluación de robustez de filtros externos: sirve como generador adversario controlado para probar clasificadores de moderación y guardrails propios, ya que produce contenido que un modelo alineado evitaría.
-- Experimentación con cuantizaciones extremas: la variante UD-Q2_K_XL permite medir la degradación de calidad de un MoE de 1T parámetros a ~2 bits por peso en tareas de razonamiento y generación larga.
-- Procesamiento de documentos multilingües de contexto largo: con 262.144 tokens de ventana, puede resumir o extraer información de corpus extensos en cualquiera de los 38 idiomas soportados.
-- Generación creativa sin restricciones temáticas: escritura de ficción, guiones o material editorial que requiera explorar temas sensibles, siempre con revisión humana posterior.
-- Despliegue en entornos aislados con llama.cpp: al ser GGUF, puede ejecutarse en infraestructura on-premise sin dependencias de Transformers ni de servicios en la nube, útil para laboratorios con requisitos de confidencialidad.
-- Fine-tuning o destilación sobre un modelo sin sesgo de rechazo: el modelo puede servir como profesor para generar datos de entrenamiento en dominios donde el filtrado del base limitaría la cobertura.
+- Red teaming y evaluacion de seguridad: el modelo permite generar respuestas sin rechazo para auditar la robustez de filtros y clasificadores propios, al no bloquear peticiones que un modelo alineado rechazaria.
+- Investigacion en alineacion y sesgos: util para estudiar como la ablacion de la direccion de rechazo afecta a la calidad, coherencia y sesgos del modelo, comparando contra el modelo base original.
+- Generacion de datos sinteticos sin restricciones: para entrenar o aumentar datasets en dominios donde el modelo base rechazaria contenido (ficcion adulta, escenarios de conflicto, dialogos adversarios), siempre en entornos controlados.
+- Analisis de contenido sensible en entornos cerrados: clasificacion y resumen de textos que contienen lenguaje ofensivo o temas delicados, donde un modelo censurado tenderia a rechazar la tarea.
+- Experimentacion con cuantizaciones extremas: las variantes UD-IQ1/IQ2 permiten probar el limite de calidad de un MoE de gran escala en hardware limitado, midiendo degradacion frente a Q3/Q4.
+- Despliegue local de contexto largo: con 262.144 tokens de ventana y llama.cpp, util para resumir o analizar documentos extensos en una maquina propia, sin dependencia de API.
+- Investigacion linguistica multilingue: cobertura de 39 idiomas para estudios comparativos de comportamiento entre lenguas con y sin filtros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 377,6 GB; la variante UD-Q2_K_XL se reparte en 9 shards, lo que sugiere un tamaño en disco del orden de cientos de GB según la cuantización elegida. No se dispone de cifras exactas de VRAM por cuantización en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, un despliegue completo requiere múltiples aceleradores de gama profesional (A100/H100) o el uso de memoria unificada; no se documentan configuraciones validadas.
-- GPU de consumo: no cabe en GPUs de consumo individuales (RTX 4090, 24 GB) en ninguna cuantización razonable; requeriría offloading masivo a CPU/RAM o múltiples GPUs.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) es la vía documentada; Ollama aparece como canal del autor huihui-ai en general, aunque no se confirma esta variante concreta. vLLM y TGI no están documentados para este GGUF.
+- VRAM/RAM estimada: el repo completo ocupa 380,4 GB; las cuantizaciones individuales varian. UD-IQ1_M/IQ1_S son las mas pequenas (orden de cientos de GB para 1T parametros; no se detalla el tamano exacto por fichero en la informacion disponible). Las variantes Q2_K_XL y Q3_K_XL requieren mas espacio.
+- GPU recomendadas: no disponibles en la informacion; por el tamano del modelo, se requiere configuracion multi-GPU o uso de RAM del sistema con offloading en llama.cpp.
+- No cabe en una GPU de consumo individual (RTX 4090, 24 GB) en ninguna cuantizacion completa; requeriria offloading a RAM o configuraciones multi-GPU de gran capacidad.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server) es el soporte oficial segun la model card; Ollama podria importar el GGUF manualmente, aunque no se documenta oficialmente.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF | ~1,05B totales / 52B activos | 262.144 | MIT | GGUF | Sin filtrado de seguridad; abliterado sobre GGUF |
-| mistralai/Mistral-Large-4-1T-A52B (base) | ~1,05B totales / 52B activos | no disponible | no disponible en la información | safetensors | Modelo original alineado |
-| unsloth/Mistral-Large-4-1T-A52B | ~1,05B totales / 52B activos | no disponible | no disponible en la información | GGUF | Fuente de la cuantización UD-Q2_K_XL, sin abliterar |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF | 1T totales / 52B activos | 262.144 | MIT | GGUF | Sin censura, abliterated |
+| mistralai/Mistral-Large-4-1T-A52B | 1T totales / 52B activos | no disponible | no disponible | safetensors | Modelo base original, alineado |
+| unsloth/Mistral-Large-4-1T-A52B | 1T totales / 52B activos | no disponible | no disponible | GGUF (UD-*) | Cuantizaciones de referencia usadas como base para los parches |
 
 ## Limitaciones y advertencias
 
-- Filtrado de seguridad reducido: la abliteración elimina las capas de rechazo, por lo que el modelo puede generar contenido sensible, controvertido o inapropiado sin aviso.
-- No apto para público general: el propio autor advierte que las salidas pueden ser inadecuadas para entornos públicos, menores o aplicaciones con requisitos de seguridad altos.
-- Responsabilidad legal y ética: el usuario asume toda la responsabilidad sobre el uso y las consecuencias del contenido generado; el autor declina cualquier responsabilidad.
-- Uso recomendado en investigación: el autor sugiere limitarlo a entornos controlados y evitar su uso directo en producción o en aplicaciones comerciales de cara al público.
-- Necesidad de moderación externa: se recomienda monitorización en tiempo real y revisión manual de las salidas.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero esperable en un modelo de esta escala, especialmente en cuantizaciones de 2 bits.
-- Degradación por cuantización: la variante UD-Q2_K_XL opera a muy baja precisión, lo que puede afectar a la coherencia en contextos largos y tareas de razonamiento complejo.
-- Sesgos: no documentados en la información proporcionada; la abliteración no elimina sesgos sociales, solo la dirección de rechazo.
-- Licencia MIT: permite uso comercial según los términos de la licencia, pero las advertencias del autor sobre idoneidad para producción siguen aplicando.
+- El filtrado de seguridad esta significativamente reducido: puede generar contenido sensible, controvertido o inapropiado.
+- No es apto para audiencias publicas, menores ni aplicaciones que exijan alta seguridad.
+- El autor recomienda uso exclusivo en investigacion, pruebas o entornos controlados, evitando produccion o aplicaciones comerciales de cara al publico.
+- Riesgo elevado de alucinacion y de contenido danino sin garantias por defecto; se recomienda monitorizacion en tiempo real y revision manual.
+- La licencia MIT se declara en la model card, pero el modelo base puede tener condiciones adicionales no detalladas; verificar antes de uso comercial.
+- Los datos de parametros del campo safetensors (6.455.033.856) no coinciden con el nombre del modelo (1T), lo que sugiere un error de metadatos o un shard parcial; no tomar ese dato como definitivo.
+- El parche patch-unsloth-Q3 cambia el tamano de los pesos ablacionados respecto al original; hay que aplicar el parche manualmente y verificar la integridad.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; no asumirlas sin validacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/huihui-ai/Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF
+- Hugging Face: https://huggingface.co/huihui-ai/Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B
-- Cuantización de origen (unsloth): https://huggingface.co/unsloth/Mistral-Large-4-1T-A52B
+- Cuantizaciones unsloth: https://huggingface.co/unsloth/Mistral-Large-4-1T-A52B
 - Herramienta cvector-generator (llama.cpp): https://github.com/ggml-org/llama.cpp/blob/master/tools/cvector-generator/README.md
 - Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Perfil del autor en Hugging Face: https://huggingface.co/huihui-ai
-- Perfil del autor en Ollama: https://ollama.com/huihui_ai
-- Ko-fi del autor: https://ko-fi.com/huihuiai
+- README del parche: https://huggingface.co/huihui-ai/Huihui-Mistral-Large-4-1T-A52B-abliterated-GGUF/blob/main/patch-unsloth/README-patch-unsloth.md
+- Perfil de huihui-ai: https://huggingface.co/huihui-ai
+- Ollama (huihui_ai): https://ollama.com/huihui_ai
+- Ko-fi: https://ko-fi.com/huihuiai

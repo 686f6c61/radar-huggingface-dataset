@@ -2,84 +2,94 @@
 
 ## Resumen
 
-yuevei-9b-abliterated-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo yuevei-9b-abliterated, publicada por el usuario mradermacher. El modelo base, alojado por psephos, es una variante "abliterated" de un modelo de 9B parametros, una tecnica de modificacion de pesos que elimina o atenua las direcciones de rechazo aprendidas durante el alineamiento, de modo que el modelo responde a peticiones que un modelo alineado convencionalmente declinaria. El repositorio es exclusivamente de cuantizaciones estaticas generadas con llama.cpp a partir de los pesos en formato Hugging Face del modelo original.
+yuevei-9b-abliterated-GGUF es la version cuantizada en formato GGUF del modelo psephos/yuevei-9b-abliterated, un fine-tune de la familia Qwen 3.5 (etiquetado como qwen3_5 y qwythos-9b en la model card) con 8.953.803.264 parametros. Lo publica mradermacher, un conocido empaquetador de cuantizaciones GGUF para llama.cpp, y su proposito es ofrecer una variante "abliterated" (sin las capas de rechazo alineadas) del modelo base, orientada a generacion de texto conversacional y razonamiento.
 
-La relevancia de esta ficha es acotada y conviene ser explicito: se trata de un artefacto derivado, sin model card tecnica propia, sin licencia declarada, sin idiomas declarados y sin resultados de benchmarks publicados. El unico dato duro verificable es el numero de parametros del modelo original (8.953.803.264, es decir, aproximadamente 8,95 mil millones), lo que situa al modelo en la clase de 9B. Todo lo demas (arquitectura concreta, contexto, dataset de entrenamiento, proceso de abliteration) no esta documentado en la informacion disponible y no debe inferirse.
+El modelo resuelve el problema de desplegar un LLM de ~9B en hardware de consumo mediante cuantizaciones que van desde Q2_K (4,0 GB) hasta f16 (18,0 GB), pasando por Q4_K_M (5,8 GB) y Q8_0 (9,6 GB). La etiqueta "abliterated" indica que se ha aplicado una tecnica de eliminacion de direcciones de rechazo en el espacio de activaciones, lo que reduce la censura del modelo a costa de posibles efectos secundarios en la calidad y la seguridad.
 
-El interes practico del repositorio es la disponibilidad de un juego amplio de cuantizaciones (desde Q2_K hasta F16, incluyendo IQ4_XS) que permiten ejecutar un modelo de 9B en hardware de consumo, con el caveat importante de que al carecer de licencia explicita su uso comercial es juridicamente incierto.
+Es relevante ahora porque combina tres tendencias: modelos de ~9B con capacidades de razonamiento, fine-tunes desalineados para investigacion y cuantizaciones GGUF listas para usar en llama.cpp y Ollama. La licencia Apache 2.0 facilita su uso comercial, aunque el caracter "uncensored" exige cautela en produccion. El repo ocupa 83,4 GB e incluye un suplemento multimodal (mmproj) en Q8_0 y f16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~9B; familia no documentada) |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags qwen3_5 / qwythos-9b) |
 | Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no aplica (no hay indicios de que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo original en safetensors |
-| Tamano del repositorio | 24,8 GB |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun model card; no se detallan mas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base en la documentacion proporcionada. Por el numero de parametros (8,95B) y por el formato de publicacion (conversion desde pesos Hugging Face a GGUF con `convert_type: hf`), se trata de un transformer decoder-only de la clase 9B, pero no se especifica si usa atencion completa, atencion con ventana deslizante, GQA ni la dimension de sus capas. Tampoco se documenta el tokenizador ni el vocabulario.
+La model card identifica el modelo base como psephos/yuevei-9b-abliterated, un fine-tune derivado de Qwen 3.5 (tags qwen3_5 y qwythos-9b). Se trata de un transformer denso de ~8,95B parametros, aunque no se detalla el numero de capas, dimensiones ocultas ni cabezas de atencion. La model card no especifica la longitud de contexto nativa ni el esquema de atencion.
 
-Respecto al entrenamiento, no se dispone de datos sobre el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF, DPO o similares. La unica informacion tecnica relevante es que el modelo ha sido sometido a un proceso de *abliteration*: una modificacion post-entrenamiento que identifica y proyecta fuera las direcciones de activacion asociadas al rechazo, de forma que el modelo pierde parte de su comportamiento de negativa ante ciertas peticiones. El repositorio de mradermacher no documenta la metodologia concreta aplicada por psephos ni el grado de abliteration conseguido.
-
-Las cuantizaciones se han generado con la herramienta de cuantizacion de llama.cpp (se indica `quantize_version: 2` y `output_tensor_quantised: 1`), e incluyen tanto cuantizaciones K-quant clasicas como una variante IQ4_XS de la familia i-quant.
+El entrenamiento combina tres datasets de referencia: mlabonne/harmful_behaviors, mlabonne/harmless_alpaca y mlabonne/FineTome-100k, tipicos en pipelines de abliteration y fine-tuning de alineacion. El proceso incluye una fase LoRA (tag lora) y una tecnica de abliteration que elimina direcciones de rechazo en el espacio de activaciones. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La model card menciona razonamiento (tag reasoning), pero no se detalla el mecanismo (thinking mode u otro).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational`, lo que sugiere un modelo ajustado para dialogo, aunque no se detalla el formato de prompt ni la plantilla de chat.
-- Respuesta a peticiones que modelos alineados rechazan: consecuencia directa del proceso de abliteration, sin que se documente el alcance exacto.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face y, por extension, con servidores compatibles con la API de OpenAI.
-- Inferencia local via llama.cpp: todas las cuantizaciones estan en GGUF, por lo que son ejecutables con llama.cpp, Ollama, LM Studio y otros runtimes compatibles.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling o agentes: no disponibles. No hay informacion que permita afirmar ni negar su soporte.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional multi-turno en ingles.
+- Razonamiento (tag reasoning en la model card; no se detalla el modo).
+- Fine-tuning con LoRA sobre datasets de alineacion y desalineacion.
+- Capacidad multimodal: el repo incluye suplementos mmproj-Q8_0 y mmproj-f16, lo que sugiere soporte de vision en el modelo base.
+- Modo "abliterated"/"uncensored": reduce los rechazos del modelo alineado.
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo sirve como material de estudio para analizar como la abliteration altera la distribucion de respuestas y que tipos de peticiones dejan de rechazarse, comparandolo con el modelo base alineado.
-- Pruebas de robustez de filtros de contenido: desplegar el modelo como generador adversarial controlado para evaluar si los clasificadores de entrada y salida de un pipeline de produccion detectan contenido que un modelo convencional no produciria.
-- Red teaming interno en entorno aislado: uso en laboratorios de seguridad para generar muestras de texto que alimenten conjuntos de evaluacion de moderacion, sin exposicion a usuarios finales.
-- Experimentacion con cuantizaciones en hardware de consumo: el abanico de cuantizaciones (de Q2_K a F16) permite medir el impacto de la precision en la calidad de las respuestas de un modelo de 9B en GPUs de 8 a 24 GB de VRAM.
-- Evaluacion de runtimes de inferencia: util como banco de pruebas para comparar throughput y perplejidad entre llama.cpp, Ollama y servidores compatibles con la API de OpenAI sobre un mismo modelo.
-- Desarrollo de prototipos de chat local sin conexion: para aplicaciones de escritorio o embebidas donde se necesita un modelo conversacional de 9B ejecutandose en local, siempre que se resuelva antes la cuestion de la licencia.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM abliterated frente a su version alineada, comparando tasas de rechazo y calidad en tareas sensibles.
+- Despliegue local en portatiles y estaciones de trabajo: con Q4_K_M (5,8 GB) cabe en GPUs de 8 GB y permite ejecutar un modelo de ~9B en llama.cpp u Ollama sin conexion.
+- Generacion de texto creativo sin filtros: la variante abliterated es adecuada para escritura de ficcion, guiones o narrativa que requiera contenido sin restricciones de rechazo.
+- Prototipado rapido de asistentes conversacionales: el formato GGUF y la compatibilidad con endpoints permiten montar un servicio de chat en minutos con llama.cpp server.
+- Evaluacion de cuantizaciones: el repo ofrece 12 variantes de cuantizacion, util para medir el impacto de la compresion en perplejidad y calidad de generacion.
+- Experimentos multimodales: los suplementos mmproj permiten probar entrada de imagenes en llama.cpp con el modelo base multimodal.
+- Fine-tuning posterior: al derivar de un modelo Apache 2.0 con pesos safetensors disponibles, sirve como punto de partida para nuevos LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni ninguna otra metrica, ni comparaciones con el modelo base alineado que permitan cuantificar el coste de la abliteration en capacidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto): Q2_K en torno a 3,5-4 GB; Q3_K_M en torno a 4,5-5 GB; Q4_K_M en torno a 5,5-6 GB; Q5_K_M en torno a 6,5-7 GB; Q6_K en torno a 7,5-8 GB; Q8_0 en torno a 9,5-10 GB; F16 en torno a 18 GB.
-- GPU recomendadas: para Q4_K_M y Q5_K_M, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB es suficiente; para Q8_0, una RTX 4070 Ti Super, RTX 4080 o RTX 4090; para F16, una RTX 4090 de 24 GB o GPUs de datacenter como A100 40 GB o H100.
-- Cabe en GPU de consumo: si, en todas las cuantizaciones hasta Q8_0 con GPUs de 12 GB o mas; las cuantizaciones Q2_K a Q4_K_S caben en GPUs de 6-8 GB con contexto moderado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (por la etiqueta `endpoints_compatible`), y TGI o vLLM solo si se dispone de los pesos en safetensors del modelo original.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia (pesos + overhead de contexto): Q2_K ~4,5 GB, Q4_K_M ~6,5 GB, Q8_0 ~10,5 GB, f16 ~19 GB.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4_K_M y Q5_K_M; RTX 4090 24 GB para Q8_0 y f16; A100 40/80 GB o H100 para f16 con contexto largo.
+- Cabe en GPU de consumo: si, desde Q2_K en GPUs de 6 GB hasta f16 en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica la familia del modelo base ni ofrece puntos de comparacion con alternativas de la misma clase. Cualquier comparacion con modelos de 9B de otros autores (por ejemplo, variantes de Llama, Gemma o Qwen de tamano similar) seria especulativa y no se incluye.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| yuevei-9b-abliterated-GGUF | ~8,95B | no disponible | Apache 2.0 | GGUF | Abliterated, multimodal (mmproj), 12 cuantizaciones |
+| Qwen 3.5 9B (base) | ~9B | no disponible | Apache 2.0 | safetensors | Modelo original alineado, sin abliteration |
+| Llama 3.1 8B Instruct | ~8B | 128K | Llama 3.1 Community | safetensors, GGUF | Alternativa alineada de tamano similar |
+| Gemma 2 9B | ~9B | 8K | Gemma Terms | safetensors, GGUF | Alternativa alineada de Google |
+
+La comparativa con Qwen 3.5 9B es la mas directa al ser su modelo base; no se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el repositorio no especifica licencia, lo que impide determinar si el uso comercial esta permitido. En la practica, esto bloquea su adopcion en produccion sin aclaracion previa por parte del autor.
-- Modelo abliterated: la eliminacion de las direcciones de rechazo implica que el modelo puede generar contenido danino, ilegal o sexualmente explicito. No debe desplegarse de cara al publico sin filtros externos robustos.
-- Ausencia de model card tecnica: no se documentan arquitectura, contexto, idiomas ni formato de prompt, lo que dificulta la integracion fiable en aplicaciones.
-- Riesgo de degradacion por abliteration: es habitual que este tipo de modificaciones reduzca ligeramente la coherencia y la calidad en tareas de razonamiento; no hay datos publicados que lo cuantifiquen en este caso.
-- Riesgo de alucinacion: no evaluado. Sin benchmarks no puede caracterizarse.
-- Idiomas: desconocidos. No hay garantia de un rendimiento aceptable en castellano.
-- Procedencia y trazabilidad: el modelo base lo publica un tercero (psephos) y las cuantizaciones las genera mradermacher; conviene verificar la cadena de custodia de los pesos originales antes de cualquier uso serio.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que los fallos hayan sido detectados y reportados por la comunidad.
+- La abliteration reduce los rechazos pero puede degradar la coherencia y aumentar la probabilidad de contenido danino; no se recomienda en produccion orientada al publico general sin filtros externos.
+- Riesgo de alucinacion no cuantificado; la model card no aporta evaluaciones de fidelidad.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Longitud de contexto no documentada; puede limitar casos de uso con documentos largos.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter "uncensored" traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- El modelo base es un fine-tune de terceros (psephos) sobre Qwen 3.5; la calidad final depende de ese pipeline, no documentado en detalle.
+- La fecha de creacion del repo (2026-11-26) y la ausencia de likes y benchmarks sugieren un modelo poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/yuevei-9b-abliterated-GGUF
+- Repo GGUF: https://huggingface.co/mradermacher/yuevei-9b-abliterated-GGUF
 - Modelo base: https://huggingface.co/psephos/yuevei-9b-abliterated
-- llama.cpp (runtime y herramienta de cuantizacion): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- Pagina de descargas del autor: https://hf.tst.eu/model#yuevei-9b-abliterated-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset FineTome-100k: https://huggingface.co/datasets/mlabonne/FineTome-100k

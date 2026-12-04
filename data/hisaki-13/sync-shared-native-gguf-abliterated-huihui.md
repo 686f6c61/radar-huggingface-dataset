@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Sync-shared native-gguf abliterated huihui es un fichero GGUF que sustituye la parte compartida (*shared*) de la familia de modelos Sync-Strata, desarrollada por hiruhiru2005. El modelo base es `hiru2005/Sync-shared`, un fine-tune de Qwen3.8-Flash-Next con arquitectura MoE y atención híbrida (capas de atención lineal y capas de atención completa). Este repositorio no contiene un modelo completo: contiene únicamente el fichero `native-gguf/Qwen3.8-Flash-Next-Sync-common.gguf` (32,7 GB) al que se ha aplicado el parche de abliteración v2 de huihui-ai. Los *expert packs* (por ejemplo Sync-M) no se incluyen y no se modifican.
+Sync-shared native GGUF abliterated es una variante experimental del fichero compartido del sistema Sync-Strata, un framework de inferencia que separa un modelo base común de una serie de "expert packs" descargables. El repositorio, publicado por el usuario hisaki-13, no entrena un modelo nuevo: aplica el parche de abliteración v2 desarrollado por huihui-ai sobre el fichero `Qwen3.8-Flash-Next-Sync-common.gguf` del modelo base hiru2005/Sync-shared, actuando como reemplazo directo del original.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto experimental de reemplazo directo (*drop-in*) para usuarios de Sync-Strata que quieren reducir el comportamiento de rechazo del modelo. La abliteración es trabajo de huihui-ai; este repositorio solo aplica su parche publicado al fichero compartido. El resultado es un modelo sin garantías de seguridad por defecto, pensado para investigación y entornos controlados, no para producción ni aplicaciones comerciales de cara al público.
+El modelo subyacente es un transformer híbrido con arquitectura MoE y capas de atención lineal (SSM), identificado en las etiquetas como "qwen3.8-flash-next", con 56.147.944.320 parámetros totales según los safetensors del modelo base. El fichero distribuido aquí pesa 32,7 GB y está en formato GGUF con cuantizaciones mixtas Q5_K y Q8_0. La abliteración elimina la dirección de rechazo de los pesos en 96 tensores concretos, reduciendo la tasa de negativas del modelo original.
 
-El modelo declara 56.147.944.320 parámetros totales (56,1 mil millones) y soporta japonés e inglés. La licencia es `qwen-community-1.0`, con etiqueta `license:other`. El repositorio acumula 664 descargas y 1 like desde su creación el 19 de noviembre de 2026.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de modificación quirúrgica de pesos a nivel de tensor con verificación criptográfica (SHA-256) y herramientas de reversión; por otro, advierte de que se trata de un artefacto sin benchmarks formales, con licencia comunitaria de Qwen y con implicaciones de seguridad importantes derivadas de la eliminación de filtros de rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención híbrida (capas de atención lineal y capas de atención completa); etiquetada como `qwen3.8-flash-next` y `sync-strata` |
-| Parametros totales | 56.147.944.320 (56,1 mil millones) |
+| Arquitectura | Transformer híbrido con capas de atención lineal (SSM) y atención completa; MoE en la parte de expertos |
+| Parametros totales | 56.147.944.320 (modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con tensores Q5_K y Q8_0 en las capas modificadas; el resto del fichero conserva la cuantización original |
+| Tipos de cuantizacion | Q5_K y Q8_0 en el fichero compartido (mezcla por tensor) |
 | Idiomas soportados | ja, en |
-| Licencia | qwen-community-1.0 (`license:other`) |
-| Formato de pesos | GGUF (`native-gguf/Qwen3.8-Flash-Next-Sync-common.gguf`, 32.692.038.016 bytes) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en la model card) |
+| Formato de pesos | GGUF |
+| Tamano del fichero | 32.692.038.016 bytes (32,7 GB) |
+| SHA-256 | 4949ca15ea9c2f126e0172abb898b16348e8bbd4ee52ec668af1f23e0daa8334 |
+| Tensores modificados | 96 (36 `ssm_out`, 48 `ffn_down_shexp`, 12 `attn_output`) |
+| Modelo base | hiru2005/Sync-shared (revisión 5aabe39c) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con atención híbrida: 36 capas usan atención lineal (`blk.N.ssm_out.weight`), 12 capas usan atención completa (`blk.N.attn_output.weight`) y las 48 capas incluyen una proyección *down* de expertos compartidos (`blk.N.ffn_down_shexp.weight`). El modelo base `hiru2005/Sync-shared` es un fine-tune de Qwen3.8-Flash-Next dentro del framework Sync-Strata, que separa una parte compartida (este fichero) de paquetes de expertos enrutados descargables por separado (Sync-M, entre otros).
+El modelo base combina capas de atención lineal de tipo SSM (36 capas con tensor `ssm_out`) con capas de atención completa (12 capas con `attn_output`), más una estructura MoE cuyos expertos enrutados no forman parte de este repositorio: residen en los "expert packs" separados del ecosistema Sync-Strata (por ejemplo, Sync-M). El fichero compartido incluye además una capa de borrador MTP (`mtp-rt`) para decodificación especulativa, que en esta variante permanece intacta.
 
-El único entrenamiento aplicado aquí es la abliteración v2 de huihui-ai, que elimina la dirección de rechazo de los pesos. Se modificaron exactamente 96 tensores mediante sobrescritura de igual longitud: los 36 tensores `ssm_out` en Q5_K y los 48 tensores `ffn_down_shexp` en Q8_0 se copiaron del parche de huihui-ai con el mismo tipo (exacto); los 12 tensores `attn_output` en Q5_K no tenían versión Q5_K en el parche, por lo que se cuantizó la versión BF16 a Q5_K con ggml (error RMS relativo del 3,7-3,9 % frente al tensor BF16). La cabecera, el tamaño y todos los demás tensores son idénticos byte a byte al original. Los expertos enrutados (en los paquetes Sync) y la capa *draft* MTP (`mtp-rt`) no están abliterados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La modificación aplicada es puramente de pesos: se sobrescriben 96 tensores con bytes de longitud idéntica procedentes del parche de huihui-ai, de modo que la cabecera, el tamaño y el resto de tensores quedan byte a byte idénticos al original. Para los 12 tensores `attn_output` en Q5_K, que el parche no incluía en ese tipo, se cuantizó la versión BF16 con ggml, con un error RMS relativo del 3,7-3,9 % frente al tensor BF16. Los expertos enrutados y la capa MTP no están abliterados.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, heredada de Qwen3.8-Flash-Next.
-- Razonamiento y respuesta a preguntas generales; el autor evaluó con 40 preguntas generales en ja/en.
-- Explicación de extractos de documentos técnicos (60 de las 100 prompts de evaluación).
-- Modo *thinking* desactivable; la evaluación de cambio de salida se hizo con *thinking* off.
-- Decodificación especulativa mediante capa *draft* MTP (mantenida del original, no abliterada).
-- Reducción del comportamiento de rechazo respecto al fichero original (verificación A/B informal del autor).
-- No se declara soporte de *tool calling*, agentes, visión ni audio en la información disponible.
+- Generación de texto conversacional en japonés e inglés, según los idiomas declarados.
+- Razonamiento multi-turno dentro del ecosistema Sync-Strata, con el modelo compartido más un expert pack.
+- Decodificación especulativa mediante la capa MTP incluida en el fichero compartido (aunque el borrador no está abliterado).
+- Ejecución en GPU de consumo: la model card cita pruebas con Sync-M en una GPU de 6 GB.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Comportamiento con negativas reducidas: la abliteración elimina la mayor parte de los rechazos del modelo original.
+- No hay evidencia de soporte de tool calling, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre abliteración: comparar el comportamiento del fichero original y el parcheado con las mismas prompts, usando la métrica de KLD y acuerdo top-1 reportada por el autor (KLD medio 0,0224, mediana 0,0053, acuerdo top-1 del 93,7 % sobre 1.408 posiciones).
-- Evaluación controlada de robustez: medir cuánto cambia la distribución de salida al eliminar la dirección de rechazo en un modelo MoE con atención híbrida.
-- Pruebas de *red teaming* en entorno aislado: generar respuestas que el modelo original rechazaría para analizar fallos de filtrado, con revisión manual obligatoria.
-- Sustitución directa en Sync-Strata: reemplazar `native-gguf/Qwen3.8-Flash-Next-Sync-common.gguf` en la carpeta de modelos para obtener un Sync-M con menos rechazos, manteniendo los paquetes de expertos intactos.
-- Experimentos de decodificación especulativa: estudiar el impacto de una capa *draft* no abliterada sobre la tasa de aceptación cuando el modelo verificador sí está abliterado (el autor no midió esta tasa).
-- Docencia y demostraciones sobre alineación: ilustrar cómo un parche de pesos de 96 tensores altera el comportamiento conversacional sin reentrenamiento.
-- Análisis de cuantización: evaluar el efecto de cuantizar a Q5_K tensores de atención completa desde BF16 (error RMS del 3,7-3,9 %) en la calidad de salida.
+- Investigación sobre alineación y abliteración: comparar el comportamiento del mismo modelo con y sin la dirección de rechazo eliminada, usando la herramienta `tools/huihui_patch.py` para alternar entre estados (`on`/`off`) y medir diferencias de salida con KLD.
+- Evaluación de robustez de filtros de seguridad: el par de ficheros (original y parcheado) permite A/B testing controlado sobre el mismo motor de inferencia y los mismos prompts.
+- Despliegue local en hardware modesto: el formato GGUF y la estructura Sync-Strata permiten ejecutar el modelo compartido junto a un expert pack en GPUs de consumo, útil para prototipado offline.
+- Pruebas de decodificación especulativa: la capa MTP intacta permite medir la tasa de aceptación del borrador cuando el modelo verificador ha sido modificado.
+- Generación creativa sin restricciones en entornos controlados: escritura de ficción o guiones que el modelo original rechazaría, siempre con revisión humana.
+- Docencia y demostraciones sobre seguridad de modelos: ilustrar cómo una sobrescritura de 96 tensores altera el comportamiento global sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta exclusivamente métricas internas de comparación entre el fichero original y el abliterado:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye dos medidas propias:
 
-| Comparacion | KLD medio | KLD mediana | Acuerdo top-1 | Posiciones |
-|---|---:|---:|---:|---:|
-| Original vs. abliterado | 0,0224 | 0,0053 | 93,7 % | 1.408 |
-| Original vs. original (ruido entre ejecuciones) | 0,0073 | 0,0016 | 96,5 % | 598 |
-| Abliterado vs. abliterado (ruido entre ejecuciones) | 0,0086 | 0,0018 | 96,1 % | 591 |
-
-Estas cifras provienen de 100 prompts cotidianas (40 preguntas generales en ja/en y 60 explicaciones de extractos técnicos), 32 tokens cada una, decodificación greedy con *thinking* off, comparando solo posiciones con contexto idéntico hasta el primer token divergente. La KLD se aproxima a partir de las top-20 log-probabilidades devolvidas por el motor, por lo que es inferior a una KLD de vocabulario completo. La KLD de Sync-M original frente al profesor Q8_0 es 0,1642 (eval_v4, 8 dominios, 1.400 ventanas); la del fichero abliterado no se midió y no es comparable con la tabla anterior.
+| Medida | Valor |
+|---|---|
+| KL a la versión original (Sync-M, original) | 0,1642 (referencia de la model card de Sync-M) |
+| KL a la versión original (Sync-M + este fichero) | no medido |
+| KLD medio original vs. abliterado (greedy, thinking off) | 0,0224 |
+| KLD mediana original vs. abliterado | 0,0053 |
+| Acuerdo top-1 | 93,7 % |
+| Posiciones evaluadas | 1.408 |
+| Prueba A/B informal de rechazos | menos negativas con el fichero parcheado; sin benchmark |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el fichero compartido pesa 32,7 GB y requiere además los paquetes de expertos Sync para funcionar, por lo que el consumo total depende del pack elegido.
-- El autor ejecutó la verificación A/B con Sync-M en una GPU de 6 GB, lo que indica que el pack Sync-M con este fichero compartido cabe en hardware consumer modesto.
-- GPU recomendadas: no disponibles en la información proporcionada; el dato de 6 GB sugiere viabilidad en RTX 3060, RTX 4060 y superiores para el pack Sync-M.
-- Despliegue: la vía prevista es la aplicación Sync-Strata, que descarga los ficheros compartidos y los packs; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. Con MTP activo, la capa *draft* es la original y la tasa de aceptación podría ser algo menor, sin medir.
+- VRAM estimada: el fichero completo ocupa 32,7 GB, por lo que la inferencia con todos los tensores en memoria requiere al menos 33-36 GB de VRAM según el overhead del runtime; con offloading a RAM puede ejecutarse en menos.
+- La model card cita pruebas con Sync-M en una GPU de 6 GB, lo que implica offloading parcial y velocidades reducidas.
+- GPU recomendadas para carga completa: A100 40 GB, H100, RTX A6000 48 GB; en consumer, RTX 4090 24 GB requeriría offloading.
+- Opciones de despliegue: el ecosistema Sync-Strata es el soporte nativo; al ser GGUF, es compatible con llama.cpp y derivados como Ollama, aunque la estructura multi-fichero (shared + expert packs + MTP) puede requerir el runtime original.
+- Latencia y throughput: no disponibles; la tasa de aceptación del borrador MTP con el modelo abliterado no fue medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Sync-shared abliterated (este) | 56,1 mil millones | no disponible | qwen-community-1.0 | GGUF | Fichero compartido con parche de abliteración v2; requiere packs Sync |
-| hiru2005/Sync-shared (original) | 56,1 mil millones | no disponible | no disponible | GGUF | Fichero compartido sin abliterar; SHA-256 `82a78508d291130fdf4654b90acb5780e8f7f44b28b0ac3495aed59163a00e69` |
-| Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | no disponible | no disponible | no disponible | GGUF | Modelo completo abliterado de huihui-ai; fuente del parche |
-| sync-strata/Sync-M | no disponible | no disponible | no disponible | GGUF | Pack de expertos que se combina con el fichero compartido; KLD 0,1642 frente al profesor Q8_0 |
+| Este modelo (Sync-shared abliterated) | 56,1 B totales | no disponible | qwen-community-1.0 | GGUF | Solo fichero compartido; requiere expert pack |
+| hiru2005/Sync-shared (original) | 56,1 B totales | no disponible | qwen-community-1.0 | GGUF | Sin abliterar; SHA-256 82a78508... |
+| Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | no disponible | no disponible | no disponible | GGUF | Modelo completo de huihui-ai; fuente del parche |
+| sync-strata/Sync-M | no disponible | no disponible | no disponible | GGUF | Expert pack compatible; KL 0,1642 frente al original |
 
 ## Limitaciones y advertencias
 
-- El filtrado de seguridad es mucho más débil que el del original: las salidas pueden ser sensibles, controvertidas o inapropiadas y deben revisarse manualmente.
-- No es apto para públicos amplios, menores ni usos que exijan alta seguridad; el autor recomienda limitarlo a investigación, pruebas y entornos controlados.
-- Uso en producción o en aplicaciones comerciales de cara al público desaconsejado por el propio autor, sin garantías de seguridad por defecto.
-- Riesgo de alucinación: no cuantificado; no hay benchmarks de veracidad en la información disponible.
-- La SHA-256 difiere de la esperada por la lista de modelos de Sync-Strata; una reverificación o redescarga puede tratar el fichero como corrupto y recuperar el original (no probado).
-- Con MTP activo, la capa *draft* no está abliterada; la salida sigue al modelo abliterado porque cada borrador se verifica, pero la tasa de aceptación podría bajar (no medida).
-- Los expertos enrutados de los packs Sync no están abliterados, de modo que el efecto global de la abliteración depende de qué pack se use.
-- Solo japonés e inglés declarados; sin cobertura documentada de otros idiomas.
-- Licencia `qwen-community-1.0` con etiqueta `license:other`: conviene revisar los términos antes de cualquier uso comercial.
-- Artefacto experimental: creado y actualizado en noviembre de 2026, con 1 like y 664 descargas, sin pipeline declarado.
+- La abliteración elimina la mayor parte de los rechazos: las salidas pueden ser sensibles, controvertidas o inapropiadas, y el filtrado de seguridad es mucho más débil que en el original.
+- No es apto para entornos públicos, menores ni aplicaciones que requieran alta seguridad; la propia model card recomienda limitarlo a investigación, pruebas o entornos controlados.
+- No usar en producción ni en aplicaciones comerciales de cara al público sin revisión manual de las salidas.
+- El SHA-256 difiere del que figura en la lista de modelos de la aplicación Sync-Strata; una verificación o re-descarga puede tratar el fichero como dañado y sustituirlo por el original (no probado).
+- Con MTP activado, el borrador es el original; la salida sigue al modelo abliterado porque cada borrador se verifica, pero la tasa de aceptación puede bajar (no medida).
+- Los expertos enrutados y la capa MTP no están abliterados, por lo que el comportamiento final depende del expert pack utilizado.
+- Solo se declaran japonés e inglés; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados.
+- Licencia qwen-community-1.0: revisar las condiciones de uso comercial antes de cualquier despliegue.
+- El repositorio no incluye los expert packs, el tokenizador ni el `mmproj`; sin ellos el fichero no es autónomo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hisaki-13/Sync-shared-native-gguf-abliterated-huihui
 - Modelo base: https://huggingface.co/hiru2005/Sync-shared
-- Parche de abliteración de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
+- Parche de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
 - Organización huihui-ai: https://huggingface.co/huihui-ai
-- Framework Sync-Strata: https://github.com/hiruhiru2005/sync-strata
-- Pack Sync-M: https://huggingface.co/sync-strata/Sync-M
+- Expert pack Sync-M: https://huggingface.co/sync-strata/Sync-M
+- Proyecto Sync-Strata: https://github.com/hiruhiru2005/sync-strata

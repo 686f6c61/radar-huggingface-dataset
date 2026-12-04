@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ProgramGen-27B-GGUF",
+  "slug": "mradermacher-programgen-27b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ProgramGen-27B-GGUF",
+  "created_at": "2026-12-04T10:15:16.000Z",
+  "updated_at": "2026-12-04T10:25:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27320697856,
+  "parameters_human": "27.32B",
+  "storage_bytes": 17393945312,
+  "storage_human": "17.4 GB",
+  "context_length": 524288,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

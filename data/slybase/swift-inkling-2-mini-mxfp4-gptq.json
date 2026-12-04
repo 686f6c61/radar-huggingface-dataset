@@ -5,7 +5,7 @@
   "author": "slybase",
   "url": "https://huggingface.co/slybase/Swift-Inkling-2-Mini-MXFP4-GPTQ",
   "created_at": "2026-12-04T03:18:26.000Z",
-  "updated_at": "2026-12-04T03:30:46.000Z",
+  "updated_at": "2026-12-04T09:08:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "slybase/Swift-Inkling-2-Mini-MXFP4-GPTQ-DFlash2",
+  "renamed_at": "2026-12-04T11:33:43.877Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "m-polignano",
   "url": "https://huggingface.co/m-polignano/decision4rec-kev-4b",
   "created_at": "2026-10-16T09:43:17.000Z",
-  "updated_at": "2026-11-23T14:38:42.000Z",
+  "updated_at": "2026-11-29T07:52:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

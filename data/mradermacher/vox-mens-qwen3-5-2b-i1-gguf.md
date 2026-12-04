@@ -2,94 +2,98 @@
 
 ## Resumen
 
-vox-mens-qwen3.5-2b-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo brbrainerd/vox-mens-qwen3.5-2b. Se trata de un ajuste fino (QLoRA/RSLoRA) sobre una base Qwen3.5 de aproximadamente 1.880 millones de parámetros, orientado a tareas conversacionales y de código, y publicado bajo licencia Apache 2.0. El repositorio no contiene pesos en formato transformers, sino únicamente ficheros GGUF listos para su uso con llama.cpp y derivados (Ollama, LM Studio, etc.), además del fichero imatrix empleado para generar las cuantizaciones ponderadas.
+vox-mens-qwen3.5-2b-i1-GGUF es la version cuantizada con imatrix del modelo base vox-foundation/vox-mens-qwen3.5-2b, un modelo de lenguaje de aproximadamente 1.880 millones de parametros construido sobre la familia Qwen 3.5. El trabajo de cuantizacion lo firma mradermacher, un autor habitual en la publicacion de pesos GGUF para llama.cpp, que en este caso distribuye 25 variantes de cuantizacion con y sin imatrix. La relevancia practica reside en que permite ejecutar un modelo de 2B en hardware de consumo con requisitos de VRAM muy contenidos, desde 0,8 GB en IQ1_S hasta 1,7 GB en Q6_K.
 
-La relevancia de esta ficha reside en que documenta un modelo pequeño (entorno a 2B) que cabe en hardware de consumo y que incorpora en su etiquetado referencias a gated delta networks, una variante de atención lineal, lo que sugiere una arquitectura híbrida. No obstante, la model card del repositorio es fundamentalmente una plantilla de cuantización de mradermacher: no incluye detalles sobre el entrenamiento, la longitud de contexto, los idiomas soportados más allá del inglés ni resultados de benchmarks. Todo dato no presente en la información disponible se marca explícitamente como no disponible.
+El modelo base incorpora la etiqueta gated-delta-networks, lo que sugiere una arquitectura hibrida con capas de atencion lineal de tipo Gated DeltaNet combinadas con atencion clasica, un patron que se ha popularizado en las generaciones recientes de Qwen para reducir el coste de atencion en contextos largos. El ajuste se realizo con QLoRA y RS-LoRA sobre el dataset vox-mens-data-vox-lang, y el autor declara que el modelo ha superado la puerta de evaluacion sobre vox-mens-eval-vox-lang-bench.
 
-El paquete ofrece 25 cuantizaciones distintas, desde IQ1_S (0,8 GB) hasta Q6_K (1,7 GB), lo que permite desplegar el modelo en equipos con muy poca VRAM o incluso en CPU. Es, por tanto, una opción práctica para prototipado local, experimentación con agentes ligeros y pruebas de pipelines de generación de texto en entornos con recursos limitados.
+La licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales, aunque el soporte linguistico declarado se limita al ingles. El repositorio incluye tanto pesos en formato GGUF como referencias a transformers, vLLM y text-generation-inference, lo que lo hace apto para despliegues en produccion ligera o en entornos de experimentacion con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5, con referencias a gated delta networks en el etiquetado; detalles completos no disponibles |
-| Parámetros totales | 1.881.825.088 (≈1,88 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer hibrido con Gated DeltaNet (según etiquetas del autor) |
+| Parametros totales | 1.881.825.088 (~1,88 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (más fichero imatrix) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 ponderadas con imatrix); no se incluyen safetensors en este repositorio |
+| Formato de pesos | GGUF (imatrix y estaticos en repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base brbrainerd/vox-mens-qwen3.5-2b se construye sobre una arquitectura Qwen3.5, según indican las etiquetas del repositorio, e incorpora referencias explícitas a gated delta networks, un mecanismo de atención lineal recurrente que se ha propuesto como alternativa eficiente a la atención cuadrática completa. El ajuste fino se realizó mediante QLoRA y RSLoRA, técnicas de adaptación de bajo rango, y el etiquetado incluye candle, lo que apunta a que parte del flujo de trabajo se ejecutó con el framework Candle de Hugging Face. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base parte de la familia Qwen 3.5 y, segun las etiquetas declaradas por el autor (gated-delta-networks), incorpora capas de atencion lineal basadas en Gated DeltaNet. Este tipo de capa sustituye parte de la atencion cuadratica clasica por un mecanismo de estado recurrente con compuertas, lo que reduce el coste computacional y de memoria en secuencias largas manteniendo la capacidad de modelado. La combinacion de capas hibridas es coherente con el tamano compacto del modelo (1,88 B de parametros) y con su orientacion a inferencia eficiente.
 
-Los conjuntos de datos citados son brbrainerd/vox-mens-data-vox-lang y brbrainerd/vox-mens-eval-vox-lang-bench, lo que sugiere un entrenamiento y una evaluación centrados en una tarea o dominio denominado vox-lang. El repositorio de cuantización incluye además la etiqueta gate-passed, que probablemente indica que el modelo superó una puerta de calidad interna antes de publicarse. No hay información pública en esta ficha sobre innovaciones adicionales como decodificación especulativa o modos de razonamiento extendido.
+El ajuste fino se realizo mediante QLoRA (cuantizacion de los pesos base durante el entrenamiento) y RS-LoRA (una variante con inicializacion y escalado mejorados de los adaptadores), sobre el dataset vox-mens-data-vox-lang. El autor indica que el modelo ha pasado la evaluacion gate-passed sobre vox-mens-eval-vox-lang-bench, aunque no se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion exacta del dataset, ni si hubo fases de RLHF o DPO posteriores al ajuste supervisado.
+
+La cuantizacion de mradermacher emplea ficheros imatrix (matrices de importancia) para ponderar la perdida de calidad en cada tensor, lo que en la practica mejora la fidelidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) frente a las estaticas equivalentes. El repositorio incluye ademas un GGUF imatrix independiente para que el usuario pueda generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogos multi-turno.
-- Generación de código, según la etiqueta code del repositorio.
-- Compatibilidad con text-generation-inference y vLLM, además de llama.cpp por el formato GGUF.
-- Etiquetado como endpoints_compatible, lo que sugiere integración con APIs compatibles con OpenAI.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés (en).
-- Capacidades especiales (visión, audio, thinking mode): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles, con etiquetas de chat compatibles con el formato Qwen.
+- Generacion de codigo, segun la etiqueta code del repositorio.
+- Razonamiento multi-paso y conversaciones multi-turno (etiquetas conversational y text-generation-inference).
+- Compatibilidad declarada con vLLM, text-generation-inference y candle para despliegue.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente autonomo: no confirmado en la informacion disponible.
+- Vision, audio o modalidades adicionales: no disponible.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Multilingue: limitado al ingles segun el campo language del repositorio.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con cuantizaciones de 1,3–1,5 GB (Q4_K_S, Q4_K_M), el modelo puede ejecutarse en portátiles con 8 GB de RAM o GPUs de gama de entrada, lo que permite iterar sobre prompts y flujos de diálogo sin depender de APIs externas.
-- Generación de código en entornos con recursos limitados: la etiqueta code y el tamaño reducido lo hacen adecuado para autocompletado o generación de fragmentos en editores e IDE, siempre que se validen las salidas.
-- Despliegue en el edge o en contenedores pequeños: al caber en menos de 2 GB en Q4_K_M, puede incluirse en imágenes Docker ligeras para servicios de texto de baja latencia.
-- Evaluación de pipelines de inferencia: sirve como modelo de pruebas para validar integraciones con llama.cpp, Ollama o text-generation-inference antes de migrar a modelos mayores.
-- Experimentación con arquitecturas híbridas: su etiqueta gated-delta-networks lo convierte en un candidato para estudiar el comportamiento de mecanismos de atención lineal en tareas conversacionales a pequeña escala.
-- Filtrado y clasificación de texto en inglés: con un contexto no documentado pero un tamaño contenido, puede emplearse para tareas de etiquetado o resumen de documentos cortos en lotes.
-- Base para ajustes finos posteriores: al ser Apache 2.0 y tener un tamaño manejable, puede servir como punto de partida para QLoRA específicos de dominio en una sola GPU de consumo.
+- Asistentes conversacionales locales en ingles: el modelo cabe en menos de 2 GB de VRAM en cuantizaciones Q4_K_M, por lo que puede ejecutarse en portatiles y mini-PC sin GPU dedicada, gestionando dialogos multi-turno con latencia baja.
+- Generacion de codigo asistida en el editor: con la etiqueta code y un tamano de 2B, es adecuado para autocompletado y generacion de fragmentos cortos en entornos con recursos limitados, integrándose en plugins de VS Code o Neovim mediante llama.cpp.
+- Prototipado rapido de pipelines de IA generativa: sirve como modelo de sustitucion en fases de desarrollo antes de escalar a modelos mayores, gracias a su compatibilidad con la API de transformers y con servidores OpenAI-compatibles.
+- Clasificacion y extraccion de informacion en ingles: con cuantizaciones Q5_K_M o Q6_K se obtiene una fidelidad cercana al modelo original para tareas de etiquetado, resumen y extraccion de entidades en lotes.
+- Despliegue en dispositivos de borde: el rango de 0,8 a 1,7 GB permite ejecutarlo en Raspberry Pi 5 con 8 GB de RAM, moviles de gama alta o navegadores mediante WebAssembly, para tareas de asistencia offline.
+- Educacion e investigacion: util como modelo de referencia para estudiar el comportamiento de arquitecturas hibridas con Gated DeltaNet y para experimentar con tecnicas de cuantizacion imatrix sin necesidad de infraestructura grande.
+- Fine-tuning ligero sobre dominio: al ser un modelo de 2B con licencia Apache 2.0, es viable reajustarlo con LoRA en una unica GPU de 24 GB para adaptarlo a dominios especificos en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que el modelo ha superado la evaluacion gate-passed sobre vox-mens-eval-vox-lang-bench, pero no se proporcionan cifras concretas (MMLU, HumanEval, GSM8K u otras) ni comparaciones numericas con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,5 GB para cuantizaciones IQ2–Q4; en torno a 1,7 GB para Q6_K. El fichero imatrix ocupa 0,1 GB y solo se usa para generar cuantizaciones propias.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar las cuantizaciones Q4; una RTX 3060, RTX 4060 o superior ofrece margen para contexto adicional. Para despliegues en servidor, A100 o H100 no son necesarias por el tamaño del modelo, pero pueden usarse para servir múltiples instancias.
-- Compatibilidad con GPU de consumo: sí, en la práctica totalidad de GPUs de consumo recientes, e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference y vLLM (según las etiquetas del repositorio). El formato GGUF es directamente compatible con llama.cpp y sus derivados.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 0,8 GB (IQ1_S) y 1,7 GB (Q6_K); la opcion recomendada Q4_K_M ocupa 1,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090, A100 y H100 sobradas para todas las variantes.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en graficas integradas con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), text-generation-inference, vLLM (para el modelo base en safetensors) y candle.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU modernas, pero no se aportan cifras verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| vox-mens-qwen3.5-2b (este, GGUF) | ≈1,88 B | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ≈1,5 B | 32 768 tokens (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2 1B Instruct | ≈1,2 B | 128 000 tokens (según documentación pública de Meta) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
-| SmolLM2-1.7B-Instruct | ≈1,7 B | 8 192 tokens (según documentación pública de Hugging Face) | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| vox-mens-qwen3.5-2b-i1-GGUF | ~1,88 B | no disponible | Apache 2.0 | GGUF en HF |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | safetensors y GGUF |
+| Llama-3.2-1B-Instruct | 1,24 B | 131.072 tokens | Llama 3.2 Community | safetensors y GGUF |
+| Gemma-2-2B-it | 2,61 B | 8.192 tokens | Gemma Terms | safetensors y GGUF |
 
-La comparación se limita a parámetros, contexto y licencia; no se dispone de datos de rendimiento del modelo objeto de esta ficha para comparar benchmarks. Los datos de los modelos alternativos provienen de su documentación pública y pueden variar según la versión.
+La comparacion con Qwen2.5-1.5B-Instruct y Llama-3.2-1B-Instruct es la mas directa por rango de parametros y por licencia permisiva en el caso de Qwen. No se dispone de datos de rendimiento del modelo evaluado que permitan establecer una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio es una plantilla de cuantización; no documenta sesgos, datos de entrenamiento ni evaluación de seguridad.
-- Riesgo de alucinación inherente a modelos de ~2B, especialmente en tareas de código y razonamiento complejo.
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Longitud de contexto no disponible, lo que impide planificar despliegues con documentos largos.
-- No se han publicado benchmarks; la calidad real del ajuste fino vox-mens no puede verificarse con los datos disponibles.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base y de los datasets citados antes de un uso comercial.
-- El repositorio contiene únicamente GGUF; para usar transformers o safetensors hay que acudir al modelo base brbrainerd/vox-mens-qwen3.5-2b.
-- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen 3.5 y ajustarse sobre un dataset propio, pueden persistir sesgos del modelo base y del corpus de ajuste.
+- Riesgo de alucinacion: inherente a los modelos de 2B, especialmente en cuantizaciones por debajo de Q4; se recomienda validacion externa en produccion.
+- Limitacion de idioma: el campo language declara unicamente ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto: no especificada; conviene verificar en el modelo base antes de disenar aplicaciones con ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe conservar el aviso de licencia y atribuir correctamente al modelo base y al cuantizador.
+- Cuantizaciones muy bajas (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "mostly desperate".
+- El repositorio no incluye informacion sobre tool calling ni sobre formato de plantilla de chat; es necesario consultar el modelo base para integrarlo correctamente.
+- No se han publicado metricas de evaluacion que permitan verificar el rendimiento real frente a las alternativas de la misma categoria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/vox-mens-qwen3.5-2b-i1-GGUF
-- Modelo base: https://huggingface.co/brbrainerd/vox-mens-qwen3.5-2b
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/vox-mens-qwen3.5-2b-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#vox-mens-qwen3.5-2b-i1-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/brbrainerd/vox-mens-data-vox-lang
-- Dataset de evaluación: https://huggingface.co/datasets/brbrainerd/vox-mens-eval-vox-lang-bench
-- Preguntas frecuentes y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Comparativa de calidad de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Repositorio Hugging Face del GGUF: https://huggingface.co/mradermacher/vox-mens-qwen3.5-2b-i1-GGUF
+- Modelo base: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-2b
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/vox-mens-qwen3.5-2b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#vox-mens-qwen3.5-2b-i1-GGUF
+- Dataset de evaluacion: https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench
+- Dataset de entrenamiento: https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

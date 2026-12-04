@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RJaat/nemotron-3.5-lightning-web-extract-lora",
+  "slug": "rjaat-nemotron-3-5-lightning-web-extract-lora",
+  "author": "RJaat",
+  "url": "https://huggingface.co/RJaat/nemotron-3.5-lightning-web-extract-lora",
+  "created_at": "2026-12-04T08:08:56.000Z",
+  "updated_at": "2026-12-04T08:11:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "structured-extraction",
+    "grpo",
+    "lora",
+    "en",
+    "dataset:RJaat/web-extract-v1",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32025940,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

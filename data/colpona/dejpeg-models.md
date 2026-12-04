@@ -2,77 +2,77 @@
 
 ## Resumen
 
-`colpona/dejpeg-models` es una coleccion de modelos de vision por computador empaquetados para su uso en la aplicacion Android DeJPEG, una herramienta de codigo abierto orientada a la mejora y restauracion de imagenes comprimidas con JPEG. El repositorio, publicado por el usuario colpona, agrupa pesos en formatos TFLite y ONNX (estos ultimos marcados como obsoletos) y esta distribuido bajo licencia Apache 2.0, aunque el propio autor advierte de que algunos modelos incluidos pueden estar sujetos a licencias distintas.
+DeJPEG-models es una colección de modelos de restauración de imagen empaquetados para su uso en la aplicación Android DeJPEG. No se trata de un modelo de lenguaje, sino de un conjunto de pesos en formato TensorFlow Lite (`.tflite`) y, de forma obsoleta, ONNX, orientados a la eliminación de artefactos de compresión JPEG en fotografías. El autor del repositorio es el usuario de Hugging Face `colpona`, y el proyecto de referencia se aloja en Codeberg bajo el nombre DeJPEG.
 
-La caracteristica tecnica mas relevante es su diseno por teselas: los modelos procesan las imagenes por fragmentos de 512x512 o 256x256 pixeles (indicado por los sufijos t512 y t256 en los nombres de fichero), y la aplicacion anfitriona se encarga del relleno (padding) necesario. Para integraciones propias se recomienda procesar con teselas solapadas, lo que sugiere que el modelo no es un transformer generativo sino una red de mejora de imagen por parches.
+Los modelos procesan las imágenes por teselas (tiles), y el sufijo del nombre del fichero (t256, t512, t1024) indica el tamaño de entrada que procesa cada variante; la aplicación se encarga de redimensionar y rellenar (padding) las teselas según corresponda. El repositorio ocupa 5,9 GB y acumula cerca de 2000 descargas, lo que sugiere un uso práctico en el ecosistema de la app más que un interés en investigación.
 
-No se dispone de informacion publica sobre arquitectura interna, numero de parametros, contexto ni datos de entrenamiento. El repositorio ocupa 4,9 GB y acumula 67 descargas y 4 likes en el momento de la consulta. Su interes actual radica en el despliegue de restauracion de imagenes en dispositivos moviles mediante TFLite y en la posibilidad de reutilizar los pesos ONNX en pipelines de servidor.
+La relevancia de esta ficha es limitada en el contexto de modelos de IA generativa: no hay información pública sobre arquitectura, parámetros, datos de entrenamiento ni benchmarks. Se documenta aquí lo que la model card y los metadatos permiten afirmar, marcando explícitamente como "no disponible" todo aquello que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos de mejora/restauracion de imagen por teselas) |
+| Arquitectura | no disponible (modelos de restauración de imagen para eliminación de artefactos JPEG) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no linguistico) |
-| Licencia | Apache 2.0 (con modelos de terceros sujetos a sus propias licencias) |
-| Formato de pesos | TFLite, ONNX (ONNX marcado como obsoleto) |
+| Idiomas soportados | no aplica (procesamiento de imagen) |
+| Licencia | Apache 2.0 (con modelos de terceros bajo sus propias licencias) |
+| Formato de pesos | TFLite (`.tflite`); ONNX obsoleto en `onnx/` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de los modelos. Por el modo de uso descrito (procesamiento por teselas de 512 o 256 pixeles con padding y recomendacion de solape), se trata de redes de restauracion de imagen que operan sobre parches, no de modelos generativos de texto ni de arquitecturas transformer con atencion global. El sufijo t512/t256 identifica el tamano de tesela que cada variante procesa simultaneamente.
+No se dispone de información sobre la arquitectura interna de los modelos: la model card no describe si se trata de una CNN, una red basada en transformers o un modelo híbrido de restauración de imagen. Tampoco consta el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste fino supervisado o preferencias.
 
-No se han publicado datos sobre el conjunto de entrenamiento, el numero de imagenes utilizadas, la composicion del dataset, ni sobre si se emplearon tecnicas de entrenamiento adversarial (GAN), difusion o perdidas perceptuales. Tampoco se documenta si los pesos derivan de modelos previos o de entrenamiento propio; el autor remite a la carpeta `models` del repositorio en Codeberg para consultar las fuentes originales de los modelos de terceros.
+El único detalle técnico operativo es el procesamiento por teselas: cada modelo recibe una tesela de tamaño fijo (256, 512 o 1024 píxeles según el sufijo) y la aplicación DeJPEG gestiona el padding y el redimensionado para cubrir la imagen completa. Los modelos ONNX incluidos en el subdirectorio `onnx/` están marcados como obsoletos, lo que indica una migración hacia TFLite como formato principal de despliegue.
 
 ## Capacidades
 
-- Restauracion y mejora de imagenes comprimidas con JPEG mediante procesamiento por teselas.
-- Procesamiento por fragmentos de 512x512 o 256x256 pixeles, con padding gestionado por la aplicacion anfitriona.
-- Soporte de teselas solapadas para reducir artefactos en las uniones entre parches.
-- Ejecucion en dispositivos Android a traves de TFLite.
-- Ejecucion en entornos de servidor o escritorio mediante los pesos ONNX (obsoletos).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision multimodal ni audio.
+- Restauración de imágenes JPEG: eliminación de artefactos de compresión y recuperación de detalle en fotografías comprimidas.
+- Procesamiento por teselas con tres resoluciones de entrada: 256, 512 y 1024 píxeles.
+- Ejecución en dispositivos Android mediante TensorFlow Lite, orientada a inferencia en el propio dispositivo.
+- Conversión desde ONNX disponible de forma obsoleta para pipelines alternativos.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de razonamiento (thinking mode), visión semántica, audio ni otras capacidades generativas.
 
 ## Casos de uso
 
-- Restauracion de fotos en Android: integracion de los modelos TFLite en la app DeJPEG para mejorar imagenes JPEG comprimidas directamente en el dispositivo, sin enviar datos a un servidor.
-- Limpieza de archivos historicos digitalizados: reprocesado de escaneos y fotografias antiguas almacenadas en JPEG para reducir artefactos de compresion antes de su archivo definitivo.
-- Preprocesado en pipelines de vision: uso de los pesos ONNX como etapa previa a tareas de OCR o deteccion, con el fin de mejorar la calidad de entrada en imagenes con compresion agresiva.
-- Procesamiento por lotes en servidor: aplicacion de los modelos sobre colecciones de imagenes divididas en teselas con solape para evitar costuras visibles.
-- Integracion en aplicaciones moviles de terceros: al estar bajo Apache 2.0, los pesos TFLite pueden incorporarse en apps propias que requieran mejora de imagen local.
-- Investigacion sobre artefactos JPEG: uso de los modelos como referencia o linea base en estudios de eliminacion de artefactos de compresion por bloques.
+- Restauración de fotografías en Android: la app DeJPEG integra los modelos TFLite para limpiar artefactos de compresión en imágenes locales sin enviar datos a la nube, aprovechando la inferencia en dispositivo.
+- Recuperación de archivos JPEG de baja calidad: útil para fotografías antiguas o reenviadas varias veces por mensajería, donde la compresión acumulada degrada el detalle; los modelos t512 y t1024 ofrecen mayor resolución de trabajo.
+- Preprocesado para pipelines de visión artificial: reducir artefactos JPEG antes de tareas de detección o segmentación puede mejorar la calidad de la entrada, aunque no hay métricas publicadas que lo confirmen.
+- Archivado y digitalización: mejora visual de escaneos o fotos comprimidas antes de almacenarlas en un archivo personal.
+- Integración en aplicaciones de edición móvil: los modelos TFLite pueden embeberse en apps Android que necesiten un paso de limpieza de compresión sin depender de servicios externos.
+- Experimentación con modelos ONNX: el subdirectorio `onnx/` permite probar los modelos en entornos de escritorio o servidores, aunque están marcados como obsoletos y no se recomienda su uso en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al procesar por teselas de 512x512 o 256x256, el consumo de memoria por inferencia es acotado e independiente del tamano total de la imagen.
-- GPU recomendadas: no disponible. Los modelos TFLite estan pensados para ejecucion en Android, potencialmente con aceleracion por GPU o NPU del dispositivo; los ONNX pueden ejecutarse en GPU de escritorio o servidor, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible. El formato TFLite sugiere viabilidad en hardware movil; el tamano total del repositorio (4,9 GB) incluye todas las variantes, no un unico modelo.
-- Opciones de despliegue: TFLite (Android, via la app DeJPEG o integracion propia) y ONNX Runtime para los pesos obsoletos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de modelos TFLite para Android, el consumo de memoria depende del tamaño de tesela y del modelo concreto, dato no publicado.
+- GPU recomendadas: no disponible; el despliegue objetivo es en dispositivos móviles con aceleración TFLite (CPU, GPU o NNAPI según el dispositivo).
+- Compatibilidad con GPU de consumo: no disponible; no consta que los modelos estén pensados para ejecutarse en A100, H100 o RTX 4090.
+- Opciones de despliegue: TensorFlow Lite (principal), ONNX Runtime (versión obsoleta en `onnx/`) y la app Android DeJPEG.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de restauracion de imagen.
+No disponible. No se han identificado en la información proporcionada modelos comparables de restauración de imagen con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, parametros ni datos de entrenamiento, lo que dificulta evaluar su calidad de forma independiente.
-- Los pesos ONNX estan marcados como obsoletos; para nuevos desarrollos conviene usar las variantes TFLite.
-- Algunos modelos incluidos pueden estar bajo licencias distintas de Apache 2.0; es necesario consultar las fuentes originales en el repositorio de Codeberg antes de un uso comercial.
-- El procesamiento por teselas puede generar costuras visibles si no se aplica solape; el autor recomienda explicitamente teselas solapadas en integraciones propias.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones por idioma, ya que no es un modelo linguistico.
-- No se dispone de datos de benchmarks que respalden la calidad de la restauracion frente a alternativas.
-- El repositorio tiene un uso muy limitado (67 descargas, 4 likes), por lo que la madurez y el soporte de la comunidad son reducidos.
+- Ausencia total de documentación técnica: no hay información sobre arquitectura, parámetros, datos de entrenamiento ni evaluación, lo que impide valorar su calidad de forma objetiva.
+- Los modelos ONNX del subdirectorio `onnx/` están marcados como obsoletos; no deben usarse en producción.
+- La licencia Apache 2.0 del repositorio no cubre necesariamente todos los modelos: la model card advierte de que algunos están bajo sus propias licencias, con fuentes originales en el repositorio de Codeberg.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de artefactos o reconstrucciones no fieles al original al restaurar imágenes.
+- Sin información sobre sesgos: al ser un modelo de imagen, los posibles sesgos dependen de los datos de entrenamiento, que no se documentan.
+- No apto para tareas de texto, razonamiento, código ni agentes; su ámbito es exclusivamente la restauración de imágenes JPEG.
+- El tamaño del repositorio (5,9 GB) puede dificultar su descarga e integración en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/colpona/dejpeg-models
-- Repositorio de la aplicacion DeJPEG en Codeberg: https://codeberg.org/dryerlint/dejpeg
+- Proyecto DeJPEG en Codeberg: https://codeberg.org/dryerlint/dejpeg
 - Fuentes originales de los modelos: https://codeberg.org/dryerlint/dejpeg/src/branch/main/models

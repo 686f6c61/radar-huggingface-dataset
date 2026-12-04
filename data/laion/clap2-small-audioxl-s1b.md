@@ -2,52 +2,54 @@
 
 ## Resumen
 
-CLAP2-S es un modelo contrastivo audio-texto desarrollado por LAION, la organizacion sin animo de lucro alemana que publica datasets y modelos abiertos para investigacion. Forma parte de la familia CLAP2, compuesta por cinco variantes de entre 27M y 340M parametros, y mapea clips de audio y texto en ingles a un espacio de embeddings compartido. Este repositorio concreto corresponde al tamano S, con 103,9M de parametros totales entre las dos torres (audio y texto).
+CLAP2-S es un modelo contrastivo audio-texto desarrollado por LAION que proyecta clips de audio y descripciones en ingles a un espacio de embeddings compartido. Forma parte de la familia CLAP2, compuesta por cinco tamanos (27M a 340M parametros), y se distribuye en formatos OpenCLIP y Transformers. Resuelve tareas de clasificacion zero-shot de audio, retrieval audio-texto y extraccion de embeddings de audio para clasificadores posteriores.
 
-El modelo resuelve tareas de recuperacion audio-texto, clasificacion zero-shot de audio y extraccion de embeddings de audio para clasificadores downstream. Su torre de audio es un vision transformer NaFlex que opera sobre parches de espectrograma log-mel y acepta audio de cualquier duracion sin recorte ni padding a una longitud fija, lo que simplifica el preprocesado en produccion.
+La arquitectura combina una torre de audio basada en un vision transformer NaFlex que opera sobre parches de espectrograma log-mel, y una torre de texto con tokenizador BPE estilo GPT-2. La torre de audio acepta clips de cualquier duracion sin recorte ni padding a una longitud fija, produciendo un embedding por clip. El modelo se entrena desde cero sobre LAION-Audio-XL, un corpus de 366 millones de pares audio-texto.
 
-Es relevante porque ofrece una alternativa abierta (licencia Apache 2.0) y de bajo coste computacional dentro del ecosistema OpenCLIP, con pesos en safetensors, integracion nativa en `open_clip_torch` y resultados publicados en los benchmarks MAEB-30, HEAR-17 y MSEB. El modelo se entreno desde cero sobre LAION-Audio-XL, un corpus de 366M de pares audio-texto.
+Con 103,9 millones de parametros, esta variante S ocupa el punto medio de la familia y ofrece un equilibrio entre coste computacional y rendimiento: obtiene 51,8 en MAEB-30 y 81,8 en HEAR-17, muy cerca del modelo large (53,6 y 81,9) con menos de un tercio de los parametros. Es relevante para pipelines de curacion de datos, etiquetado automatico de audio y busqueda semantica sobre archivos sonoros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Contrastiva de dos torres: vision transformer NaFlex sobre parches log-mel (audio) + torre de texto tipo transformer con tokenizador BPE estilo GPT-2 |
-| Parametros totales | 103.896.960 (103,9M, ambas torres) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Audio: sin limite fijo, entrenado con clips de hasta 30 s (buckets de 6,9 / 9,0 / 13,0 / 22,6 / 30,1 s); texto: 256 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32; el entrenamiento uso autocast bf16) |
-| Idiomas soportados | Ingles (solo texto en ingles; el corpus contiene habla en varios idiomas, pero el texto es exclusivamente ingles) |
+| Arquitectura | Contrastiva audio-texto de dos torres; torre de audio NaFlex vision transformer sobre parches log-mel, torre de texto transformer |
+| Parametros totales | 103.896.960 (ambas torres) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Audio: sin limite fijo, entrenado con clips de hasta 30 s; texto: 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos en float32 en el repositorio) |
+| Idiomas soportados | Ingles (texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato OpenCLIP / Transformers) |
+| Formato de pesos | safetensors (libreria open_clip) |
 
 ## Arquitectura y entrenamiento
 
-CLAP2-S sigue una arquitectura contrastiva de dos torres. La torre de audio es un vision transformer NaFlex que procesa parches no solapados de 16x16 extraidos de un espectrograma log-mel de 128 bins (50 Hz a 16 kHz, hop de 320 muestras), lo que produce 50 tokens por segundo de audio. El front end remuestrea a 32 kHz y promedia multicanal a mono. La torre de texto emplea un tokenizador BPE estilo GPT-2 con contexto de 256 tokens. Ambas torres proyectan a un espacio de embeddings compartido entrenado con objetivo contrastivo.
+El modelo sigue un esquema contrastivo de dos torres. La torre de audio es un vision transformer NaFlex que procesa parches no solapados de 16x16 sobre un espectrograma log-mel de 128 bins (50 Hz a 16 kHz, hop de 320 muestras), lo que produce 50 tokens por segundo de audio. El front-end remuestrea la entrada a 32 kHz y promedia los canales a mono. La torre de texto emplea un tokenizador BPE estilo GPT-2 con contexto de 256 tokens, sensible a mayusculas.
 
-El entrenamiento se realizo desde cero sobre LAION-Audio-XL (366M de pares audio-texto) durante 1.024M de muestras vistas, con schedule de learning rate WSD y checkpoint final. No se menciona en la informacion disponible el uso de RLHF ni DPO, algo coherente con un modelo contrastivo de embeddings. La innovacion tecnica destacable es el procesado NaFlex: el modelo acepta audio de cualquier duracion y numero de canales sin recorte ni padding fijo, y en batching usa `patch_valid` para enmascarar el padding, garantizando embeddings identicos a los de la codificacion individual. El coste crece de forma cuadratica con la longitud por el uso de atencion completa.
+El entrenamiento se realizo desde cero sobre LAION-Audio-XL (366 millones de pares audio-texto) durante 1.024 millones de muestras vistas, con schedule de learning rate WSD y autocast en bf16. Los clips de entrenamiento se organizaron en buckets de longitud de 6,9, 9,0, 13,0, 22,6 y 30,1 segundos. La innovacion principal es la capacidad de procesar audio de longitud variable sin recorte ni padding a una longitud fija, con una mascara `patch_valid` que permite el batching de clips de distinta duracion sin alterar los embeddings individuales.
 
 ## Capacidades
 
-- Generacion de embeddings de audio y de texto normalizados en un espacio compartido (`encode_audio`, `encode_text`).
-- Clasificacion zero-shot de audio mediante comparacion de similitudes audio-texto.
-- Recuperacion audio-texto (audio-to-text y text-to-audio).
-- Extraccion de caracteristicas de audio para clasificadores downstream.
-- Procesado de audio de duracion variable sin recorte ni padding a longitud fija.
-- Acepta cualquier frecuencia de muestreo y cualquier numero de canales en la entrada.
-- Soporte de batching con clips de distinta duracion mediante padding enmascarado.
-- Capacidad multilingue de audio no soportada en texto: la torre de texto es solo ingles.
-- No dispone de tool calling, function calling ni capacidades de agente o razonamiento multi-paso; no es un modelo generativo.
+- Clasificacion zero-shot de audio mediante comparacion de embeddings de audio con embeddings de texto.
+- Retrieval audio-texto en ambas direcciones (buscar audio por descripcion y viceversa).
+- Extraccion de embeddings de audio normalizados para clasificadores downstream.
+- Procesamiento de audio de cualquier sample rate y numero de canales (remuestreo y mezcla a mono automaticos).
+- Procesamiento de clips de longitud variable sin recorte ni padding fijo.
+- Batching de clips de distinta duracion con embeddings equivalentes a la codificacion individual.
+- Curacion de datos: filtrado y ranking de audio por consultas textuales.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no, solo ingles en la torre de texto.
+- Capacidades especiales: ninguna adicional (no es modelo generativo, no tiene modo thinking, vision ni audio generativo).
 
 ## Casos de uso
 
-- Curacion y filtrado de datasets de audio: el modelo permite ordenar o filtrar grandes colecciones de audio por consultas de texto en ingles, aprovechando su bajo coste (103,9M de parametros) para procesar volumenes altos.
-- Etiquetado zero-shot de audios sin entrenamiento especifico: describiendo cada clase con varias frases cortas en ingles y promediando sus embeddings, se obtiene un clasificador sin anotaciones.
-- Recuperacion audio-texto en buscadores de archivos sonoros: indexar los embeddings de audio de una fonoteca y recuperar por consulta textual.
-- Deteccion de eventos sonoros en pipelines de monitorizacion: segmentar grabaciones largas en tramos de hasta 30 s y comparar sus embeddings con descripciones de eventos de interes.
-- Preprocesado para clasificadores downstream: usar los embeddings de audio como caracteristicas de entrada a modelos ligeros de clasificacion, evitando entrenar un extractor desde cero.
-- Moderacion o auditoria de contenido audiovisual: puntuar clips frente a descripciones textuales de categorias para priorizar revision humana.
-- Experimentacion academica en representaciones audio-texto: al ser Apache 2.0 y estar integrado en OpenCLIP, sirve como baseline reproducible frente a otros modelos contrastivos.
+- Etiquetado automatico de archivos de audio: dado un catalogo de clases descritas con frases completas, el modelo asigna la clase mas probable a cada clip mediante similitud de embeddings, sin necesidad de entrenamiento supervisado por clase.
+- Busqueda semantica sobre archivos sonoros: indexar los embeddings de audio de una fonoteca y recuperar clips mediante consultas textuales en ingles, util para productoras y archivos de sonido.
+- Curacion de datasets de audio: filtrar o rankear millones de clips por consultas textuales antes de entrenar otros modelos, aprovechando el bajo coste de los 103,9M de parametros.
+- Deteccion de eventos sonoros en entornos urbanos o industriales: clasificar segmentos de 30 s o menos en categorias como trafico, maquinaria o voces para sistemas de monitorizacion.
+- Clasificacion de generos y contenido musical: describir clases musicales con frases y comparar embeddings para etiquetar bibliotecas musicales sin anotaciones manuales.
+- Extraccion de features para modelos downstream: usar `encode_audio` como extractor congelado y entrenar una cabeza ligera de clasificacion sobre los embeddings para tareas especificas con pocos datos.
+- Analisis de grabaciones largas: dividir audio en segmentos de hasta 30 s, codificar cada uno y promediar o comparar embeddings para resumir o detectar cambios de contenido.
 
 ## Benchmarks y rendimiento
 
@@ -61,37 +63,38 @@ Resultados publicados en la model card (porcentajes, mayor es mejor):
 | CLAP2-XS | 48,3M | 49,1 | 80,6 | 27,6 |
 | CLAP2-XXS | 27,3M | 46,2 | 79,1 | 28,0 |
 
-MAEB-30 es la media sobre 30 tareas del Massive Audio Embedding Benchmark (habla, musica y sonido; clasificacion, zero-shot, pair classification, clustering y recuperacion). HEAR-17 es la media sobre 17 tareas HEAR (todas excepto Beehive y Maestro 5h). MSEB es la media sobre 62 puntuaciones MSEB en ingles. Las puntuaciones usan solo los primeros 30 s de cada clip. No se han publicado en la informacion disponible resultados de benchmarks frente a modelos de otros autores.
+MAEB-30 es la media sobre 30 tareas del Massive Audio Embedding Benchmark (habla, musica y sonido; clasificacion, zero-shot, pair classification, clustering y retrieval). HEAR-17 es la media sobre 17 tareas HEAR (todas excepto Beehive y Maestro 5h). MSEB es la media sobre 62 puntuaciones MSEB en ingles. Los resultados se calculan usando solo los primeros 30 s de cada clip.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en float32 ocupa aproximadamente 0,42 GB de pesos (103,9M de parametros); con activaciones y batching, el consumo real es de pocos GB.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; el modelo esta pensado para ser barato de ejecutar.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (por ejemplo, RTX 3060 en adelante) e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: `open_clip_torch` (>= 4.2.1) es la via oficial; el modelo tambien se distribuye en formato Transformers. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de embeddings contrastivo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste computacional crece de forma cuadratica con la duracion del audio por el uso de atencion completa.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 para los 103,9M de parametros (unos 416 MB de pesos mas activaciones); margen amplio en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problema.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, incluidas integradas con suficiente memoria compartida.
+- Opciones de despliegue: open_clip_torch (>=4.2.1) como via principal; el modelo tambien se distribuye en formato Transformers segun la model card.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El coste computacional crece de forma cuadratica con la longitud del audio por el uso de atencion completa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | MAEB-30 | HEAR-17 | MSEB | Licencia |
+| Modelo | Parametros | Contexto audio | MAEB-30 | HEAR-17 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| CLAP2-S (este) | 103,9M | Sin limite fijo, entrenado hasta 30 s | 51,8 | 81,8 | 29,8 | Apache 2.0 |
-| CLAP2-M | 152,8M | Sin limite fijo, entrenado hasta 30 s | 52,3 | 81,4 | 29,4 | Apache 2.0 |
-| CLAP2-XS | 48,3M | Sin limite fijo, entrenado hasta 30 s | 49,1 | 80,6 | 27,6 | Apache 2.0 |
-| CLAP2-XXS | 27,3M | Sin limite fijo, entrenado hasta 30 s | 46,2 | 79,1 | 28,0 | Apache 2.0 |
+| CLAP2-S | 103,9M | hasta 30 s (entrenado), longitud variable | 51,8 | 81,8 | Apache 2.0 | Hugging Face, open_clip |
+| CLAP2-L | 340,1M | hasta 30 s (entrenado), longitud variable | 53,6 | 81,9 | Apache 2.0 | Hugging Face, open_clip |
+| CLAP2-XS | 48,3M | hasta 30 s (entrenado), longitud variable | 49,1 | 80,6 | Apache 2.0 | Hugging Face, open_clip |
+| CLAP original (LAION) | no disponible | 10 s fijos | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con modelos de otros autores (por ejemplo, CLAP original de LAION o modelos audio-texto de terceros) no esta disponible en la informacion proporcionada; el paper referencia comparaciones adicionales con otros modelos audio-texto.
+La comparativa con modelos de otras familias (por ejemplo, el CLAP original de LAION o modelos audio-texto de otros autores) no esta disponible en la informacion proporcionada con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- La torre de texto solo acepta ingles; el rendimiento con texto en otros idiomas no esta soportado.
-- El tokenizador distingue mayusculas y minusculas: el texto todo en mayusculas se tokeniza en piezas raras y empeora las puntuaciones. Conviene normalizar a minusculas cuando el texto este integramente en mayusculas y tenga al menos tres palabras.
-- Riesgo de alucinacion en el sentido de falsos positivos en clasificacion zero-shot: las similitudes pueden favorecer clases mal descritas; la model card recomienda usar varias frases por clase, evitar etiquetas desnudas y negaciones, promediar embeddings por clase y restar la puntuacion media de cada clase sobre los clips.
-- Aunque el modelo acepta audio de cualquier duracion, solo se entreno y evaluo con clips de hasta 30 s; para grabaciones largas hay que segmentar y agregar los embeddings.
-- El coste crece de forma cuadratica con la longitud del audio por la atencion completa.
-- No es un modelo generativo: no produce texto, codigo ni razonamiento; su uso se limita a embeddings, recuperacion y clasificacion.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del corpus de entrenamiento LAION-Audio-XL si se redistribuyen derivados.
-- No se han publicado en la informacion disponible datos sobre sesgos especificos del modelo.
+- Solo soporta texto en ingles; las consultas en otros idiomas no funcionan correctamente.
+- El tokenizador es sensible a mayusculas: textos completamente en mayusculas se tokenizan en piezas raras y empeoran las puntuaciones. La evaluacion del paper pasa a minusculas textos en mayusculas con al menos tres palabras.
+- Los benchmarks se calculan solo con los primeros 30 s de cada clip; el modelo acepta clips mas largos pero no se ha evaluado ese comportamiento.
+- El coste crece de forma cuadratica con la longitud del audio por la atencion completa, lo que limita el procesamiento de grabaciones muy largas sin segmentar.
+- Para clasificacion zero-shot se recomienda describir cada clase con varias frases completas, evitar etiquetas sueltas y negaciones, promediar embeddings de prompts y restar la media por clase antes de tomar el argmax; ignorar estas practicas degrada el rendimiento.
+- Los pesos se distribuyen en float32; no se documentan cuantizaciones oficiales.
+- Riesgo de alucinacion: al no ser un modelo generativo, no produce texto libre, pero puede asignar etiquetas incorrectas en audio fuera de la distribucion de entrenamiento.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al entrenarse sobre datos web (LAION-Audio-XL) puede heredar sesgos de esa fuente.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes si se redistribuye el modelo.
 
 ## Enlaces
 
@@ -99,9 +102,8 @@ La comparativa con modelos de otros autores (por ejemplo, CLAP original de LAION
 - Paper: https://arxiv.org/abs/2611.11592
 - Codigo: https://github.com/LAION-AI/clap2
 - Pagina del proyecto: https://projects.laion.ai/clap2/
-- Modelo CLAP2-L: https://huggingface.co/laion/clap2-large-audioxl-s1B
-- Modelo CLAP2-M: https://huggingface.co/laion/clap2-medium-audioxl-s1B
-- Modelo CLAP2-XS: https://huggingface.co/laion/clap2-xs-audioxl-s1B
-- Modelo CLAP2-XXS: https://huggingface.co/laion/clap2-xxs-audioxl-s1B
-- Web de LAION: https://laion.ai/
-- Organizacion LAION en GitHub: https://github.com/LAION-AI
+- Demo: https://huggingface.co/spaces/Spatenfe/LAION-Audio-XL_Demo
+- Modelo large: https://huggingface.co/laion/clap2-large-audioxl-s1B
+- Modelo medium: https://huggingface.co/laion/clap2-medium-audioxl-s1B
+- Modelo xs: https://huggingface.co/laion/clap2-xs-audioxl-s1B
+- Modelo xxs: https://huggingface.co/laion/clap2-xxs-audioxl-s1B

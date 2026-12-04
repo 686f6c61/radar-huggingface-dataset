@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "llm-jp/llm-jp-4.1-8b-thinking-interleaved-sft",
+  "slug": "llm-jp-llm-jp-4-1-8b-thinking-interleaved-sft",
+  "author": "llm-jp",
+  "url": "https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking-interleaved-sft",
+  "created_at": "2026-11-25T08:50:39.000Z",
+  "updated_at": "2026-12-02T14:55:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "conversational",
+    "en",
+    "ja",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9,
+  "trending_score": 0,
+  "parameters": 8590200832,
+  "parameters_human": "8.59B",
+  "storage_bytes": 17193315017,
+  "storage_human": "17.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

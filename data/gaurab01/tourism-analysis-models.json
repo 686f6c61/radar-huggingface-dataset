@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "gaurab01/tourism-analysis-models",
+  "slug": "gaurab01-tourism-analysis-models",
+  "author": "gaurab01",
+  "url": "https://huggingface.co/gaurab01/tourism-analysis-models",
+  "created_at": "2026-12-04T06:07:35.000Z",
+  "updated_at": "2026-12-04T06:16:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "fasttext",
+  "languages": [
+    "en",
+    "ne"
+  ],
+  "tags": [
+    "fasttext",
+    "safetensors",
+    "tourism",
+    "aspect-based-sentiment-analysis",
+    "xlm-roberta",
+    "bilstm",
+    "nepali",
+    "en",
+    "ne",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4695939567,
+  "storage_human": "4.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

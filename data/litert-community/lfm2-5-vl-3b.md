@@ -2,112 +2,102 @@
 
 ## Resumen
 
-LFM2.5-VL-3B es un modelo de visión y lenguaje (VLM) desarrollado por Liquid AI, distribuido originalmente en formato PyTorch. La versión aquí descrita es la conversión realizada por la comunidad `litert-community` al formato LiteRT-LM (`.litertlm`), el runtime on-device de Google (sucesor de TensorFlow Lite) orientado a inferencia en dispositivos edge como smartphones Android, macOS e iOS.
+LFM2.5-VL-3B es un modelo de visión-lenguaje (VLM) de 3.000 millones de parámetros desarrollado por Liquid AI, distribuido aquí por la comunidad litert-community en formato LiteRT-LM (`.litertlm`) para inferencia en dispositivo (on-device) con el runtime de Google LiteRT-LM. El modelo base combina un backbone de texto híbrido (bloques de convolución corta con compuertas y capas de atención con consultas agrupadas) con una torre de visión SigLIP2, lo que lo sitúa en la categoría de modelos pequeños multimodales optimizados para edge.
 
-El modelo combina un backbone de texto híbrido propio de la familia LFM2 —22 bloques de convolución corta con compuertas (gated short-convolution) más 8 capas de atención con grouped-query attention, con un vocabulario de 128k tokens— con una torre de visión SigLIP2 de 27 capas y dimensión oculta 1152, unida mediante un proyector con pixel-unshuffle. Con 3B parámetros, está pensado para ejecutarse en hardware móvil con cuantización int8 o int4, manteniendo capacidades de captioning, OCR, respuesta sobre imágenes y generación de texto.
+La relevancia de esta ficha concreta no está en el modelo en sí, sino en el empaquetado: es una conversión del modelo original de LiquidAI a un formato ejecutable en Android, macOS y navegador, con mediciones reales de latencia y throughput en un Galaxy S26 y en un Mac M4 Max. El repositorio incluye además builds corregidos que solucionan un fallo conocido del runtime en el camino de visión.
 
-Su relevancia actual radica en que demuestra un pipeline completo de VLM en un runtime de producción para móvil: el archivo incluye el encoder de visión, el adaptador y los metadatos de placeholders de imagen, de modo que una sola llamada (`litert-lm run ... --attachment foto.png`) procesa texto e imagen de extremo a extremo. No obstante, la propia model card documenta un fallo grave en el runtime publicado que afecta a la percepción posicional de la imagen (ver limitaciones).
+El modelo resuelve el problema de llevar capacidades de image-text-to-text a hardware sin GPU dedicada, manteniendo un contexto de 128k tokens de vocabulario y un pipeline de visión funcional. Es relevante ahora porque el ecosistema LiteRT-LM acaba de alcanzar la versión 0.20.0 con soporte GPU estable en WebGPU, y porque la familia LFM2.5-VL presenta una idiosincrasia técnica (el pixel-unshuffle en el adaptador de visión) que ha requerido parches específicos en este repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 22 bloques de convolución corta con compuertas + 8 capas de atención GQA (backbone de texto) + torre de visión SigLIP2 (27 capas, hidden 1152) con proyector pixel-unshuffle |
-| Parámetros totales | 3B (aproximado, según denominación del modelo; no se detalla desglose) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens máximo (KV cache) |
-| Tipos de cuantización | int8 dinámica; int4 blockwise-32 (lineales OCTAV) con embedding y lm_head en int8; torre de visión en int8 |
+| Arquitectura | Híbrida: backbone de texto con 22 bloques de convolución corta con compuertas + 8 capas de atención con consultas agrupadas (GQA); torre de visión SigLIP2 de 27 capas |
+| Parametros totales | 3.000 millones (aproximado, según denominación del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8, int4 (variantes `_int8`, `_int4`, `_int4_fixB`, `_int4_fixB_v0200`) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (categoría "other") |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base original en PyTorch (formato no especificado en la información disponible) |
+| Licencia | lfm-open-license-v1.0 (etiquetada como "other") |
+| Formato de pesos | `.litertlm` (LiteRT-LM); repo de 24,8 GB con múltiples variantes |
 
 ## Arquitectura y entrenamiento
 
-El backbone de texto es una arquitectura híbrida que alterna bloques de convolución corta con compuertas (similares a las propuestas en modelos tipo Liquid) con capas de atención con grouped-query attention, una combinación que reduce el coste computacional y de memoria frente a un transformer puro, algo crítico en despliegue móvil. El vocabulario es de 128k tokens. La parte visual emplea una torre SigLIP2 de 27 capas con dimensión oculta 1152; la conexión entre visión y texto se realiza mediante un proyector que aplica un pixel-unshuffle 2×2, de forma que una imagen de 512×512 se comprime en 256 tokens suaves que se insertan en la secuencia de texto.
+El backbone de texto es híbrido: 22 bloques de convolución corta con compuertas (gated short-convolution) combinados con 8 capas de atención con consultas agrupadas, sobre un vocabulario de 128k tokens. Esta mezcla busca reducir el coste de atención en secuencias largas manteniendo capacidad expresiva, un patrón habitual en la familia LFM de Liquid AI. La torre de visión es SigLIP2, con 27 capas según la información disponible.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO en la información proporcionada. La model card de la conversión tampoco detalla innovaciones de decodificación (como decodificación especulativa) más allá de la propia arquitectura híbrida y del procesamiento de imagen en tokens reducidos.
+Un detalle técnico crítico de esta familia es que realiza el pixel-unshuffle 2×2 dentro del adaptador de visión, no en el codificador. El runtime LiteRT-LM asumía lo contrario, lo que provocaba que solo el cuarto superior de la imagen llegara al modelo en las builds con grafos de visión estándar. Este repositorio publica builds reparados (`_fixB`) que reexportan los grafos de visión para que el unshuffle ocurra dentro del codificador, manteniendo intactos los pesos de texto, el tokenizador y los metadatos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e inferencia de lenguaje general sobre el backbone LFM2.
-- Comprensión de imágenes: captioning, respuesta a preguntas sobre el contenido visual y OCR de texto grande y dominante.
-- Preguntas sobre color dominante y formas en imágenes sintéticas o capturas.
-- Procesamiento de una imagen por prompt, redimensionada automáticamente por el runtime a 512×512 y convertida en 256 tokens.
-- Entrada de imágenes en PNG y JPEG mediante el flag `--attachment` del runtime.
-- Plantilla de chat estilo ChatML incluida en el propio archivo, con placeholders de imagen insertados por el procesador de datos LFM2 del runtime.
-- Modelo no-thinking: no dispone de modo de razonamiento extendido.
+- Generación de texto e image-text-to-text: descripción de imágenes, respuesta a preguntas visuales y OCR de sujetos dominantes.
+- Comprensión de imágenes con preguntas en lenguaje natural mediante adjuntos en el CLI (`--attachment`).
+- Capacidad de captioning y preguntas sobre color, según las pruebas documentadas.
+- Ejecución en dispositivo: Android (Galaxy S26), macOS (M4 Max con WebGPU) y navegador web.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Asistente visual en aplicaciones Android: integrado mediante LiteRT-LM en una app móvil, el modelo puede describir una foto tomada por el usuario o responder preguntas sobre ella sin salir del dispositivo, con 2,35 GB en int4 y latencias de TTFT de 330 ms en GPU (Galaxy S26).
-- OCR de texto dominante en capturas y documentos: útil para extraer texto de carteles, tickets o pantallas donde el texto ocupa una porción grande de la imagen, un escenario donde el fallo posicional documentado no afecta al resultado.
-- Clasificación y descripción de color o forma dominante: adecuado para tareas de moderación de imágenes, etiquetado automático o filtros que solo necesitan identificar el sujeto principal de la imagen.
-- Procesamiento de texto en el dispositivo: el backbone LFM2 permite resúmenes, respuestas y generación de texto con contexto de 4096 tokens, útil para asistentes offline que no pueden enviar datos a la nube por privacidad.
-- Prototipado de pipelines VLM en edge: investigadores pueden validar el flujo completo imagen-texto en LiteRT-LM antes de portar a producción, usando el archivo int8 de 3,55 GB como referencia de calidad.
-- Aplicaciones de accesibilidad: descripción de imágenes para usuarios con discapacidad visual en tiempo real en un smartphone, aprovechando el prefill de 744 tok/s en GPU del Galaxy S26.
-- Evaluación comparativa de runtimes: dado que la model card documenta métricas por dispositivo y backend (CPU vs GPU, Android vs macOS), sirve como banco de pruebas para medir el rendimiento de LiteRT-LM frente a otras soluciones.
+- Descripción automática de imágenes en aplicaciones móviles: el modelo corre en un Galaxy S26 con 20 tok/s de decodificación en GPU, suficiente para generar un caption en pocos segundos sin salir del dispositivo, lo que preserva la privacidad del usuario.
+- OCR de sujetos dominantes en capturas de pantalla: útil para extraer texto de interfaces o documentos fotografiados, con la advertencia de que las respuestas posicionales requieren las builds `_fixB`.
+- Asistentes de accesibilidad: descripción de escenas o imágenes para usuarios con discapacidad visual, ejecutándose localmente en el teléfono sin conexión.
+- Demos interactivas en navegador: el demo web de LiteRT-LM carga la variante int4 de 2,35 GB, lo que permite probar el modelo sin instalación y con retroalimentación inmediata.
+- Prototipado de pipelines multimodales en macOS: con `litert-lm` 0.20.0 desde PyPI y `--backend gpu` sobre WebGPU, un desarrollador puede validar flujos de imagen-pregunta-respuesta en un M4 Max antes de portarlos a Android.
+- Clasificación y moderación de imágenes en edge: preguntas dirigidas sobre el contenido de una imagen (por ejemplo, presencia de objetos o texto) que se resuelven en el dispositivo con TTFT de 0,33 s en GPU.
+- Investigación en eficiencia de VLMs: la arquitectura híbrida y las mediciones de prefill/decode publicadas sirven como referencia para estudiar el equilibrio entre convolución y atención en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí incluye métricas de rendimiento en dispositivo y una comparación de calidad parcial:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí hay mediciones de rendimiento en dispositivo:
 
-| Configuración | Texto (8 preguntas) | Imagen (5 preguntas) |
-|---|---|---|
-| PyTorch bf16 (referencia) | no disponible (tabla truncada en la información) | no disponible (tabla truncada en la información) |
-| int4 blockwise-32 (archivo int4 previo) | no disponible | no disponible |
+| Plataforma | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT (s) |
+|---|---|---|---|---|
+| Galaxy S26, LiteRT-LM 0.16.0 | GPU | 20,15–20,23 | 670–744 | 0,33–0,36 |
+| Galaxy S26, LiteRT-LM 0.16.0 | CPU | 18,77–19,87 | 228–277 | 0,79–0,95 |
 
-Métricas de inferencia medidas en dispositivo:
-
-| Dispositivo | Runtime | Backend | Decode | Prefill | TTFT |
-|---|---|---|---|---|---|
-| Galaxy S26 | LiteRT-LM 0.16.0 | GPU | 20,1 tok/s | 744 tok/s | 330 ms |
-| Galaxy S26 | LiteRT-LM 0.16.0 | CPU | 19,9 tok/s | 277 tok/s | 790 ms |
-
-En la prueba de GPU del Galaxy S26 se delegaron las 937 operaciones del grafo. No se han publicado resultados de benchmarks académicos en la información disponible.
+Medición adicional de fidelidad de conversión: un modelo PyTorch convertido con `litert_torch.convert` coincidió con el original hasta 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16, 2026-09-05). En la prueba de posicionamiento con 16 bandas numeradas, las builds `_fixB` devolvieron las 16 bandas frente a 9 valores incorrectos de las builds estándar; en una captura de pantalla con 10 objetivos, la build reparada puntuó 10/10 frente a 2/10 de la estándar (LiteRT-LM 0.16.0, 2026-08-14).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 3,55 GB para el archivo int8 y 2,35 GB para los archivos int4 (int4 stock y `int4_fixB`). El repositorio completo ocupa 16,5 GB.
-- GPU recomendadas: no se especifican modelos de escritorio; las mediciones se realizan en GPU integrada de smartphone (Galaxy S26, Pixel 8a con OpenCL) y en macOS.
-- Compatibilidad con GPU de consumo: el modelo está diseñado para ejecutarse en smartphones, por lo que cabe holgadamente en cualquier GPU de consumo moderna; sin embargo, no se proporcionan cifras para RTX 4090, A100 o H100.
-- Backends soportados: CPU y GPU. GPU verificada en macOS y en Android con OpenCL (Pixel 8a y Galaxy S26). En iOS, Metal falla al crear el motor (issue LiteRT-LM#3129); se recomienda CPU en iOS.
-- Runtime mínimo: `litert-lm` 0.16.0 para el archivo int8 y 0.19.0 para el int4.
-- Opciones de despliegue: exclusivamente LiteRT-LM (`litert-lm` pip, CLI con `--attachment`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 20,1 tok/s de decode y 744 tok/s de prefill en GPU de Galaxy S26; 19,9 tok/s y 277 tok/s en CPU del mismo dispositivo. TTFT de 330 ms (GPU) y 790 ms (CPU).
+- VRAM estimada: no disponible de forma explícita; el tamaño de los ficheros int4 (2,35 GB) e int8 da una orientación del espacio necesario en almacenamiento y memoria.
+- GPU recomendadas: no se especifican modelos de GPU de escritorio; las pruebas se hicieron en GPU integrada de Galaxy S26 y en Mac M4 Max vía WebGPU.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (3B en int4 ≈ 2,35 GB), aunque las pruebas publicadas se centran en móvil y Mac, no en tarjetas dedicadas.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm` desde PyPI, versión 0.20.0 recomendada para GPU; requiere Python 3.10 o superior), demo web de LiteRT-LM, runtime Android (`com.google.ai.edge.litert:litert`).
+- Latencia y throughput: ver tabla de benchmarks; TTFT de 0,33 s en GPU móvil y decodificación de ~20 tok/s.
+- Advertencia de descarga: el CLI puede conservar descargas incompletas en `~/.litert-lm/cache/huggingface/litert-community/LFM2.5-VL-3B/` y reutilizarlas sin verificar tamaño; si aparece un bus error (exit 138) o el log contiene `too large for file size`, hay que borrar el fichero y reintentar.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card únicamente referencia el modelo base PyTorch (`LiquidAI/LFM2.5-VL-3B`) como referencia de calidad, sin ofrecer comparaciones con otras familias de VLM de 3B parámetros ni con alternativas on-device.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-VL-3B (este repo) | ~3B | no disponible | `.litertlm` (int4/int8) | lfm-open-license-v1.0 | Hugging Face, demo web, Android |
+| LiquidAI/LFM2.5-VL-3B | ~3B | no disponible | safetensors (original) | lfm-open-license-v1.0 | Hugging Face |
+| Otros VLM pequeños de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato edge |
-|---|---|---|---|---|
-| LFM2.5-VL-3B (LiteRT-LM) | 3B | 4096 | LFM Open License v1.0 | `.litertlm` |
-| LFM2.5-VL-3B (base) | 3B | no disponible | LFM Open License v1.0 | PyTorch |
-| Otros VLM on-device | no disponible | no disponible | no disponible | no disponible |
+La comparación con alternativas de la misma categoría (por ejemplo, otros VLM de ~3B para edge) no está disponible en la información proporcionada. La diferencia principal de este repositorio frente al modelo original es el formato y las optimizaciones para LiteRT-LM, no la arquitectura.
 
 ## Limitaciones y advertencias
 
-- Fallo posicional grave en el runtime publicado: en `litert-lm` 0.16.0 y en `main` actual, solo el cuarto superior de la imagen llega al modelo. Tareas de localización, conteo, enumeración o preguntas del tipo "cuál está abajo" devuelven resultados incorrectos sin error visible. Afecta a todos los archivos LFM2.5-VL, no solo a esta conversión, por una suposición de factor de reducción en la ruta de visión del runtime (issue LiteRT-LM#3246).
-- Existe un archivo reparado, `LFM2.5-VL-3B_int4_fixB.litertlm`, con los grafos de visión reexportados para que el pixel-unshuffle ocurra dentro del encoder; devuelve las 16 bandas de la prueba de regla en 0.16.1 y 0.17.0, y 10/10 frente a 2/10 del archivo stock en la captura de pantalla del issue. Los archivos stock siguen publicados por si el runtime se corrige.
-- Límite de una imagen por prompt y contexto máximo de 4096 tokens, lo que restringe conversaciones multi-turno largas y el análisis de múltiples imágenes.
-- La imagen se procesa a 512×512, lo que limita la resolución efectiva para OCR de texto pequeño.
-- En iOS, el backend Metal falla al crear el motor; hay que usar CPU.
-- Modelo no-thinking: no dispone de modo de razonamiento extendido.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia de código abierto estándar (OSI).
-- No se dispone de información sobre sesgos, riesgo de alucinación específico ni idiomas soportados; se recomienda validación empírica antes de producción.
-- La calidad de la versión int4 no está cuantificada en la información disponible (la tabla de calidad está truncada).
+- Fallo posicional en builds estándar: con los grafos de visión de serie, solo el cuarto superior de la imagen llega al modelo; las preguntas de localización, conteo, enumeración o "cuál está abajo" pueden devolver respuestas incorrectas sin error. Usar las builds `_fixB` o `_fixB_v0200` para estos casos.
+- Compatibilidad de versiones: los ficheros `_v0200` requieren LiteRT-LM 0.20.0 en GPU; con 0.19.2 producen texto corrupto sin error y con código de salida 0.
+- Los ficheros `_v0200` no se han probado en teléfono, solo en Mac M4 Max.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero es un riesgo inherente a modelos de 3B.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
+- Licencia: lfm-open-license-v1.0 (etiquetada "other"); es necesario revisar el texto de la licencia antes de uso comercial, ya que no es una licencia open source estándar.
+- Contexto máximo: no documentado, lo que impide planificar cargas de trabajo de contexto largo con garantías.
+- El demo web descarga una versión anterior del fichero int4; si falla con "Failed to modify graph with delegate", hay que cambiar Vision a CPU en Experimental.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/LFM2.5-VL-3B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-VL-3B
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Issue del fallo posicional: https://github.com/google-ai-edge/LiteRT-LM/issues/3246
-- Issue del fallo de Metal en iOS: https://github.com/google-ai-edge/LiteRT-LM/issues/3129
-- Ficha de compatibilidad edge (mediciones): https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-vl-3b-int8/CARD.md
-- Benchmark de runtimes en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Demo web de chat: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/LFM2.5-VL-3B
+- Issue del fallo de visión: https://github.com/google-ai-edge/LiteRT-LM/issues/3246
+- Tarjeta de medición edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/lfm2.5-vl-3b-int8/CARD.md
+- Benchmark de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
 - Script de reexportación de visión: https://github.com/john-rocky/LiteRT-Models/blob/screen-agent/screen-agent/tools/reexport_vision_unshuffle.py
-- Script de reempaquetado: https://github.com/john-rocky/LiteRT-Models/blob/screen-agent/screen-agent/tools/repack_vision.py
+- Script de repack de visión: https://github.com/john-rocky/LiteRT-Models/blob/screen-agent/screen-agent/tools/repack_vision.py

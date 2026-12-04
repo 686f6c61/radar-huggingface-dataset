@@ -2,95 +2,90 @@
 
 ## Resumen
 
-`banju-pal-i1-GGUF` es una colección de cuantizaciones en formato GGUF del modelo base `hongyue0721/banju-pal`, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas de modelos para su uso con llama.cpp y herramientas compatibles. El modelo base cuenta con 8.953.803.264 parámetros (aproximadamente 9.000 millones), lo que lo sitúa en la categoría de modelos de tamaño medio, adecuados para despliegue en hardware de consumo con las cuantizaciones más agresivas.
+banju-pal es un modelo de lenguaje de aproximadamente 8.950 millones de parámetros (8,95 B), afinado por hongyue0721 a partir de una base de la familia Qwen 3.5 y orientado específicamente a domótica (smart-home) y asistencia a personas mayores (elderly-care). El modelo se distribuye bajo licencia Apache 2.0 y está pensado para tareas de tool calling y razonamiento agéntico de varios pasos, es decir, para orquestar dispositivos y servicios del hogar mediante llamadas a funciones en lugar de limitarse a la conversación libre.
 
-La información pública disponible es muy limitada: no se especifican la licencia, los idiomas soportados, la arquitectura concreta ni los datos de entrenamiento del modelo original. La model card del repositorio se limita a metadatos técnicos del proceso de cuantización (versión del cuantizador, tipo de conversión y lista de cuantizaciones generadas), sin documentación adicional sobre capacidades o rendimiento. El tag `conversational` sugiere un uso orientado a diálogo, y el tag `imatrix` indica que las cuantizaciones se han generado con matrices de importancia para preservar calidad en bits bajos.
+La versión que nos ocupa, mradermacher/banju-pal-i1-GGUF, no es el modelo original sino una colección de cuantizaciones GGUF generadas con imatrix (importancia ponderada) por mradermacher, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF. El repositorio incluye 25 variantes de cuantización que van desde IQ1_S (3,0 GB) hasta Q6_K (7,5 GB), además del fichero imatrix para generar cuantizaciones propias.
 
-Este repositorio es relevante principalmente para quienes ya conozcan o quieran evaluar el modelo base `banju-pal` y necesiten ejecutarlo en entornos con recursos limitados mediante llama.cpp, Ollama u otros runners compatibles con GGUF. Dada la ausencia de benchmarks y documentación, cualquier evaluación de calidad debe realizarse empíricamente.
+El modelo base fue entrenado con LoRA y ajuste por preferencias (DPO) sobre un conjunto de datos de trayectorias propio (hongyue0721/banju-pal-trajectories), y declara soporte para chino e inglés. Su relevancia actual radica en que cubre un nicho poco atendido (asistencia doméstica y cuidado de mayores) con un tamaño que cabe en una sola GPU de consumo, y en que su formato GGUF lo hace desplegable en entornos con recursos limitados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `hongyue0721/banju-pal`) |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen 3.5, según etiquetas del autor); detalles exactos no disponibles |
+| Parámetros totales | 8.953.803.264 (≈8,95 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); pesos originales del modelo base presumiblemente en safetensors |
+| Tipos de cuantización | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (más fichero imatrix) |
+| Idiomas soportados | chino (zh) e inglés (en), según la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base original se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `hongyue0721/banju-pal` en la documentación proporcionada. El recuento de parámetros (~8,95 B) es compatible con un transformer denso de tamaño similar a familias como Llama 3.1 8B o Qwen2.5 7B, pero no se confirma la familia arquitectónica, el número de capas, las dimensiones ocultas ni el mecanismo de atención.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta «qwen3.5», que sitúa el modelo base en la familia Qwen 3.5 de Alibaba. Con 8,95 B de parámetros y sin indicios de mezcla de expertos, se trata presumiblemente de un transformer denso, pero no se han publicado en la información proporcionada datos sobre número de capas, dimensión oculta, mecanismo de atención ni longitud de contexto nativa.
 
-Respecto al entrenamiento, no se documentan el número de tokens, la composición del dataset, ni si hubo fases de alineación como RLHF, DPO o SFT. El proceso de cuantización sí está documentado parcialmente en los metadatos: se ha usado `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y cuantizaciones ponderadas con imatrix, lo que indica que se calcularon matrices de importancia sobre un corpus (no especificado) para mejorar la fidelidad de las cuantizaciones de baja precisión (IQ1, IQ2, IQ3).
+Sí se conoce el proceso de ajuste: el autor partió de hongyue0721/banju-pal, aplicó un ajuste LoRA y posteriormente un paso de DPO (Direct Preference Optimization) sobre el dataset hongyue0721/banju-pal-trajectories, compuesto por trayectorias de interacción orientadas a domótica y cuidado de mayores. Las cuantizaciones de esta ficha se generaron con imatrix, un método que pondera la importancia de cada tensor durante la cuantización para preservar mejor la calidad en bits bajos. No se dispone de datos sobre volumen de tokens de entrenamiento, composición exacta del dataset ni detalles del proceso de RLHF más allá de la mención a DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica que el modelo está orientado a diálogo multi-turno, aunque no se detallan formatos de prompt ni plantillas de chat.
-- Razonamiento y conocimiento general: presumible por el tamaño (~9 B), pero sin benchmarks que lo confirmen.
-- Generación de código y matemáticas: no documentado.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentado (idiomas no disponibles).
-- Capacidades especiales (thinking mode, visión, audio): no documentado.
-- Ejecución local eficiente: gracias a las cuantizaciones GGUF, el modelo puede ejecutarse en CPU y GPU de consumo mediante llama.cpp y derivados.
+- Generación de texto conversacional en chino e inglés.
+- Tool calling / function calling: el modelo está etiquetado explícitamente como «tool-calling» y «agent», lo que indica que puede emitir llamadas estructuradas a funciones externas.
+- Razonamiento agéntico de varios pasos (multi-step reasoning) orientado a la ejecución de tareas del hogar.
+- Domótica: control e interacción con dispositivos y servicios del hogar inteligente.
+- Asistencia a personas mayores: conversación, recordatorios y apoyo en tareas cotidianas (según la orientación declarada del modelo).
+- Capacidades multilingües limitadas a chino e inglés según la model card.
+- No se ha documentado soporte de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes GGUF (desde IQ1_S hasta Q6_K), lo que permite medir la degradación de calidad frente al tamaño en un mismo modelo base. Útil para investigación sobre técnicas de cuantización con imatrix.
-- Despliegue en hardware de consumo: con cuantizaciones Q4_K_M o IQ4_XS, un modelo de ~9 B cabe en GPUs de 8-12 GB de VRAM, permitiendo ejecutar un asistente conversacional local sin conexión.
-- Prototipado de chatbots locales: usando Ollama o llama.cpp, se puede integrar el modelo en aplicaciones de escritorio o CLI para pruebas de concepto de asistentes conversacionales.
-- Experimentación con cuantizaciones extremas: las variantes IQ1_S e IQ1_M permiten explorar los límites de compresión (potencialmente por debajo de 3 GB) en dispositivos con muy poca memoria, a costa de una pérdida de calidad significativa.
-- Investigación sobre imatrix: al estar generadas con matrices de importancia, sirven como caso de estudio para comparar el impacto de imatrix frente a cuantizaciones estándar en modelos de ~9 B.
-- Fine-tuning o destilación sobre el modelo base: si la licencia del modelo original lo permite (dato no disponible), el modelo base en safetensors podría servir como punto de partida para ajuste fino; las versiones GGUF no son adecuadas para entrenamiento.
+- Asistente de voz para el hogar: el modelo puede interpretar peticiones en lenguaje natural y traducirlas en llamadas a funciones de domótica (encender luces, ajustar termostato, programar rutinas), gracias a su entrenamiento específico en tool calling.
+- Acompañamiento de personas mayores: conversación multi-turno con recordatorios de medicación y citas, aprovechando el ajuste DPO orientado a un trato cuidadoso y a la seguridad en las respuestas.
+- Orquestación de rutinas domésticas: encadenar varias acciones (por ejemplo, cerrar persianas y activar la calefacción) mediante razonamiento agéntico de varios pasos sobre las APIs del hogar.
+- Despliegue en dispositivos de borde: al existir cuantizaciones desde 3,0 GB, puede ejecutarse en mini-PC, Raspberry Pi con suficiente RAM o GPUs de consumo, lo que encaja con un asistente doméstico local sin dependencia de la nube.
+- Prototipado de agentes de atención al mayor en residencias: integración en un backend con llama.cpp u Ollama para gestionar conversaciones y derivar avisos al personal cuando el modelo detecta una petición fuera de su alcance.
+- Investigación en ajuste fino de dominio: servir como punto de partida para experimentos de LoRA/DPO en nichos verticales (salud doméstica, accesibilidad), dado que su licencia Apache 2.0 permite uso comercial y modificación.
+- Evaluación de cuantizaciones: el repositorio incluye 25 variantes, útil para medir el impacto de la cuantización imatrix en tareas de tool calling antes de fijar una configuración de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~9 B, aproximaciones orientativas):
-  - IQ1_S / IQ1_M: ~2,5-3,5 GB
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~3,5-4,5 GB
-  - Q3_K_S / Q3_K_M / IQ3_XXS / IQ3_XS: ~4,5-5,5 GB
-  - Q4_K_S / Q4_K_M / IQ4_XS / Q4_0 / Q4_1: ~5,5-6,5 GB
-  - Q5_K_S / Q5_K_M: ~6,5-7,5 GB
-  - Q6_K: ~7,5-8,5 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones medias y altas; A100/H100 solo si se busca throughput alto con lotes grandes.
-- Cabe en GPU de consumo: sí, desde GPUs de 6-8 GB con cuantizaciones IQ2/IQ3, y de forma holgada en 12-16 GB con Q4/Q5/Q6.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI a través de llama.cpp (`llama-server`). El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: no disponibles. Dependen fuertemente del hardware y de la cuantización elegida; en una RTX 4090 con Q4_K_M se puede esperar un rendimiento interactivo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia (GGUF): aproximadamente 3,0-4,0 GB en IQ1/IQ2, 4,1-5,1 GB en IQ3/Q3, 5,4-5,9 GB en IQ4/Q4, 6,4-6,6 GB en Q5 y 7,5 GB en Q6_K.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q6; A100/H100 solo si se busca alto throughput con muchas peticiones concurrentes.
+- Cabe en GPU de consumo: sí, con Q4_K_M (5,8 GB) en tarjetas de 8 GB o más; las variantes IQ3 caben en 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de la versión sin cuantizar.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base `banju-pal` (arquitectura, contexto, benchmarks, licencia) para establecer una comparativa rigurosa. A modo orientativo por tamaño (~9 B), los modelos comparables de la misma categoría serían:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| banju-pal (este) | ≈8,95 B | no disponible | Domótica y cuidado de mayores, tool calling | Apache 2.0 | GGUF, safetensors |
+| Qwen 3.5 (base genérica) | variable según variante | no disponible | Propósito general | según variante | safetensors, GGUF |
+| Modelos de asistente doméstico de 7-9 B | 7-9 B | no disponible | Agentes y tool calling | habitualmente permisiva | GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| banju-pal (este repo, GGUF) | ~8,95 B | no disponible | no disponible | GGUF en HF |
-| Llama 3.1 8B | 8,03 B | 128k | Llama 3.1 Community | Pesos abiertos, amplio ecosistema |
-| Qwen2.5 7B | 7,62 B | 128k | Apache 2.0 (mayoría de variantes) | Pesos abiertos, amplio ecosistema |
-| Mistral 7B v0.3 | 7,24 B | 32k | Apache 2.0 | Pesos abiertos, amplio ecosistema |
-
-La comparación de rendimiento no es posible sin benchmarks publicados del modelo base.
+No se dispone de datos de rendimiento comparativo entre banju-pal y alternativas de la misma categoría en la información proporcionada; la comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay información sobre licencia, idiomas, contexto, datos de entrenamiento ni alineación, lo que impide evaluar su idoneidad para producción.
-- Licencia desconocida: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio del modelo base `hongyue0721/banju-pal` antes de cualquier despliegue.
-- Riesgo de alucinación: sin datos de evaluación ni de alineación, el riesgo es indeterminado y probablemente alto en tareas factuales.
-- Cuantizaciones extremas (IQ1, IQ2): degradan notablemente la calidad; no recomendables para uso serio salvo experimentación.
-- Sin garantías de soporte: el repositorio es una cuantización de terceros (mradermacher), no una publicación oficial del autor del modelo.
-- Idiomas no confirmados: no se puede asumir un buen rendimiento en castellano sin evaluación previa.
-- Fecha de creación inusual (2026): el metadato del repositorio indica 2026-11-26, lo que puede deberse a un error de la plataforma o a un repositorio con fechas manipuladas; conviene verificar la procedencia.
-- Sin benchmarks ni evaluaciones de seguridad: no se han publicado pruebas de sesgo, toxicidad o robustez.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado con trayectorias de un dominio concreto, puede mostrar sesgos hacia ese contexto y un comportamiento menos generalista fuera de él.
+- Riesgo de alucinación: presente como en cualquier LLM de 9 B; en un dominio crítico como el cuidado de mayores, las respuestas deben validarse y no deben usarse como sustituto de atención profesional.
+- Limitaciones de idioma: solo chino e inglés declarados; el rendimiento en castellano no está garantizado y probablemente sea degradado.
+- Contexto: la longitud de contexto no está publicada, lo que impide planificar conversaciones largas o documentos extensos con garantías.
+- Licencia: Apache 2.0 permite uso comercial y modificación, pero conviene revisar las condiciones del modelo base original (hongyue0721/banju-pal) y de la familia Qwen 3.5 subyacente.
+- Producción: las cuantizaciones de bits muy bajos (IQ1, IQ2) degradan la calidad y pueden romper el formato de las llamadas a funciones; para tool calling en producción se recomienda Q4_K_M o superior.
+- No se han publicado evaluaciones independientes de seguridad ni de robustez frente a instrucciones maliciosas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/banju-pal-i1-GGUF
 - Modelo base: https://huggingface.co/hongyue0721/banju-pal
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Dataset de trayectorias: https://huggingface.co/datasets/hongyue0721/banju-pal-trajectories
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/banju-pal-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#banju-pal-i1-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -5,7 +5,7 @@
   "author": "joebos",
   "url": "https://huggingface.co/joebos/Second-1.1-2B-GGUF",
   "created_at": "2026-12-03T19:12:27.000Z",
-  "updated_at": "2026-12-03T19:12:40.000Z",
+  "updated_at": "2026-12-03T19:35:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

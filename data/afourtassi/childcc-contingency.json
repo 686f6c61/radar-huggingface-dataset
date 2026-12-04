@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "afourtassi/ChildCC-contingency",
+  "slug": "afourtassi-childcc-contingency",
+  "author": "afourtassi",
+  "url": "https://huggingface.co/afourtassi/ChildCC-contingency",
+  "created_at": "2026-12-03T14:16:16.000Z",
+  "updated_at": "2026-12-04T11:40:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "text-classification",
+    "childes",
+    "contingency",
+    "en",
+    "base_model:microsoft/deberta-v3-large",
+    "base_model:finetune:microsoft/deberta-v3-large",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 435064835,
+  "parameters_human": "435.1M",
+  "storage_bytes": 1742773164,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

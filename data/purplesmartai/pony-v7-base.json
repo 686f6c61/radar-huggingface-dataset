@@ -19,9 +19,9 @@
     "diffusers:AuraFlowPipeline",
     "region:us"
   ],
-  "likes": 129,
+  "likes": 132,
   "downloads_30d": 11200,
-  "trending_score": 13,
+  "trending_score": 15,
   "parameters": 6858605568,
   "parameters_human": "6.86B",
   "storage_bytes": 60815300499,

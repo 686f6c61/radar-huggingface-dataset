@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx",
+  "slug": "mikasa0231-japanese-hubert-base-phoneme-ctc-v4-onnx",
+  "author": "mikasa0231",
+  "url": "https://huggingface.co/mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx",
+  "created_at": "2026-12-04T08:13:31.000Z",
+  "updated_at": "2026-12-04T08:13:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "phoneme",
+    "ctc",
+    "hubert",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+    "base_model:quantized:prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 121989701,
+  "storage_human": "122 MB",
+  "context_length": null,
+  "base_model": "prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

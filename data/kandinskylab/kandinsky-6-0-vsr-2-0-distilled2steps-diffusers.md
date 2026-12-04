@@ -2,59 +2,51 @@
 
 ## Resumen
 
-Kandinsky 6.0 VSR 2.0 (distilled 2 steps) es un modelo de superresolución de vídeo (video super-resolution, VSR) publicado por KandinskyLab dentro de la familia Kandinsky 6.0, orientada a generación y posprocesado de vídeo con modelos de difusión. El modelo toma un vídeo de baja calidad y lo reescala por factores de x2, x2.25 o x4 mediante difusión por teselas (tiled diffusion) en el espacio latente del VAE de vídeo KVAE, elevando por ejemplo una señal SD hasta 2K o Full-HD (1920×1080).
+Kandinsky Video Super-Resolution 2.0 es un modelo de superresolución de vídeo desarrollado por KandinskyLab, empaquetado como bundle completo de Diffusers. Se trata de un Diffusion Transformer (DiT) de aproximadamente 1.400 millones de parámetros que opera en el espacio latente del VAE de vídeo KVAE y que ha sido destilado mediante π-Flow DX para reducir la inferencia a tan solo 2 evaluaciones del modelo por tile. El modelo forma parte de la familia Kandinsky 6.0 y se distribuye bajo licencia MIT.
 
-Técnicamente es un Diffusion Transformer (DiT) de aproximadamente 1.414 millones de parámetros (1,4B) destilado con la técnica π-Flow DX hasta requerir solo 2 evaluaciones del modelo por tesela, lo que reduce drásticamente el coste de inferencia frente a un sampler de flow-matching convencional. Se distribuye como un bundle completo de Diffusers que incluye el DiT de SR, el VAE de vídeo KVAE y el banco de upscalers latentes x2/x4, de modo que puede cargarse con `from_pretrained` y ejecutarse con `Kandinsky6SRPipeline`.
+El modelo resuelve el problema de aumentar la resolución espacial de vídeos existentes en factores de x2, x2.25 o x4 mediante difusión por tiles en el espacio latente. La versión 2.0 comparte arquitectura, código de pipeline y banco de upscalers latentes con la versión 1.0, pero cambia los pesos del DiT de superresolución y el parámetro de muestreo (shift de 3.5 a 5), lo que según el autor produce un detalle más natural y un escalado x4 (de SD a 2K) notablemente más limpio.
 
-La versión 2.0 mantiene la misma arquitectura, código de pipeline y banco de VAE/upscalers que la VSR 1.0, y solo cambian los pesos del DiT de SR y el desplazamiento del sampler (de 3,5 a 5). Según el autor, produce detalle más natural y un reescalado x4 (SD → 2K) notablemente más limpio que la versión 1.0. Es relevante para pipelines de restauración y realce de vídeo donde el coste por fotograma importa, gracias a su destilación a 2 pasos y a su integración en Diffusers, vLLM-Omni, SGLang, FastVideo y ComfyUI.
+Su relevancia actual radica en la combinación de destilación agresiva (2 pasos) con un ecosistema de despliegue amplio: soporte nativo en Diffusers, vLLM-Omni, SGLang, FastVideo y ComfyUI. Esto lo convierte en una opción práctica para pipelines de restauración y escalado de vídeo en producción, con un coste computacional muy reducido frente a modelos de difusión de múltiples pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de superresolución sobre VAE de vídeo KVAE, con difusión por teselas en espacio latente; destilado π-Flow DX |
-| Parametros totales | 1.414.263.936 (1,4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vídeo; procesa clips de 5 s por tesela) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el ejemplo oficial usa bfloat16) |
-| Idiomas soportados | no disponible (modelo de vídeo, no lingüístico) |
+| Arquitectura | Diffusion Transformer (DiT) 3D sobre espacio latente KVAE, con destilacion π-Flow DX |
+| Parametros totales | 1.414.263.936 (bundle completo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de video, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el ejemplo oficial) |
+| Idiomas soportados | no disponible (modelo de video, no linguistico) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (bundle Diffusers) |
-| Tamano del repositorio | 17,5 GB |
-| Factores de escala | x2, x2.25, x4 |
-| Pasos de inferencia | 2 (obligatorio, destilado) |
-| Modelo base | kandinskylab/Kandinsky-6.0-VSR-5s-Diffusers |
-| Pipeline Diffusers | Kandinsky6SRPipeline |
-| Fecha de publicacion | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer que opera en el espacio latente del VAE de vídeo KVAE. La superresolución se realiza con difusión por teselas: el vídeo de entrada se divide en parches que se procesan de forma independiente en el espacio latente, lo que permite escalar a resoluciones altas (hasta Full-HD, 1920×1080) sin que el coste de memoria crezca de forma cuadrática con la resolución. El bundle incluye además un banco de upscalers latentes x2/x4 que prepara la señal de baja calidad antes de la difusión.
+El modelo es un Diffusion Transformer tridimensional (`Kandinsky6SRTransformer3DModel`) que realiza superresolución por tiles en el espacio latente del VAE de vídeo KVAE. El bundle incluye tres componentes: el DiT de superresolución de 1.4B parámetros, el VAE de vídeo KVAE y un banco de upscalers latentes para factores x2 y x4. La superresolución se aplica en espacio latente, lo que reduce el coste frente a operar directamente en píxeles.
 
-La innovación principal es la destilación con π-Flow DX, que reduce la inferencia a exactamente 2 evaluaciones del modelo por tesela. Esto contrasta con los samplers de flow-matching habituales, que requieren decenas de pasos. El autor advierte que el pipeline por defecto usa 4 pasos y no toma el conteo del bundle, por lo que es imprescindible pasar `num_inference_steps=2`; de lo contrario el modelo se ejecuta fuera de su calendario de entrenamiento. Respecto al entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si se empleó RLHF o DPO; solo se indica que la versión 2.0 reentrena los pesos del DiT de SR y ajusta el desplazamiento del sampler de 3,5 a 5 respecto a VSR 1.0.
+La innovación técnica principal es la destilación mediante π-Flow DX, que reduce la inferencia a exactamente 2 evaluaciones del modelo por tile, frente a los múltiples pasos habituales en modelos de flow matching. El sampler shift se fija en 5 (frente a 3.5 en VSR 1.0). El pipeline oficial emplea atención flex (`set_attention_backend("flex")`) y compilación de bloques repetidos con `torch.compile` (`compile_repeated_blocks(fullgraph=True)`) para optimizar el rendimiento. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Superresolución de vídeo con factores de escala x2, x2.25 y x4.
-- Realce de detalle en espacio latente KVAE mediante difusión por teselas.
-- Procesamiento de clips de 5 segundos (configuración heredada del modelo base de 5 s).
-- Salida hasta Full-HD (1920×1080) en el caso de reescalado x4 desde SD.
-- Integración nativa con Diffusers mediante `Kandinsky6SRPipeline`.
-- Soporte de backend de atención flex y compilación de bloques repetidos (`compile_repeated_blocks`) para acelerar la inferencia.
-- Compatibilidad con offload a CPU (`enable_model_cpu_offload`) para reducir el uso de VRAM.
+- Procesamiento por tiles en espacio latente KVAE, lo que permite escalar vídeos de resolución SD hasta 2K.
+- Generación de detalle natural en vídeo, con mejoras notables en el escalado x4 respecto a la versión 1.0.
+- Inferencia en 2 pasos por tile gracias a la destilación π-Flow DX.
+- Integración con el pipeline `Kandinsky6SRPipeline` de Diffusers.
 - Soporte de despliegue en vLLM-Omni, SGLang, FastVideo y ComfyUI.
-- No procesa audio: el pipeline Diffusers es solo vídeo, por lo que el audio de origen debe remultiplexarse aparte.
-- No es un modelo de texto, código ni razonamiento; no soporta tool calling ni agentes.
+- No es un modelo de texto: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- El pipeline es solo de vídeo; el audio de origen debe remultiplexarse manualmente si se necesita en la salida.
 
 ## Casos de uso
 
-- Restauración de archivo audiovisual: reescalar metraje SD histórico a 2K o Full-HD con un coste de 2 evaluaciones por tesela, adecuado para digitalizaciones masivas donde el throughput por fotograma es crítico.
-- Realce de vídeo generado por IA: tomar la salida de un modelo de generación de vídeo (por ejemplo, la propia familia Kandinsky 6.0 Video Lite/Pro) y aplicar el paso de SR para alcanzar resolución Full-HD antes de la entrega final.
-- Posproducción en pipelines de VFX: integrar el modelo como etapa de upscaling en un grafo de ComfyUI o FastVideo para realzar planos concretos sin re-renderizar la secuencia completa.
-- Mejora de contenido para plataformas de streaming: subir la resolución de catálogos de vídeo de baja calidad antes de la transcodificación, aprovechando la licencia MIT para uso comercial.
-- Preprocesado para modelos de visión: aumentar la resolución de vídeos de entrada a sistemas de detección o segmentación que rinden mejor con detalle fino, usando el factor x2 o x2.25 para no introducir artefactos agresivos.
-- Prototipado e investigación en difusión de vídeo: servir como referencia reproducible de destilación π-Flow DX a 2 pasos, con un bundle autocontenido que se carga con `from_pretrained` y se ejecuta en una sola llamada de pipeline.
-- Vigilancia y análisis de vídeo: realzar grabaciones de cámaras de baja resolución antes del análisis automático, con despliegue en SGLang o vLLM-Omni para servir varias peticiones concurrentes.
+- Restauración de archivo audiovisual: escalar metraje histórico o de baja resolución (SD) a 2K con el factor x4, aprovechando el detalle más limpio de la versión 2.0 para recuperar texturas y bordes en material degradado.
+- Postproducción y remasterización: integrar el modelo en pipelines de VFX para aumentar la resolución de planos rodados a baja resolución antes de la composición final, con 2 pasos por tile que reducen el tiempo de render.
+- Mejora de vídeo generado por IA: los vídeos sintéticos suelen generarse a resoluciones modestas; este modelo permite escalarlos a x2 o x2.25 para su publicación o uso en producción.
+- Streaming y plataformas de contenido: escalado de vídeo subido por usuarios a resoluciones superiores antes de la transcodificación, usando el despliegue en vLLM-Omni o SGLang para servir múltiples peticiones.
+- Investigación en difusión de vídeo: el bundle completo con VAE y upscalers latentes sirve como base para experimentos de superresolución y para comparar con VSR 1.0 bajo la misma arquitectura.
+- Prototipado en ComfyUI: nodos oficiales (`kandinsky6-sr`) permiten a artistas y técnicos probar el escalado x2/x4 en flujos de trabajo visuales sin escribir código.
+- Pipelines de vídeo a gran escala con FastVideo: el soporte en FastVideo facilita el procesamiento por lotes de grandes volúmenes de vídeo con latencia controlada.
 
 ## Benchmarks y rendimiento
 
@@ -62,49 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repo ocupa 17,5 GB y el ejemplo oficial usa `bfloat16` con `enable_model_cpu_offload()`, lo que sugiere que el bundle completo no cabe cómodamente en GPUs de consumo sin offload.
-- El pipeline incluye el DiT de SR (1,4B), el VAE de vídeo KVAE y el banco de upscalers latentes x2/x4; el consumo real depende del número de teselas y de la resolución de salida.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del bundle, se espera que requiera GPUs de datacenter (A100, H100) para ejecución sin offload; con offload a CPU podría ejecutarse en GPUs de consumo de gama alta (RTX 4090, 24 GB), aunque no hay confirmación oficial.
-- Cabe en consumer GPU: no confirmado; el uso de `enable_model_cpu_offload()` en el ejemplo oficial indica que es el modo previsto para entornos con VRAM limitada.
-- Opciones de despliegue: Diffusers (`Kandinsky6SRPipeline`), vLLM-Omni, SGLang, FastVideo y ComfyUI (nodo `kandinsky6-sr`).
-- Aceleraciones oficiales: `torch._inductor.config.max_autotune = True` (necesario para que inductor elija teselas de flex-attention compatibles con la máscara de bloques del SR), `pipe.transformer.set_attention_backend("flex")` y `pipe.transformer.compile_repeated_blocks(fullgraph=True)`.
-- Latencia y throughput: no disponibles; la destilación a 2 evaluaciones por tesela reduce el coste frente a samplers de flow-matching convencionales, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1.4B parámetros en bfloat16 los pesos ocupan aproximadamente 2.8 GB, pero el VAE KVAE, el banco de upscalers y las activaciones de vídeo por tiles incrementan el consumo. El ejemplo oficial usa `enable_model_cpu_offload()`, lo que sugiere que la carga completa no cabe cómodamente en GPUs de gama baja.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del bundle (17.5 GB de repo) y el uso de atención flex y `torch.compile`, se recomienda una GPU con soporte de bfloat16 y suficiente memoria para el VAE y las activaciones; no se confirman modelos concretos.
+- Cabeza en GPU de consumo: no confirmado; el uso de CPU offload en el ejemplo oficial indica que puede requerir gestión de memoria incluso en GPUs de gama alta de consumo.
+- Opciones de despliegue: Diffusers (`Kandinsky6SRPipeline`), vLLM-Omni, SGLang, FastVideo y ComfyUI.
+- Latencia y throughput: no disponibles; la destilación a 2 evaluaciones por tile reduce el coste frente a modelos de múltiples pasos, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / clip | Pasos de inferencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Pasos por tile | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kandinsky 6.0 VSR 2.0 distilled 2 steps (este) | 1,4B | clips de 5 s, salida hasta 1920×1080 | 2 por tesela | MIT | Diffusers, vLLM-Omni, SGLang, FastVideo, ComfyUI |
-| Kandinsky 6.0 VSR 1.0 distilled 2 steps | 1,4B (misma arquitectura) | clips de 5 s | 2 por tesela | MIT | Diffusers |
-| Kandinsky 6.0 Video Lite | 3B | clips de 5 s con audio 44 kHz | no disponible | no disponible | familia Kandinsky 6.0 |
-| Kandinsky 6.0 Video Pro | 29B | clips de 5 s con audio 44 kHz | no disponible | no disponible | familia Kandinsky 6.0 |
+| Kandinsky VSR 2.0 (este) | 1.4B | DiT + KVAE, π-Flow DX | 2 | MIT | Diffusers, vLLM-Omni, SGLang, FastVideo, ComfyUI |
+| Kandinsky VSR 1.0 | 1.4B | DiT + KVAE, π-Flow DX | 2 | MIT | Diffusers |
+| Otros modelos de VSR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a la propia familia Kandinsky 6.0, ya que la información disponible no incluye otros modelos de superresolución de vídeo con los que contrastar parámetros, contexto o rendimiento.
+La comparación directa con otros modelos de superresolución de vídeo no está disponible en la información proporcionada. La alternativa más cercana documentada es Kandinsky VSR 1.0, con la misma arquitectura y pipeline pero pesos del DiT y shift distintos; la versión 2.0 produce detalle más natural y un x4 más limpio según el autor.
 
 ## Limitaciones y advertencias
 
-- El pipeline Diffusers es solo vídeo: no procesa ni genera audio, por lo que hay que remultiplexar la pista de audio original si se necesita en la salida.
-- Es obligatorio pasar `num_inference_steps=2`; el pipeline por defecto usa 4 pasos y no toma el conteo del bundle, lo que ejecuta el modelo fuera de su calendario de entrenamiento y degrada la calidad.
-- La destilación a 2 pasos limita la flexibilidad del sampler: no se puede aumentar el número de pasos para mejorar la calidad sin salir de la distribución entrenada.
-- Procesa clips de 5 segundos por tesela; vídeos más largos requieren segmentación y posiblemente gestión de continuidad entre teselas.
-- No se detallan sesgos conocidos, riesgo de alucinación visual (artefactos inventados en el detalle) ni limitaciones idiomáticas en la información disponible; como modelo generativo de difusión, es esperable que pueda introducir detalle sintético no presente en la fuente, pero no hay datos oficiales al respecto.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantías; conviene revisar los términos de los componentes de terceros incluidos en el bundle (VAE, upscalers).
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha, por lo que su validación por la comunidad es todavía muy limitada.
-- No hay benchmarks publicados que permitan verificar las afirmaciones del autor sobre la mejora de calidad frente a VSR 1.0.
-- El uso de `torch._inductor.config.max_autotune = True` es necesario para el backend flex-attention; omitirlo puede provocar fallos o rendimiento degradado.
+- El pipeline es solo de vídeo: el audio de origen no se conserva y debe remultiplexarse manualmente.
+- Es obligatorio pasar `num_inference_steps=2`; el pipeline por defecto usa 4 pasos y no toma el valor del bundle, por lo que omitir el argumento ejecuta el modelo fuera de su schedule de entrenamiento.
+- Requiere configurar `torch._inductor.config.max_autotune = True` para que inductor seleccione tiles de flex-attention compatibles con la máscara de bloques del SR.
+- No se dispone de información sobre sesgos, tasas de alucinación o limitaciones idiomáticas, al no ser un modelo lingüístico.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las licencias de los componentes del bundle (VAE KVAE, upscalers) y de las dependencias de despliegue.
+- El modelo está diseñado para superresolución, no para generación de vídeo desde cero ni para tareas de texto.
+- No se publican cifras de latencia, throughput ni requisitos mínimos de VRAM, lo que dificulta el dimensionado de producción sin pruebas propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-5s-Diffusers
-- Versión VSR 1.0: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-distilled2steps-5s-Diffusers
+- VSR 1.0: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-distilled2steps-5s-Diffusers
+- Colección Kandinsky 6.0 VSR: https://huggingface.co/collections/kandinskylab/kandinsky-60-vsr
+- Página del modelo en KandinskyLab: https://kandinskylab.ai/models/super-resolution/
 - Informe técnico (arXiv): https://arxiv.org/pdf/2610.05608
-- GitHub: https://github.com/kandinskylab/kandinsky-6-sr
-- Web de KandinskyLab: https://kandinskylab.ai/models/video/
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
-- Colección de modelos Kandinsky 6.0 VSR: https://huggingface.co/collections/kandinskylab/kandinsky-60-vsr
-- Documentación Diffusers (video super-resolution): https://huggingface.co/docs/diffusers/main/en/api/pipelines/kandinsky6#video-super-resolution
+- GitHub Kandinsky 6 SR: https://github.com/kandinskylab/kandinsky-6-sr
+- GitHub Kandinsky 6: https://github.com/kandinskylab/kandinsky-6
+- GitHub Kandinsky ImageSR: https://github.com/kandinskylab/kandinsky-image-sr
+- Documentación Diffusers (Kandinsky6 SR): https://huggingface.co/docs/diffusers/main/en/api/pipelines/kandinsky6#video-super-resolution
 - vLLM-Omni: https://docs.vllm.ai/projects/vllm-omni/en/latest/api/vllm_omni/diffusion/models/kandinsky6_sr/
 - SGLang: https://docs.sglang.io/cookbook/diffusion/Kandinsky/Kandinsky6-SR
 - FastVideo: https://haoailab.com/FastVideo/inference/kandinsky6_sr/
 - ComfyUI: https://registry.comfy.org/nodes/kandinsky6-sr
+- Demo ImageSR 2.0: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- Modelo ImageSR 2.0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0

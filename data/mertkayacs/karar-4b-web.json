@@ -19,8 +19,8 @@
     "wllama",
     "decision-model",
     "tr",
-    "base_model:mertkayacs/Karar-4B",
-    "base_model:quantized:mertkayacs/Karar-4B",
+    "base_model:eschatialabs/Karar-4B",
+    "base_model:quantized:eschatialabs/Karar-4B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "eschatialabs/Karar-4B-web",
+  "renamed_at": "2026-12-04T09:20:01.655Z",
   "benchmarks": [],
   "sources": []
 }

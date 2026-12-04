@@ -2,53 +2,55 @@
 
 ## Resumen
 
-WellLogLLM-7B-GGUF es la version cuantizada en formato GGUF de WellLogLLM-7B, un modelo de lenguaje especializado en interpretacion de registros de pozo (well logs) para petrofisica, desarrollado por el usuario sambal y derivado del modelo base K2-Horizon-7B. El modelo resuelve un problema muy concreto: interpretar automaticamente los datos de perfilaje de pozos petroliferos (curvas de resistividad, porosidad, densidad, etc.) y producir analisis petrofisicos que tradicionalmente requieren la intervencion de un especialista humano.
+WellLogLLM-7B-GGUF es la distribucion en formato GGUF del modelo WellLogLLM-7B, un modelo de lenguaje especializado en la interpretacion de registros de pozo (well logs) para petrofisica. Lo desarrolla Sambal Shikhar y colaboradores de la Universidad Mohamed bin Zayed de Inteligencia Artificial (MBZUAI) junto con Inception42, y se construye mediante post-entrenamiento sobre K2-Horizon-7B del Institute of Foundation Models. Esta version GGUF la publica el usuario sambal para su uso con Ollama y llama.cpp, permitiendo ejecucion en equipos sin GPU dedicada.
 
-La relevancia de esta publicacion radica en que el autor ha empaquetado el modelo en multiples cuantizaciones GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M y BF16) con metricas de divergencia KL documentadas frente al original en BF16, lo que permite ejecutar el modelo en hardware de consumo, incluidos equipos sin GPU o con Apple Silicon. El modelo esta disenado para integrarse en PetroHarness, un entorno agentico que lee un pozo y solicita al modelo la interpretacion de lo encontrado.
+El modelo resuelve un problema de nicho: la interpretacion automatica de datos de subsuelo (registros de pozo) que tradicionalmente requiere expertos en petrofisica. WellLogLLM esta disenado para operar dentro de PetroHarness, un arnes agentico que lee un pozo mediante la herramienta Petrophys y solicita al modelo la interpretacion de los hallazgos. El modelo incorpora un modo de razonamiento explicito (etiquetas think) con control de esfuerzo mediante el parametro `reasoning_effort`.
 
-El modelo cuenta con 8.999.178.240 parametros totales (aproximadamente 9.000 millones), un contexto de 65.536 tokens requerido por el harness, y un modo de razonamiento explicito ("thinking mode") configurable mediante el parametro `reasoning_effort`. La licencia es Apache 2.0, lo que facilita su uso comercial.
+Con 8.999.178.240 parametros reales (aproximadamente 9B, pese al nombre comercial "7B") y una ventana de contexto de 65.536 tokens requerida por el arnes, el modelo se distribuye en cinco cuantizaciones GGUF con metricas de divergencia KL frente al BF16 original. Es relevante para investigadores y desarrolladores que necesiten desplegar interpretacion de registros de pozo en entornos locales, con licencia CC BY 4.0 y pesos derivados de una base Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de K2-Horizon-7B); detalles de atencion no disponibles |
-| Parametros totales | 8.999.178.240 (aprox. 9.000 millones) |
+| Arquitectura | Transformer (derivada de K2-Horizon-7B; detalles de atencion no disponibles) |
+| Parametros totales | 8.999.178.240 (aprox. 9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens (requerido por PetroHarness) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, BF16 |
+| Longitud de contexto | 65.536 tokens (contexto requerido por PetroHarness; cache de 147.456 bytes por token) |
+| Tipos de cuantizacion | Q8_0 (por defecto), Q6_K, Q5_K_M, Q4_K_M, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | CC BY 4.0 (tokenizer y chat template bajo Apache 2.0, heredados de K2-Horizon) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Se sabe que WellLogLLM-7B es un modelo "post-trained" (post-entrenado) a partir de K2-Horizon-7B, lo que sugiere un proceso de ajuste fino o entrenamiento adicional sobre un modelo base preexistente, orientado especificamente a la interpretacion de registros de pozo en el dominio de la petrofisica. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La arquitectura subyacente es la de K2-Horizon-7B del Institute of Foundation Models (MBZUAI), liberada bajo Apache 2.0. Sobre esa base, WellLogLLM-7B se obtiene mediante post-entrenamiento orientado a la interpretacion de registros de pozo. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque se citan datos de GeoLink bajo la Norwegian Licence for Open Government Data como fuente de datos de entrenamiento (los creditos completos estan en la pagina del modelo base).
 
-La innovacion tecnica mas destacable documentada es el modo de razonamiento explicito: el modelo "piensa antes de responder", generando su cadena de razonamiento entre los tokens especiales `<ifm|think>` y `</ifm|think>`. Este comportamiento es configurable mediante el parametro `reasoning_effort` en la plantilla de chat, con tres niveles: `high` (por defecto), `medium` y `low`. Las muestras deben realizarse con temperatura 1.0 y top-p 0.95. El proceso de cuantizacion se realizo con `convert_hf_to_gguf.py` y `llama-quantize` de llama.cpp (revision `15fcfc7`), sin matriz de importancia, y los pesos no se modificaron de otro modo.
+El modelo emplea un modo de razonamiento explicito delimitado por etiquetas think, con un parametro `reasoning_effort` en la plantilla de chat que admite los valores `high` (por defecto), `medium` y `low`. El muestreo recomendado es temperatura 1.0 y top-p 0.95. Los archivos GGUF se generaron a partir de la revision `da64f50f` (BF16) de WellLogLLM-7B, verificada por SHA-256, usando `convert_hf_to_gguf.py` de llama.cpp (commit `15fcfc7`) y `llama-quantize` sin importance matrix; los pesos no se modifican de otro modo.
 
 ## Capacidades
 
-- Generacion de texto especializada en interpretacion de registros de pozo (well logs) y analisis petrofisico.
-- Razonamiento explicito con modo "thinking" configurable (`reasoning_effort`: high, medium, low) entre tokens `<ifm|think>` y `</ifm|think>`.
-- Integracion agentica con PetroHarness: el modelo esta entrenado para operar dentro de un harness que lee un pozo y le solicita la interpretacion.
-- Capacidad conversacional multi-turno (etiqueta `conversational`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Ejecucion local en Ollama y llama.cpp, con o sin GPU.
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generacion de texto especializada en interpretacion de registros de pozo (well logs) y petrofisica.
+- Razonamiento explicito con modo think y control de esfuerzo (`reasoning_effort`: high, medium, low).
+- Integracion con el arnes agentico PetroHarness, que orquesta la lectura del pozo mediante la herramienta Petrophys.
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Ejecucion local en CPU o GPU mediante Ollama y llama.cpp, incluida aceleracion Metal en Apple silicon.
+- Capacidades multilingues: no disponibles.
+- Soporte de tool calling generico, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Interpretacion petrofisica automatizada de pozos: el modelo analiza las curvas de registro (resistividad, densidad, porosidad, gamma ray) proporcionadas por PetroHarness y genera una interpretacion textual de las formaciones atravesadas, aprovechando su entrenamiento especifico en el dominio.
-- Asistencia a geologos e ingenieros de yacimientos: el modelo puede actuar como copiloto que propone interpretaciones preliminares de horizontes y zonas de interes, que el especialista revisa y valida, reduciendo el tiempo de analisis manual.
-- Despliegue en campo sin infraestructura de GPU: gracias a las cuantizaciones Q4_K_M (5,59 GB) y Q5_K_M (6,47 GB), el modelo puede ejecutarse en portatiles de campo mediante Ollama o llama.cpp, permitiendo interpretaciones in situ sin conexion a servidores centrales.
-- Procesamiento por lotes de historicos de pozos: con 65.536 tokens de contexto, el modelo puede manejar documentos extensos de registro y documentacion asociada en una sola pasada, facilitando la reinterpretacion masiva de pozos antiguos.
-- Formacion y docencia en petrofisica: el modo de razonamiento explicito permite al modelo mostrar su cadena de razonamiento, lo que resulta util como herramienta didactica para explicar como se llega a una interpretacion petrofisica concreta.
-- Integracion en pipelines de analisis con el harness agentico: el modelo puede conectarse a PetroHarness mediante su API y formar parte de flujos automatizados de evaluacion de formaciones, con el nivel de esfuerzo de razonamiento ajustable segun la criticidad del analisis.
+- Interpretacion asistida de registros de pozo en exploracion petrolifera: el modelo, dentro de PetroHarness, recibe los datos leidos por Petrophys y genera una interpretacion petrofisica; su contexto de 65.536 tokens permite procesar intervalos largos de registro en una sola pasada.
+- Despliegue en portatiles de campo sin GPU: la cuantizacion Q4_K_M (5,59 GB) permite ejecutar el modelo en equipos modestos con Ollama, util para geologos que trabajan en emplazamientos remotos sin infraestructura de servidor.
+- Analisis por lotes de multiples pozos: mediante llama-server con contexto de 65.536 tokens y cuantizacion Q8_0, se pueden procesar varios pozos en pipeline para generar informes preliminares que un petrofisico revisa despues.
+- Formacion y docencia en petrofisica: el modo de razonamiento con `reasoning_effort` alto permite mostrar el proceso de interpretacion paso a paso a estudiantes, usando la cuantizacion Q5_K_M (6,47 GB) en equipos de aula.
+- Prototipado de agentes de dominio cientifico: al integrarse en PetroHarness, sirve como base para desarrollar flujos agenticos que combinen lectura de datos, razonamiento y generacion de informes tecnicos.
+- Investigacion en modelos de dominio especializado: la disponibilidad de cinco cuantizaciones con metricas de divergencia KL documentadas facilita estudios de degradacion por cuantizacion en tareas cientificas, comparando Q8_0 (KL 0,0061) frente a Q4_K_M (KL 0,1032).
+- Auditoria y revision de interpretaciones existentes: el modelo puede contrastar interpretaciones previas de un pozo con los datos crudos, gracias a su contexto largo y a su entrenamiento especifico en el dominio.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Sin embargo, si se documentan metricas de fidelidad de cuantizacion frente al BF16, medidas con `llama-perplexity --kl-divergence` sobre 57.344 tokens de la documentacion de PetroHarness en fragmentos de 2.048 tokens:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad de cuantizacion frente al BF16, medidas con `llama-perplexity --kl-divergence` sobre 57.344 tokens de la documentacion de PetroHarness en fragmentos de 2.048 tokens:
 
 | Archivo | Cuantizacion | Tamano | Divergencia KL media vs BF16 | Mismo token top que BF16 |
 |---|---|---|---|---|
@@ -56,46 +58,46 @@ La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM
 | `WellLogLLM-7B-Q6_K.gguf` | Q6_K | 7,39 GB | 0,0235 | 94,5% |
 | `WellLogLLM-7B-Q5_K_M.gguf` | Q5_K_M | 6,47 GB | 0,0416 | 92,2% |
 | `WellLogLLM-7B-Q4_K_M.gguf` | Q4_K_M | 5,59 GB | 0,1032 | 87,0% |
-| `WellLogLLM-7B-BF16.gguf` | BF16 (sin cuantizar) | 18,01 GB | 0 | 100% |
+| `WellLogLLM-7B-BF16.gguf` | BF16 | 18,01 GB | 0 | 100% |
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q4_K_M aproximadamente 5,6 GB de pesos; Q5_K_M aproximadamente 6,5 GB; Q6_K aproximadamente 7,4 GB; Q8_0 aproximadamente 9,6 GB; BF16 aproximadamente 18 GB. A ello hay que sumar la cache de contexto, que consume 147.456 bytes por token, es decir, unos 9,7 GB adicionales a 65.536 tokens.
-- GPU recomendadas: no se especifican modelos concretos en la documentacion. Por tamano, una RTX 4090 (24 GB) puede alojar las cuantizaciones Q4_K_M a Q8_0 con contexto completo; una A100 o H100 ofrece margen holgado para BF16 y contextos largos.
-- Cabe en GPU de consumo: si, las cuantizaciones Q4_K_M y Q5_K_M caben en GPUs de 8-12 GB si se reduce el contexto, dado el elevado coste de la cache KV. En Apple Silicon, Ollama y llama.cpp ejecutan el modelo en GPU mediante Metal.
-- Opciones de despliegue: Ollama (version 0.40.4 o superior), llama.cpp (`llama-server`), y PetroHarness como harness agentico.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: Q4_K_M requiere unos 5,59 GB de pesos; Q8_0 unos 9,57 GB; BF16 unos 18,01 GB. A esto se suma la cache de contexto, que ocupa 147.456 bytes por token (unos 9,7 GB a 65.536 tokens), por lo que el contexto completo exige memoria adicional considerable.
+- GPU recomendadas: no se especifican en la model card. Por tamano, una RTX 4090 (24 GB) puede alojar Q8_0 mas contexto parcial; A100 o H100 permiten contexto completo con holgura.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB para cuantizaciones bajas con contexto reducido; Q4_K_M (5,59 GB) es la opcion mas accesible.
+- Opciones de despliegue: Ollama (version 0.40.4 o superior, con `ollama run hf.co/sambal/WellLogLLM-7B-GGUF:Q8_0`), llama.cpp (`llama-server -hf sambal/WellLogLLM-7B-GGUF:Q8_0 -c 65536 --jinja`) y PetroHarness (`pip install petroharness; petroharness --launch-ui`).
+- Aceleracion: Metal en Apple silicon mediante Ollama y llama.cpp; ejecucion en CPU sin GPU tambien soportada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo base declarado es K2-Horizon-7B, del que WellLogLLM-7B es un derivado post-entrenado, y existe una variante menor, WellLogLLM-3.7B, del mismo autor:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| WellLogLLM-7B-GGUF | aprox. 9.000 M | 65.536 | Apache 2.0 | GGUF | Version cuantizada, orientada a Ollama/llama.cpp |
-| WellLogLLM-3.7B-GGUF | no disponible | no disponible | no disponible | GGUF | Modelo menor, opcion por defecto en PetroHarness |
-| K2-Horizon-7B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva WellLogLLM |
+| WellLogLLM-7B-GGUF | 8,99B | 65.536 | Petrofisica / well logs | CC BY 4.0 | GGUF |
+| WellLogLLM-3.7B-GGUF | no disponible (aprox. 3,7B por el nombre) | no disponible | Petrofisica / well logs | no disponible en esta ficha | GGUF |
+| K2-Horizon-7B (modelo base) | no disponible | no disponible | Proposito general | Apache 2.0 | safetensors |
 
-No se han identificado en la informacion disponible otros modelos especializados en interpretacion de registros de pozo con los que establecer una comparacion de rendimiento.
+La comparativa con modelos de proposito general de tamano similar no esta disponible en la informacion proporcionada; la unica alternativa documentada directamente es el modelo menor WellLogLLM-3.7B-GGUF, que es el predeterminado en PetroHarness.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo en la informacion proporcionada.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar interpretaciones petrofisicas plausibles pero incorrectas; en un dominio tecnico como la petrofisica, toda salida deberia ser validada por un especialista antes de tomar decisiones.
-- Limitaciones de idioma: no se especifican los idiomas soportados; la model card esta redactada en ingles y no se confirma el soporte de castellano ni de otros idiomas.
-- El contexto de 65.536 tokens impone un coste de memoria considerable (unos 9,7 GB adicionales de cache KV), lo que puede hacer inviable el contexto completo en GPUs de gama media o baja.
-- El modelo esta disenado para operar dentro de PetroHarness; su comportamiento fuera de ese harness no esta documentado.
-- Las cuantizaciones bajas (Q4_K_M, Q5_K_M) presentan una divergencia KL mayor y una tasa de coincidencia de token top del 87,0% y 92,2% respectivamente frente a BF16, lo que puede degradar la calidad en tareas sensibles.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base K2-Horizon-7B, cuyos terminos no se detallan en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion todavia muy limitada y escasa validacion por parte de la comunidad.
+- Dominio muy restringido: el modelo esta post-entrenado para interpretacion de registros de pozo; su rendimiento fuera de ese dominio no esta documentado y probablemente sea inferior al de modelos de proposito general.
+- Riesgo de alucinacion: como todo LLM, puede generar interpretaciones petrofisicas plausibles pero incorrectas; la model card no documenta tasas de error ni validacion experta por tarea.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no especificados; no se garantiza un rendimiento multilingue equilibrado.
+- Contexto: el arnes requiere 65.536 tokens, lo que implica una cache de unos 9,7 GB adicionales; con contextos menores el comportamiento puede degradarse respecto al diseno previsto.
+- Licencia: CC BY 4.0 permite uso comercial con atribucion; el tokenizer y la plantilla de chat heredados de K2-Horizon permanecen bajo Apache 2.0, con aviso de copyright incluido en `LICENSE-APACHE-2.0`. Los datos de GeoLink estan bajo la Norwegian Licence for Open Government Data, con creditos en la pagina del modelo base.
+- Dependencia de PetroHarness: el flujo recomendado asume el arnes y la herramienta Petrophys; el uso aislado del modelo no esta validado en la model card.
+- Cuantizacion: Q4_K_M pierde fidelidad notable (KL 0,1032, 87,0% de coincidencia de token top) frente a Q8_0 (KL 0,0061, 97,4%); para interpretacion critica conviene Q8_0 o superior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sambal/WellLogLLM-7B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/sambal/WellLogLLM-7B
-- Variante menor en Hugging Face: https://huggingface.co/sambal/WellLogLLM-3.7B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/sambal/WellLogLLM-7B-GGUF
+- Modelo base: https://huggingface.co/sambal/WellLogLLM-7B
+- Modelo menor: https://huggingface.co/sambal/WellLogLLM-3.7B-GGUF
+- K2-Horizon-7B (IFM, MBZUAI): https://huggingface.co/IFM/K2-Horizon-7B
 - PetroHarness: https://welllogbench.com/petroharness/
 - Documentacion de instalacion de PetroHarness: https://welllogbench.com/petroharness/docs/install.html
-- Descarga de Ollama: https://ollama.com/download
+- Ollama: https://ollama.com/download

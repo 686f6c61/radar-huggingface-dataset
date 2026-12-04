@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "hack202612/smolvla_fix8_40k_apple_v3",
+  "slug": "hack202612-smolvla_fix8_40k_apple_v3",
+  "author": "hack202612",
+  "url": "https://huggingface.co/hack202612/smolvla_fix8_40k_apple_v3",
+  "created_at": "2026-12-03T20:01:13.000Z",
+  "updated_at": "2026-12-03T22:07:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "smolvla",
+    "dataset:hack202612/apple_v3_abc_fix8",
+    "arxiv:2506.01844",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 5277562960,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepL - Log in to your account",
+      "url": "https://deeply.app.deepl.com/en/translator",
+      "snippet": "Log in to your account Continue with Google Continue with Apple"
+    }
+  ]
+}

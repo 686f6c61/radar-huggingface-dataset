@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/SenseNova-U1.6-MoT-R9700-loom",
   "created_at": "2026-11-24T20:05:34.000Z",
-  "updated_at": "2026-12-02T19:42:34.000Z",
+  "updated_at": "2026-12-03T23:10:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "loom-fun/SenseNova-U1.6-MoT-loom",
+  "renamed_at": "2026-12-04T09:04:31.961Z",
   "benchmarks": [],
   "sources": [
     {

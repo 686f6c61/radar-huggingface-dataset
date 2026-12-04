@@ -2,90 +2,109 @@
 
 ## Resumen
 
-Ingot-9b-q2-scales es un ajuste fino (retune) de escalas y normas sobre dendriteholdings/Ingot-V-9B-Q2, un modelo ternario de 9B parametros derivado a su vez de Prism ML Ternary Bonsai 2 9B. Lo publica el usuario yevsoroka en Hugging Face y su proposito es corregir los tensores de escala de grupo y los tensores pequenos del contenedor ternario, manteniendo intactos los codigos ternarios originales. El entrenamiento de esos tensores se hizo contra respuestas de un profesor Qwen3.5-9B.
+Ingot-9b-q2-scales es un repositorio de pesos ternarios (quantizacion extrema de 2 bits y 1,75 bits) derivados del modelo base Qwen/Qwen3.5-9B, publicado por el usuario yevsoroka bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un conjunto de candidatos de quantizacion ternaria generados mediante un proceso de ajuste de escalas (scale-only retune) sobre pesos previamente ternarizados del proyecto Ingot. El repositorio contiene varios checkpoints candidatos (s40, s20, vi-s40) en formato GGUF, cada uno con dos variantes de empaquetado: PQ2_0 (2 bits, ggml type 142) y PTQ1_0 (repack sin perdida de 1,75 bits, ggml type 143).
 
-El modelo se distribuye unicamente como GGUF (contenedor PQ2_0 de 2.416.851.840 bytes) y no funciona con llama.cpp estandar: requiere un fork especifico de PrismML mantenido por Dendrite, en el commit `9991ae551cc08c354971ebbe739931c1f9dcfcc8`. Esto lo convierte en una pieza muy especializada, orientada a la experimentacion con cuantizacion ternaria y a la evaluacion dentro del ecosistema Ingot.
+El modelo base declarado, Qwen3.5-9B, cuenta con 8.953.803.264 parametros segun los metadatos de safetensors, lo que lo situa en la categoria de modelos de ~9B. La propuesta de valor del repositorio es ofrecer una version del modelo con un peso total de aproximadamente 4,41 GB para el par de ficheros GGUF, lo que permite su despliegue en hardware muy limitado. El autor reporta mejoras de KL ponderada por dominio de entre el 5,61% y el 6,80% respecto a la version previa (Ingot-VII) en un holdout local de 800 prompts.
 
-Su relevancia es acotada pero tecnica: demuestra que es posible mejorar la fidelidad de un modelo ternario ya cuantizado reentrenando solo las escalas, sin tocar los pesos ternarios, con una reduccion de KL ponderada por dominio del 4,88 % frente a Ingot-V en una muestra proxy. El autor advierte explicitamente de que el archivo no se ha enviado al validador oficial de Ingot ni ha sido puntuado por el.
+La relevancia actual del repositorio radica en su enfoque de quantizacion ternaria agresiva con evaluacion de divergencia KL por dominio, una practica poco comun en el ecosistema de modelos quantizados. Sin embargo, la informacion publica es escasa: no se detallan los datos de entrenamiento del modelo base, no hay benchmarks estandar y la model card se limita a describir el proceso de retune de escalas y los tamanos de fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, segun tags y profesor), pesos ternarios con escalas de grupo |
-| Parametros totales | 8.953.803.264 (8,95B) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-9B; no se detalla en la model card) |
+| Parametros totales | 8.953.803.264 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la evaluacion descarta prompts de mas de 24.576 tokens) |
-| Tipos de cuantizacion | Contenedor ternario PQ2_0 (unico archivo publicado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Ternaria: PQ2_0 (2 bits, ggml type 142) y PTQ1_0 (1,75 bits, ggml type 143) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (`candidate-v-s40.gguf`, 2.416.851.840 bytes) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ingot-V-9B-Q2, que es Prism ML Ternary Bonsai 2 9B con un retune previo de otro autor. La innovacion del archivo es que solo se reentrenan las escalas de grupo y los tensores pequenos; los codigos ternarios permanecen sin cambios. El entrenamiento de esas escalas se hizo contra respuestas generadas por un profesor Qwen3.5-9B, lo que sugiere una destilacion sobre los parametros de normalizacion y escala en lugar de un ajuste completo de pesos.
+La arquitectura subyacente corresponde a Qwen/Qwen3.5-9B, un transformer de ~9B parametros. La model card no describe la arquitectura interna del modelo base (numero de capas, dimensiones, tipo de atencion, etc.), por lo que estos datos deben consultarse en la ficha del modelo original. El repositorio en si no entrena un modelo nuevo: parte de pesos ternarios ya existentes del proyecto Ingot y aplica un ajuste exclusivo de escalas (scale-only retune) sin modificar los codigos ternarios. Los checkpoints candidatos corresponden a los pasos 20 y 40 de ese proceso de retune, mas un candidato anterior (vi-s40) de Ingot-VI.
 
-La evaluacion reportada se hizo el 26 de noviembre de 2026 sobre una muestra nueva del profesor: 625 de 800 muestras con forma de evaluacion, descartando prompts de mas de 24.576 tokens y truncando respuestas a 4.096 tokens. La metrica usada es el KL del bucle de entrenamiento, no el scorer de llama.cpp del validador de Ingot.
+El proceso de evaluacion reportado por el autor utiliza un holdout local de 800 prompts del "official-mix" (semilla hold-vii-1, 869.824 tokens) y mide la divergencia KL ponderada por dominio frente a Ingot-VII. Los resultados indican mejoras por dominio en terminal (-8,03%), swe (-7,14%), reasoning (-4,93%), math (-3,32%) y science (-0,40%) para el paso 40. No se especifica el numero de tokens de entrenamiento del modelo base, la composicion del dataset, ni si hubo RLHF/DPO. La innovacion tecnica destacable es el empaquetado PTQ1_0, descrito como un repack sin perdida de 1,75 bits de los mismos pesos ternarios, que reduce el tamano de 2,42 GB a 2,00 GB por fichero.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` en el repo).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.5-9B, aunque no se documentan capacidades especificas.
-- Ejecucion en llama.cpp mediante el fork de Dendrite (no compatible con llama.cpp estandar).
-- Compatibilidad declarada con endpoints (`endpoints_compatible`).
-- No se documentan tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento y matematicas: el autor reporta mejoras de KL en los dominios reasoning y math, lo que sugiere capacidad preservada en estas areas tras la ternarizacion.
+- Codigo y tareas de terminal: mejoras reportadas en los dominios terminal y swe.
+- Ciencia: dominio science evaluado con mejora marginal (-0,40%).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Compatibilidad con llama.cpp (libreria declarada).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion ternaria: sirve para estudiar como afecta el reentrenamiento de escalas y normas a la fidelidad de un modelo ternario ya cuantizado, comparando KL frente al modelo base.
-- Evaluacion comparativa de contenedores PQ2_0: util para medir el impacto del contenedor y del fork de llama.cpp en la calidad de salida frente a otras variantes de Ingot.
-- Reproduccion de experimentos de destilacion sobre escalas: el par (Ingot-V, este archivo) permite aislar el efecto de entrenar solo los tensores pequenos contra un profesor Qwen3.5-9B.
-- Pruebas de integracion con el fork de PrismML/Dendrite: valido para verificar pipelines de despliegue que requieren ese runtime concreto.
-- Generacion de texto local en entornos con restricciones de memoria: al ocupar 2,4 GB en disco y usar pesos ternarios, es adecuado para experimentar en hardware modesto, siempre que se disponga del fork.
-- Base para futuros retunes: el autor indica que el archivo no se ha enviado al validador de Ingot, por lo que puede servir como punto de partida para candidatos que si se sometan a evaluacion oficial.
+- Despliegue en hardware de gama baja: con un peso total de 4,41 GB para el par PQ2_0 + PTQ1_0, el modelo puede ejecutarse en equipos con 8 GB de RAM o VRAM, incluyendo mini-PC y portatiles sin GPU dedicada, usando llama.cpp.
+- Inferencia en el borde (edge computing): la variante PTQ1_0 de 2,00 GB por fichero permite embeber el modelo en dispositivos con almacenamiento y memoria limitados, como Raspberry Pi de gama alta o moviles con suficiente RAM.
+- Experimentacion con quantizacion ternaria: investigadores que estudian el impacto de la ternarizacion en modelos de ~9B pueden usar los checkpoints s20 y s40 para comparar la divergencia KL entre pasos de retune y variantes de empaquetado.
+- Evaluacion de calidad por dominio: el holdout de 800 prompts y la metrica de KL ponderada por dominio permiten reproducir la evaluacion del autor y comparar con otras tecnicas de quantizacion.
+- Prototipado rapido de asistentes conversacionales: al ser compatible con endpoints y llama.cpp, se puede integrar en servicios de chat para pruebas de concepto donde el coste de computo es critico.
+- Fine-tuning ligero sobre pesos ternarios: aunque no se documenta, el formato GGUF y la licencia Apache 2.0 permiten experimentar con adaptadores sobre la version quantizada para tareas especificas.
+- Educacion y divulgacion: el repositorio sirve como ejemplo practico de empaquetado ternario (PQ2_0 vs PTQ1_0) y de evaluacion mediante KL por dominio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Ingot-V | Este archivo | Variacion |
-|---|---:|---:|---:|
-| KL media por token | 0,07712 | 0,07498 | -2,78 % |
-| KL ponderada por dominio | 0,12272 | 0,11673 | -4,88 % |
+Los unicos datos de rendimiento publicados son las metricas de divergencia KL ponderada por dominio sobre el holdout local del autor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-Datos medidos el 26 de noviembre de 2026 sobre 625 de 800 muestras con forma de evaluacion (prompts mayores de 24.576 tokens descartados, respuestas truncadas a 4.096 tokens), usando el KL del bucle de entrenamiento. El autor senala que el KL publicado por el validador de Ingot para Ingot-V era 0,07439 y que el umbral del 4 % (crown bar) era 0,07141, pero advierte que el KL absoluto del proxy no coincide con el publicado y que esto no implica que el archivo alcanzaria ese umbral. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | KL ponderada por dominio | Versus Ingot-VII |
+|---|---:|---:|
+| Ingot VII, mismo draw | 0,11625 | — |
+| step 20 | 0,10973 | -5,61% |
+| step 40 | 0,10835 | -6,80% |
+
+Desglose por dominio del step 40 frente a Ingot-VII:
+
+| Dominio | Variacion |
+|---|---:|
+| terminal | -8,03% |
+| swe | -7,14% |
+| reasoning | -4,93% |
+| math | -3,32% |
+| science | -0,40% |
+
+El autor indica explicitamente que este holdout no es una evaluacion en cadena (chain eval) y que no ha sido enviado a Ingot.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,4 GB solo para los pesos en el contenedor PQ2_0; el consumo real depende del runtime y del contexto, y no se documenta.
-- GPU recomendadas: no disponibles; al ser un GGUF ternario con fork especifico, la compatibilidad depende del fork de PrismML/Dendrite.
-- Cabe en GPU de consumo: previsiblemente si por tamano de pesos, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: exclusivamente el fork de PrismML/Dendrite de llama.cpp en el commit `9991ae551cc08c354971ebbe739931c1f9dcfcc8`. llama.cpp estandar no lo ejecuta.
+- VRAM/RAM estimada: el par PQ2_0 + PTQ1_0 ocupa 4,41 GB en disco; la variante PTQ1_0 sola ocupa 2,00 GB y la PQ2_0 sola 2,42 GB. Para inferencia en llama.cpp se necesita ademas memoria para el contexto y los buffers de computo, por lo que se recomienda al menos 4-6 GB de RAM/VRAM para la variante PTQ1_0 y 6-8 GB para la PQ2_0.
+- GPU recomendadas: no se especifican en la model card. Por tamano, cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB), asi como en GPUs de datacenter (A100, H100) aunque estarian sobredimensionadas.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU con 6 GB o mas de VRAM, y en CPU con 8 GB de RAM.
+- Opciones de despliegue: llama.cpp (libreria declarada), y por compatibilidad de formato GGUF, teoricamente Ollama y otros runners basados en llama.cpp. vLLM y TGI no soportan GGUF ternario de forma nativa segun la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| Ingot-9b-q2-scales (este) | 8,95B | no disponible | GGUF PQ2_0 | no disponible | Retune de escalas; requiere fork |
-| dendriteholdings/Ingot-V-9B-Q2 | 9B (aprox.) | no disponible | GGUF | no disponible | Modelo base; KL proxy 0,07712 / 0,12272 |
-| Prism ML Ternary Bonsai 2 9B | 9B (aprox.) | no disponible | ternario | no disponible | Origen de Ingot-V |
-| Qwen3.5-9B (profesor) | 9B (aprox.) | no disponible | no disponible | no disponible | Usado como profesor para las escalas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Ingot-9b-q2-scales (este) | 8,95B | no disponible | Ternaria 2 bits / 1,75 bits | Apache 2.0 | GGUF |
+| Qwen/Qwen3.5-9B (base) | 8,95B | no disponible | Original (BF16/FP16) | no disponible | safetensors |
+| Ingot-VII (referencia del autor) | no disponible | no disponible | Ternaria | no disponible | GGUF |
 
-No se dispone de datos suficientes para comparar rendimiento en benchmarks estandar con alternativas de la misma categoria.
+La comparativa con alternativas de la misma categoria (modelos ternarios de ~9B) no esta disponible en la informacion proporcionada. El unico punto de comparacion directo es Ingot-VII, usado como baseline en la evaluacion de KL del autor, y el modelo base Qwen3.5-9B, del que no se detallan especificaciones en esta ficha.
 
 ## Limitaciones y advertencias
 
-- No funciona con llama.cpp estandar: requiere el fork de PrismML/Dendrite en un commit concreto, lo que limita portabilidad y mantenimiento.
-- El archivo no se ha enviado al validador oficial de Ingot ni ha sido puntuado por el; las metricas reportadas son un proxy interno y no equivalen a las del validador.
-- El autor advierte que la mejora de KL no implica que el modelo alcanzaria el umbral del 4 % (crown bar) del validador.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- Idiomas soportados no documentados.
-- Longitud de contexto no documentada; la evaluacion descarta prompts de mas de 24.576 tokens.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
+- La quantizacion ternaria de 2 bits y 1,75 bits implica una perdida de calidad significativa frente al modelo base en BF16; el autor solo reporta mejoras relativas frente a Ingot-VII, no frente al original.
+- El holdout de evaluacion es local, de 800 prompts y 869.824 tokens, y el propio autor advierte que no es una chain eval ni ha sido validado por Ingot. Los resultados no son comparables con benchmarks publicos.
+- No se dispone de informacion sobre sesgos del modelo base ni del proceso de ternarizacion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la quantizacion agresiva puede incrementarlo.
+- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue.
+- Longitud de contexto: no disponible; no se puede planificar su uso en tareas de contexto largo sin consultar la ficha de Qwen3.5-9B.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener sus propias restricciones que deben verificarse en su ficha original.
+- El repositorio contiene multiples candidatos (s20, s40, vi-s40) sin una recomendacion clara de cual usar en produccion; el autor sugiere que s40 es el mas fuerte, pero no hay garantia de estabilidad.
+- El tag "endpoints_compatible" sugiere compatibilidad con la infraestructura de Hugging Face, pero no se detalla el nivel de soporte.
+- No hay informacion sobre el proceso de entrenamiento del modelo base, lo que impide evaluar la procedencia y calidad de los datos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yevsoroka/ingot-9b-q2-scales
-- Modelo base: https://huggingface.co/dendriteholdings/Ingot-V-9B-Q2
-- Fork de llama.cpp requerido: PrismML/Dendrite, commit `9991ae551cc08c354971ebbe739931c1f9dcfcc8` (sin URL directa en la informacion disponible)
+- Repositorio Hugging Face: https://huggingface.co/yevsoroka/ingot-9b-q2-scales
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset de trabajo y checkpoints: https://huggingface.co/datasets/yevsoroka/ingot-9b-work

@@ -1,91 +1,113 @@
 # Xylolabs/Ministral-3-14B-Instruct-2512-GGUF
 
 ## Resumen
-Ministral-3-14B-Instruct-2512-GGUF es una cuantización en formato GGUF del modelo mistralai/Ministral-3-14B-Instruct-2512-BF16, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. El modelo base es un transformer denso de aproximadamente 13.506 millones de parámetros (13,5B) orientado a generación de texto y conversación, distribuido bajo licencia Apache 2.0. Esta versión concreta incluye únicamente el modelo de lenguaje y el tokenizer original con su plantilla de chat; la torre de visión del modelo base no está incluida, por lo que el resultado es estrictamente text-only.
 
-El problema que resuelve esta ficha es práctico: permitir ejecutar un modelo de 13,5B en hardware de consumo y estaciones de trabajo mediante una única cuantización IQ4_XS generada con importance matrix (imat), que ocupa 7,411 GB y mantiene una divergencia KL frente a BF16 de 0,011683 en WikiText-2 y 0,011220 en un conjunto held-out, con un acuerdo top-1 del 94,529% y 94,784% respectivamente. Es relevante ahora porque ofrece un equilibrio medido entre tamaño en disco y fidelidad respecto al modelo original, con cifras de precisión publicadas frente a otras cuantizaciones del mismo modelo.
+Ministral-3-14B-Instruct-2512-GGUF es una cuantizacion en formato GGUF del modelo Ministral-3-14B-Instruct-2512-BF16, desarrollado originalmente por Mistral AI y cuantizado por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base es un transformer denso de 13.506.073.600 parametros (aproximadamente 13,5 mil millones) orientado a generacion de texto y conversacion, con licencia Apache 2.0.
 
-La ficha se centra en la versión GGUF de Xylolabs. Los datos de arquitectura interna, contexto máximo nativo y composición del entrenamiento del modelo base no están disponibles en la información proporcionada, por lo que se indican como no disponibles cuando corresponde.
+Esta version concreta del repositorio incluye una unica cuantizacion IQ4_XS generada con importance matrix (imat), que ocupa 7,411 GB y esta pensada para ejecutarse en GPUs de consumo como la RTX 4090 o la RTX 3090 con 24 GB de VRAM, permitiendo ventanas de contexto de hasta 64K tokens. En hardware con mas memoria (H100, H200, B200, Mac Studio con memoria unificada) la model card indica que se pueden alcanzar contextos de hasta 256K tokens.
+
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo de 14B en hardware asequible sin renunciar a una calidad cercana al BF16 original: la cuantizacion IQ4_XS-imat mantiene un top-1 agreement del 94,529% frente a BF16 y una divergencia KL de 0,011683 en WikiText-2, lo que la situa entre las mejores opciones de su tamano para inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (detalles internos no disponibles); empaquetado GGUF para llama.cpp |
-| Parametros totales | 13.506.073.600 (13,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible como valor nativo del modelo base; la model card documenta despliegues con 64K, 128K y 256K de contexto según memoria disponible |
-| Tipos de cuantizacion | Una sola cuantización publicada en este repo: IQ4_XS con importance matrix (IQ4_XS-imat), 7,411 GB. La model card compara además Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q4_0, Q4_1, IQ4_NL, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K, Q2_K_L, UD-Q8_K_XL, UD-Q6_K_XL, UD-Q5_K_XL, UD-Q4_K_XL, UD-Q3_K_XL, UD-Q2_K_XL, UD-IQ3_XXS, UD-IQ2_M y UD-IQ2_XXS de otros autores |
-| Idiomas soportados | Inglés (en) y coreano (ko) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un archivo por cuantización; incluye tokenizer y plantilla de chat) |
+| Arquitectura | Transformer denso (modelo base Ministral-3 de Mistral AI); no se detalla en la informacion disponible |
+| Parametros totales | 13.506.073.600 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 64K en 24 GB VRAM; hasta 256K en 80 GB o mas (segun model card) |
+| Tipos de cuantizacion | IQ4_XS-imat (unica incluida en este repo); la tabla de accuracy referencia tambien Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q4_1, Q4_0, IQ4_NL, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K, Q2_K_L, UD-Q8_K_XL, UD-Q6_K_XL, UD-Q5_K_XL, UD-Q4_K_XL, UD-Q3_K_XL, UD-Q2_K_XL, UD-IQ3_XXS, UD-IQ2_M, UD-IQ2_XXS (estas ultimas de Unsloth, no incluidas en el repo) |
+| Idiomas soportados | en, ko |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors solo para el modelo base BF16) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer denso de 13,5B parámetros del que no se detallan en la información disponible ni el número de capas, ni las dimensiones de atención, ni si emplea mecanismos como atención lineal o decodificación especulativa. La model card del GGUF no documenta el proceso de entrenamiento del modelo original: no hay datos sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO. Lo que sí se documenta es el proceso de cuantización: se generó una cuantización IQ4_XS utilizando una importance matrix (imat), y se publicaron métricas de fidelidad frente a BF16 sobre WikiText-2 y un conjunto held-out, con divergencia KL y acuerdo top-1. El repositorio incluye la plantilla de chat original, lo que permite usar el formato conversacional del modelo base a través de `--jinja` en llama.cpp.
 
-La innovación técnica destacable de esta publicación no está en el modelo, sino en la metodología de evaluación de la cuantización: la model card ofrece una tabla comparativa extensa con decenas de cuantizaciones de distintos autores (llama.cpp, Unsloth y la propia IQ4_XS-imat), lo que permite elegir el archivo en función de la fidelidad y del presupuesto de memoria. La versión IQ4_XS-imat se sitúa, según esos datos, con una KL de 0,011683 y un top-1 de 94,529% en WikiText-2, ligeramente mejor que la IQ4_XS sin imat (KL 0,011853, top-1 94,397%) y peor que Q4_K_M de llama.cpp en KL (0,011679) aunque con top-1 superior (94,775% para Q4_K_M).
+La informacion disponible no detalla la arquitectura interna del modelo base Ministral-3-14B-Instruct-2512-BF16 mas alla de que se trata de un transformer denso de 13,5 mil millones de parametros y que la model card del cuantizador lo describe como "text-only". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+
+Lo que si se documenta con detalle es el proceso de cuantizacion: Xylolabs ha generado una unica cuantizacion IQ4_XS utilizando una importance matrix (imat) de 14,84 MB, lo que mejora ligeramente la fidelidad respecto a la IQ4_XS estandar de Unsloth (KL de 0,011683 frente a 0,011853; top-1 de 94,529% frente a 94,397%). Los ficheros GGUF incluyen el modelo de lenguaje completo, el tokenizer original y la plantilla de chat, pero excluyen explicitamente la torre de vision, por lo que esta version es estrictamente text-only.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno, con plantilla de chat incluida en el archivo GGUF.
-- Razonamiento y respuesta a instrucciones, al ser una variante Instruct del modelo base.
-- Capacidades multilingües limitadas a inglés y coreano según los metadatos del repo.
-- Ejecución local en llama.cpp sobre CUDA, Metal o CPU, con soporte de `llama-cli` y `llama-server`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servidor compatible con la API de chat.
-- No incluye visión: la torre de visión del modelo base fue eliminada en esta cuantización, por lo que es estrictamente text-only.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling, modo thinking ni capacidades de agente multi-paso.
+
+- Generacion de texto y conversacion multi-turno en ingles y coreano.
+- Razonamiento y respuesta a instrucciones en formato chat (la plantilla de chat original se conserva en el GGUF).
+- Generacion de codigo y matematicas: capacidad esperable en un modelo Instruct de 14B, aunque no se documentan benchmarks especificos en la informacion disponible.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible para esta cuantizacion.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues limitadas a en y ko segun los metadatos del repositorio.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Vision: no incluida (la torre de vision se excluye del GGUF).
+- Audio: no disponible.
 
 ## Casos de uso
-- Asistente conversacional local: desplegar `llama-server` con la cuantización IQ4_XS-imat en una RTX 4090 o 3090 (24 GB) y servir conversaciones multi-turno con hasta 64K de contexto, aprovechando la plantilla de chat incluida y la fidelidad del 94,5% top-1 frente a BF16.
-- Generación de texto en estaciones de trabajo sin GPU dedicada de gran memoria: usar llama.cpp en CPU o Metal con el archivo de 7,4 GB, adecuado para portátiles y equipos con 16 GB de RAM o más.
-- Procesamiento de documentos largos en inglés o coreano: con 128K de contexto en configuraciones de 48 GB de VRAM (RTX 6000 Ada o 2 x 24 GB), el modelo puede resumir o extraer información de contratos, informes o hilos de soporte extensos.
-- Prototipado rápido de aplicaciones de chat: el tag `endpoints_compatible` y el soporte de `llama-server` permiten exponer el modelo como API compatible y conectarlo a frontends existentes sin reentrenamiento.
-- Evaluación comparativa de cuantizaciones: la tabla de precisión publicada permite seleccionar la variante adecuada según el compromiso entre tamaño (desde 4,057 GB en UD-IQ2_XXS hasta 17,117 GB en UD-Q8_K_XL) y fidelidad, útil para equipos que calibran despliegues.
-- Inferencia en hardware Apple Silicon: con una Mac Studio M5 Max de 128 GB de memoria unificada, la model card documenta contexto de 256K, lo que habilita tareas de análisis de corpus largos en local.
-- Entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias copyleft, siempre que se respeten las condiciones de atribución.
+
+- Asistente conversacional local en ingles o coreano: el modelo puede gestionar dialogos multi-turno con contexto de hasta 64K tokens en una RTX 4090, lo que permite mantener historiales largos sin truncar y desplegarse sin dependencia de la nube.
+- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse con llama.cpp sobre hardware local, permite autocompletar y explicar codigo sin enviar el codigo fuente a terceros, algo critico en entornos regulados.
+- Procesamiento de documentos largos: con 64K-256K tokens de contexto, es adecuado para resumir contratos, informes o transcripciones extensas en una sola pasada, sin necesidad de chunking agresivo.
+- Prototipado rapido de aplicaciones LLM: la cuantizacion IQ4_XS-imat de 7,4 GB permite iterar en un portatil con GPU de consumo o incluso en CPU, reduciendo el coste de experimentacion frente a alternativas en BF16.
+- Despliegue en edge o en estaciones de trabajo sin GPU dedicada: llama.cpp soporta CPU y Metal, por lo que el modelo puede correr en Macs con memoria unificada o en servidores sin acelerador, manteniendo calidad cercana a BF16.
+- Fine-tuning ligero o evaluacion comparativa: al estar bajo Apache 2.0 y en formato GGUF, sirve como base para experimentos de cuantizacion, evaluacion de tecnicas de imatrix o comparativas de calidad entre cuantizaciones.
+- Traduccion y asistencia bilingue en/ko: aunque el soporte multilingue es limitado, el par ingles-coreano esta explicitamente cubierto y puede emplearse en tareas de traduccion o atencion al cliente en esos idiomas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de fidelidad de cuantización frente a BF16, que se resumen a continuación para la variante de este repo y algunas alternativas relevantes:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad de cuantizacion frente a BF16 (WikiText-2 KL y top-1 agreement), que reproducimos para la cuantizacion incluida en este repo y las alternativas mas cercanas:
+
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 |
 |---|---:|---:|---:|---:|---:|
-| IQ4_XS-imat (este repo) | 7,411 GB | 0,011683 | 94,529% | 0,011220 | 94,784% |
-| Unsloth IQ4_XS | 7,432 GB | 0,011853 | 94,397% | 0,011744 | 94,892% |
-| llama.cpp Q4_K_M | 8,239 GB | 0,011679 | 94,775% | 0,010556 | 95,049% |
-| Unsloth Q4_K_M | 8,239 GB | 0,008789 | 95,456% | 0,007975 | 95,843% |
 | llama.cpp Q8_0 | 14,359 GB | 0,000402 | 98,799% | 0,000447 | 98,775% |
+| llama.cpp Q6_K | 11,088 GB | 0,001669 | 97,760% | 0,001675 | 97,755% |
+| llama.cpp Q5_K_M | 9,621 GB | 0,003756 | 96,755% | 0,003371 | 96,853% |
+| llama.cpp Q4_K_M | 8,239 GB | 0,011679 | 94,775% | 0,010556 | 95,049% |
+| Unsloth IQ4_XS | 7,432 GB | 0,011853 | 94,397% | 0,011744 | 94,892% |
+| **IQ4_XS-imat (este repo)** | **7,411 GB** | **0,011683** | **94,529%** | **0,011220** | **94,784%** |
+| Unsloth Q3_K_M | 6,682 GB | 0,029685 | 91,917% | 0,026567 | 91,863% |
+| Unsloth Q2_K | 5,247 GB | 0,104115 | 85,667% | 0,096624 | 86,078% |
+
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo IQ4_XS-imat ocupa 7,411 GB; con overhead de contexto y caché KV, se recomienda al menos 10-12 GB de VRAM para contexto moderado.
-- GPU recomendadas según la model card: RTX 4090 y RTX 3090 (24 GB) para 64K de contexto; RTX 5090 (32 GB) para 64K; RTX 6000 Ada o 2 x 24 GB (48 GB) para 128K; H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada) y Mac Studio M5 Max (128 GB unificada) para 256K.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 5090 con contexto de 64K; también en equipos Apple Silicon con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (probado con el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8`), con `llama-cli` y `llama-server`; soporte de CUDA (`-DGGML_CUDA=ON`), Metal y CPU.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: aproximadamente 7,4 GB solo para los pesos en IQ4_XS-imat; el consumo real depende del contexto y del backend (KV cache aparte).
+- GPU recomendadas segun la model card:
+  - RTX 4090 / RTX 3090 (24 GB): contexto de 64K.
+  - RTX 5090 (32 GB): contexto de 64K.
+  - RTX 6000 Ada o 2 x 24 GB (48 GB): contexto de 128K.
+  - H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB unificada), H200 (141 GB), B200 (192 GB), Mac Studio M5 Ultra (256 GB unificada): contexto de 256K.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 5090 y en general cualquier GPU con 8 GB o mas de VRAM para contextos moderados.
+- Opciones de despliegue: llama.cpp (version `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o superior), con `llama-cli` y `llama-server`; soporta CUDA, Metal y CPU. No se documenta soporte para vLLM, TGI u Ollama en la informacion disponible, aunque el formato GGUF es compatible con Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Comando de ejemplo documentado: `./build/bin/llama-cli -m Ministral-3-14B-Instruct-2512-IQ4_XS-imat.gguf --jinja -c 8192 -ngl 99`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ministral-3-14B-Instruct-2512-GGUF (este) | 13,5B | Hasta 256K según hardware (documentado) | Apache 2.0 | GGUF (IQ4_XS-imat) | Text-only, en/ko, 7,4 GB |
-| mistralai/Ministral-3-14B-Instruct-2512-BF16 | 13,5B | No disponible | Apache 2.0 | Safetensors BF16 | Modelo base, incluye torre de visión |
-| Cuantizaciones Unsloth del mismo base (UD-Q4_K_XL, Q4_K_M, etc.) | 13,5B | No disponible | Apache 2.0 | GGUF | Alternativas con métricas de fidelidad comparables publicadas en la model card |
-| llama.cpp Q4_K_M del mismo base | 13,5B | No disponible | Apache 2.0 | GGUF | 8,239 GB, KL 0,011679 en WikiText-2 |
+| Ministral-3-14B-Instruct-2512-GGUF (este) | 13,5B | 64K-256K segun hardware | GGUF IQ4_XS-imat | Apache 2.0 | Hugging Face (Xylolabs) |
+| Ministral-3-14B-Instruct-2512-BF16 (base) | 13,5B | no disponible | Safetensors BF16 | Apache 2.0 | Hugging Face (mistralai) |
+| Cuantizaciones Unsloth del mismo base (UD-Q4_K_XL, Q4_K_M, IQ4_XS, etc.) | 13,5B | no disponible | GGUF | Apache 2.0 | Hugging Face (Unsloth) |
+| Cuantizaciones llama.cpp estandar del mismo base (Q4_K_M, Q5_K_M, Q6_K, Q8_0) | 13,5B | no disponible | GGUF | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos de la misma categoría (por ejemplo, alternativas de 13-14B de otros fabricantes) en la documentación proporcionada, por lo que la comparativa se limita a variantes del mismo modelo base.
+No se dispone de datos de benchmarks de tareas para comparar con modelos de otras familias (p. ej. Llama, Qwen, Gemma) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No incluye visión: la torre de visión del modelo base fue eliminada, por lo que no puede procesar imágenes aunque el modelo original sí pudiera.
-- Idiomas limitados: solo inglés y coreano según los metadatos; el rendimiento en castellano no está documentado y podría ser deficiente.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad para esta cuantización.
-- Pérdida de fidelidad por cuantización: la IQ4_XS-imat presenta una KL de 0,011683 frente a BF16 en WikiText-2, lo que implica una degradación medible aunque moderada; para tareas sensibles a la precisión puede ser preferible Q8_0 o el modelo BF16.
-- Sesgos conocidos: no documentados en la información disponible; deben asumirse los del modelo base, no evaluados aquí.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben conservar los avisos de licencia y atribución correspondientes.
-- Dependencia de la versión de llama.cpp: la model card indica que se probó con un commit concreto; versiones distintas pueden requerir ajustes.
-- El contexto máximo real depende de la memoria disponible y de la configuración de llama.cpp; los valores de 64K, 128K y 256K son escenarios documentados, no un límite nativo confirmado del modelo.
+
+- Modelo text-only: la torre de vision del modelo base no se incluye en el GGUF, por lo que no puede procesar imagenes.
+- Idiomas limitados a ingles y coreano segun los metadatos; el rendimiento en castellano no esta documentado y podria ser deficiente.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se documentan evaluaciones de factualidad.
+- Sesgos conocidos: no documentados en la informacion disponible; se recomienda evaluacion propia antes de uso en produccion.
+- La cuantizacion IQ4_XS-imat introduce una divergencia medible frente a BF16 (KL 0,011683; top-1 94,529%), aceptable para la mayoria de usos pero no despreciable en tareas de alta precision.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base original de Mistral AI.
+- Requiere llama.cpp en version `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o superior; versiones anteriores pueden no cargar correctamente el fichero.
+- El repositorio solo incluye una cuantizacion (IQ4_XS-imat); si se necesita otra, hay que recurrir a los repos de Unsloth o llama.cpp.
+- No se documentan capacidades de tool calling ni de agente para esta version; conviene validarlas empiricamente antes de integrarlas en pipelines.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
+- Modelo base BF16: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
 - Licencia: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF/blob/main/LICENSE
-- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Gráfico de KL media: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/accuracy-mean-kl.png
-- Gráfico de acuerdo top-1: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/accuracy-top1.png
+- llama.cpp (version recomendada): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Grafico de KL media por tamano: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Grafico de top-1 agreement por tamano: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-GGUF/resolve/main/accuracy-top1-dark.png

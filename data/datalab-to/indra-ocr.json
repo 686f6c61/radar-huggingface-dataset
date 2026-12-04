@@ -5,7 +5,7 @@
   "author": "datalab-to",
   "url": "https://huggingface.co/datalab-to/indra-ocr",
   "created_at": "2026-10-10T14:12:33.000Z",
-  "updated_at": "2026-11-24T17:35:10.000Z",
+  "updated_at": "2026-12-04T00:42:31.000Z",
   "license": "datalab-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

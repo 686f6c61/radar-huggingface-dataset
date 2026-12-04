@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Inkling-2-Mini-Opus-Reasoning-GGUF es un ajuste fino mediante LoRA del modelo multimodal thinkingmachines/Inkling-2-Mini, publicado por el usuario banyohavlusu23 en Hugging Face. Su objetivo no es mejorar la capacidad bruta del modelo base, sino reducir drásticamente la longitud de las trazas de razonamiento (thinking tokens) manteniendo la calidad de las respuestas. El autor lo entrena con SFT sobre trazas cortas de razonamiento estilo Opus, con un rango LoRA de 32 aplicado solo a las capas de atencion.
+Inkling-2-Mini-Opus-Reasoning es un ajuste fino mediante LoRA del modelo multimodal Inkling-2-Mini, desarrollado por Thinking Machines y publicado por el usuario banyohavlusu23 en Hugging Face. Su objetivo es concreto: reducir la longitud de las trazas de razonamiento del modelo base sin degradar la calidad de las respuestas. Para ello se entrenó con SFT sobre trazas cortas de razonamiento estilo Opus, lo que produce un modelo que "piensa menos" pero mantiene la correccion en tareas de codigo y matematicas.
 
-El modelo conserva los 26.070.390.272 parametros del Inkling-2-Mini original (arquitectura Mixture-of-Experts segun los comandos de despliegue del autor, que distinguen expertos por capa) y se distribuye en formato GGUF en cuatro cuantizaciones (Q2_K_XL, IQ3_XXS, Q3_K_XL y Q4_K_M), ademas del proyector multimodal mmproj-F16.gguf y el adaptador LoRA suelto en F16. La licencia es Apache 2.0, lo que facilita su uso comercial.
+El modelo parte de Inkling-2-Mini, un transformer multimodal (image-text-to-text) de aproximadamente 26.070 millones de parametros, con capacidad de procesar imagenes mediante un proyector separado (`mmproj-F16.gguf`). El ajuste LoRA se aplica solo a las capas de atencion (rango 32) y se distribuye en cuatro cuantizaciones GGUF listas para llama.cpp, Ollama y LM Studio, ademas de un adaptador PEFT para Transformers.
 
-Su relevancia actual reside en el coste de inferencia: el autor reporta una reduccion de 4,4x en tokens de pensamiento en tareas de codigo (645 a 147 de media) manteniendo 20/20 tests superados, y de 2,7x en prompts generales (2.648 a 983). A cambio, el rendimiento en benchmarks estandar cae de forma apreciable (MATH-500 de 97,2% a 90,0%; HumanEval+ de 94,5% a 81,7%), por lo que es un modelo para escenarios donde la latencia y el coste importan mas que la precision maxima.
+La relevancia actual reside en la eficiencia inferencial: el modelo reduce el pensamiento en codigo de 645 a 147 tokens de media (4,4x menos) manteniendo 20/20 tests superados, y en prompts generales de 2.648 a 983 tokens (2,7x menos). Esto se traduce en menor latencia y menor coste por consulta, a cambio de una cierta perdida de precision en benchmarks estandar (MATH-500 cae de 97,2% a 90,0%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (derivada de Inkling-2-Mini; el autor distingue expertos por capa en `ffn_*_exps`) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con mezcla de expertos (MoE) segun la configuracion de llama.cpp del autor (capas 6-17 con expertos) |
 | Parametros totales | 26.070.390.272 (~26,1 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor usado en la configuracion de ejemplo del autor con `-c 65536`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q2_K_XL (~9,7 GB), IQ3_XXS (~12,3 GB), Q3_K_XL (~14,2 GB), Q4_K_M (17,2 GB); adaptador LoRA en F16; proyector mmproj en F16 |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 65.536 tokens (configuracion medida por el autor; el modelo base puede soportar mas, no confirmado) |
+| Tipos de cuantizacion | Q2_K_XL (9,9 GB), IQ3_XXS (12,3 GB), Q3_K_XL (14,3 GB), Q4_K_M (17,2 GB); LoRA en F16; proyector mmproj en F16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), safetensors + adaptador PEFT para Transformers |
+| Formato de pesos | GGUF (llama.cpp), safetensors + PEFT adapter (LoRA), proyector mmproj GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer multimodal de tipo Mixture-of-Experts con 26,1 mil millones de parametros totales y capacidad de entrada imagen-texto (pipeline `image-text-to-text`), entrenado por Thinking Machines. El ajuste publicado aqui es un LoRA de rango 32 aplicado exclusivamente a las capas de atencion, entrenado con SFT sobre Tinker durante 1 epoca (327 pasos), con learning rate 5e-4 y decaimiento lineal, batch de 32 y longitud maxima de 8.192 tokens. Los pesos de atencion resultantes se fusionan en las cuantizaciones GGUF y se mantienen en F16 (unos +0,6 GB por fichero).
+El modelo base Inkling-2-Mini es un transformer multimodal de ~26 B parametros con arquitectura de mezcla de expertos, tal como se deduce de la configuracion de offloading del autor: las capas 6-17 ejecutan tres veces por token y contienen expertos (`ffn_*_exps`), lo que confirma un diseno MoE con enrutamiento por capas. El ajuste fino es un LoRA de rango 32 aplicado exclusivamente a las capas de atencion, entrenado en la plataforma Tinker de Thinking Machines. Los pesos de atencion se mantienen en F16 tras fusionar el LoRA, lo que anade ~0,6 GB por archivo GGUF.
 
-El dataset de entrenamiento consta de 10.464 filas y 7,5 millones de tokens, deduplicado, procedente de tres colecciones de trazas de razonamiento estilo Claude Opus: Roman1111111/claude-opus-4.6-10000x, lordx64/reasoning-distill-claude-opus-4-7-max y nohurry/Opus-4.6-Reasoning-3000x-filtered. El entrenamiento se realiza al esfuerzo por defecto de la plantilla (0,9) y el objetivo es que el modelo produzca cadenas de pensamiento mas concisas sin perder la respuesta final. Las cuantizaciones base provienen de unsloth/Inkling-2-Mini-GGUF (variantes UD) y el autor incluye tambien el adaptador LoRA en formato GGUF para `--lora` de llama.cpp y en formato PEFT.
+El entrenamiento consistio en 1 epoca (327 pasos) con SFT sobre 10.464 filas y 7,5 M tokens deduplicados, procedentes de tres datasets de trazas de razonamiento estilo Claude Opus (Roman1111111/claude-opus-4.6-10000x, lordx64/reasoning-distill-claude-opus-4-7-max y nohurry/Opus-4.6-Reasoning-3000x-filtered). Se uso learning rate 5e-4 con decaimiento lineal, batch 32 y longitud maxima 8.192 tokens. El objetivo explicito es el "concise reasoning": comprimir las trazas de pensamiento manteniendo la correccion, entrenando al esfuerzo por defecto de la plantilla (0,9). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento explicito, pero con trazas deliberadamente cortas (estilo "concise reasoning").
-- Generacion de codigo en Python y otros lenguajes, con verificacion empirica en 10 tareas pequenas (20/20 tests superados).
-- Razonamiento matematico (MATH-500 al 90,0% en la configuracion reportada).
-- Entrada de imagenes: el repositorio incluye `mmproj-F16.gguf`, el proyector del modelo base, por lo que soporta pipeline image-text-to-text.
-- Conversacion multi-turno (tag `conversational`).
-- Compatibilidad con endpoints (`endpoints_compatible`) y con el modo `--jinja` de llama.cpp para plantillas de chat.
-- Capacidades de tool calling y agentes: no documentadas explicitamente en la informacion disponible.
-- Multilingue: limitado a ingles segun la model card.
+- Generacion de texto y razonamiento conciso: produce trazas de pensamiento mucho mas cortas que el modelo base, con etiquetas think gestionadas por la plantilla del modelo.
+- Razonamiento matematico: resuelve problemas tipo MATH-500 con 90,0% de acierto (frente a 97,2% del base).
+- Generacion de codigo: 81,7% en HumanEval+ (frente a 94,5% del base), con reduccion de 1.563 a 409 tokens de pensamiento de media.
+- Entrada de imagen: soporta image-text-to-text mediante el proyector `mmproj-F16.gguf`.
+- Conversacional multi-turno: pipeline etiquetado como conversational y compatible con endpoints.
+- Soporte de llama.cpp con plantilla Jinja (`--jinja`), lo que habilita tool calling y plantillas de chat estructuradas.
+- Capacidad de ejecutarse como LoRA sobre cualquier cuantizacion del modelo base (Q4_K_XL, Q8, IQ4, etc.).
+- No se documentan capacidades de audio ni modo thinking explicito adicional mas alla del razonamiento conciso.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion con latencia baja: el modelo resuelve tareas tipo two-sum, merge intervals o criba de Eratostenes con una media de 147 tokens de pensamiento frente a 645 del base, lo que reduce el tiempo hasta el primer token util en pipelines de CI/CD o asistentes de IDE.
-- Razonamiento matematico en entornos con presupuesto de tokens: con MATH-500 al 90,0% y 783 tokens de pensamiento de media (frente a 1.346 del base), es adecuado para tutores automaticos o correctores donde el coste por consulta es critico.
-- Despliegue en hardware de consumo: la cuantizacion Q4_K_M (17,2 GB) cabe en 24 GB de VRAM y la Q2_K_XL (9,7 GB) en 16 GB, permitiendo servir el modelo en una RTX 4090 o en un portatil con 8 GB de VRAM y 32 GB de RAM (17,7 tok/s a 64K de contexto medidos por el autor en una RTX 4060 laptop).
-- Documentacion tecnica asistida con imagenes: al incluir el proyector multimodal, puede procesar capturas de pantalla o diagramas junto a texto para generar explicaciones o extraer informacion, usando `mmproj-F16.gguf` en llama.cpp.
-- Prototipado de agentes conversacionales multi-turno: la ventana de 65.536 tokens permite mantener historiales largos en atencion al cliente o asistentes internos, con la ventaja de que las respuestas llegan antes al usuario al acortar el razonamiento.
-- Evaluacion comparativa de estrategias de destilacion: el repositorio incluye el LoRA suelto, de modo que un equipo de investigacion puede aplicarlo sobre otras cuantizaciones (Q8, IQ4) con `llama-export-lora` y medir el equilibrio precision/coste en su propio dominio.
-- Inferencia en CPU/GPU hibrida: la receta `-ot` del autor permite mantener los expertos de las capas 6-14 en GPU y el resto en RAM, util para servidores sin aceleradores de gama alta.
+- Asistentes de codigo de baja latencia: el modelo reduce el pensamiento de 645 a 147 tokens en tareas Python manteniendo 20/20 tests, ideal para autocompletado y generacion en IDE donde la latencia importa mas que la profundidad de razonamiento.
+- Pipelines de CI/CD con verificacion automatica: al generar codigo mas corto y verificable, encaja en flujos donde cada sugerencia se valida contra tests, reduciendo coste por iteracion.
+- Agentes multi-paso en produccion: con tool calling via plantilla Jinja en llama.cpp, puede orquestar llamadas a funciones con menor consumo de tokens de razonamiento y por tanto menor coste por turno.
+- Razonamiento matematico asistido: util para tutoria o resolucion de problemas donde se acepta un 90% de acierto en MATH-500 a cambio de respuestas mas rapidas y baratas.
+- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer y razonar sobre capturas, diagramas o formularios escaneados usando el proyector F16.
+- Despliegue en hardware de consumo: con Q2_K_XL (9,9 GB) cabe en 16 GB de RAM+VRAM, y con Q4_K_M en 24 GB, lo que permite ejecutarlo en estaciones de trabajo o portatiles con GPU modesta.
+- Prototipado rapido con Ollama o LM Studio: al publicarse en GGUF con nombres estandar, se prueba en minutos sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -57,60 +57,59 @@ Datos publicados por el autor (Tinker, BF16, temperatura 0,7, hasta 16K tokens n
 | MATH-500 (500) | 97,2% | 90,0% | 1.346 | 783 |
 | HumanEval+ (164) | 94,5% | 81,7% | 1.563 | 409 |
 
-Longitud de pensamiento en 10 tareas de codigo Python (2 muestras por tarea, verificadas con asserts):
+Pruebas de codigo propias (10 tareas Python, 2 muestras, verificadas con asserts):
 
-| Tarea | Tokens base | Tokens LoRA | Tests base / LoRA |
+| Tarea | Tokens base | Tokens LoRA | Tests (base / LoRA) |
 |---|---:|---:|---|
 | Fibonacci O(log n) | 1.238 | 184 | 2/2 / 2/2 |
-| Bracket matching | 1.192 | 58 | 2/2 / 2/2 |
-| Flatten nested list | 1.018 | 85 | 2/2 / 2/2 |
+| Emparejamiento de parentesis | 1.192 | 58 | 2/2 / 2/2 |
+| Aplanar lista anidada | 1.018 | 85 | 2/2 / 2/2 |
 | Two-sum | 656 | 433 | 2/2 / 2/2 |
-| Longest common subsequence | 516 | 115 | 2/2 / 2/2 |
-| Merge intervals | 457 | 122 | 2/2 / 2/2 |
-| Sieve of Eratosthenes | 442 | 107 | 2/2 / 2/2 |
-| Palindrome check | 362 | 56 | 2/2 / 2/2 |
-| Roman to int | 347 | 110 | 2/2 / 2/2 |
-| Binary search | 222 | 198 | 2/2 / 2/2 |
+| Subsecuencia comun mas larga | 516 | 115 | 2/2 / 2/2 |
+| Fusionar intervalos | 457 | 122 | 2/2 / 2/2 |
+| Criba de Eratostenes | 442 | 107 | 2/2 / 2/2 |
+| Comprobar palindromo | 362 | 56 | 2/2 / 2/2 |
+| Romano a entero | 347 | 110 | 2/2 / 2/2 |
+| Busqueda binaria | 222 | 198 | 2/2 / 2/2 |
 | **Media** | **645** | **147** | **20/20 / 20/20** |
 
-Rendimiento medido por el autor en una RTX 4060 laptop (8 GB VRAM + 32 GB RAM, Q4_K_M, contexto 64K): 17,7 tok/s con la receta `-ot` frente a 4,6 tok/s con `--fit`.
+Throughput medido por el autor en un portatil con RTX 4060 (8 GB VRAM + 32 GB RAM, Q4_K_M, contexto 64K): 17,7 tok/s frente a 4,6 tok/s con `--fit`.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion (cifras del autor, RAM + VRAM combinadas): Q2_K_XL ~9,7 GB (cabe en 16 GB), IQ3_XXS ~12,3 GB (16 GB, justo), Q3_K_XL ~14,2 GB (24 GB), Q4_K_M 17,2 GB (24 GB).
-- Proyector multimodal: `mmproj-F16.gguf`, 0,6 GB adicionales para entrada de imagen.
-- GPU recomendadas: RTX 4090 o A100/H100 de 24 GB o mas para Q3_K_XL y Q4_K_M; GPUs de 16 GB (RTX 4080, A4000) para Q2_K_XL e IQ3_XXS.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M y en RTX 4060/4070 (8-12 GB) con Q2_K_XL o mediante offload hibrido de expertos a RAM.
-- Opciones de despliegue: llama.cpp (b12622 o superior, con `--jinja`), Ollama (`ollama run hf.co/...`), LM Studio, y Transformers + PEFT cargando el adaptador del subdirectorio `lora`.
-- Throughput conocido: 17,7 tok/s en RTX 4060 laptop con Q4_K_M, contexto 64K y offload parcial de expertos; latencia para otros hardware no disponible.
+- VRAM/RAM combinadas por cuantizacion: Q2_K_XL 9,9 GB (cabe en 16 GB), IQ3_XXS 12,3 GB (16 GB, justo), Q3_K_XL 14,3 GB (24 GB), Q4_K_M 17,2 GB (24 GB).
+- Proyector de imagen: `mmproj-F16.gguf` ocupa 0,6 GB adicionales.
+- GPU recomendadas: RTX 4060 (8 GB) con offloading de expertos a RAM funciona a 17,7 tok/s; para Q4_K_M completo sin offloading se recomienda una GPU de 24 GB (RTX 4090, A10G, L4) o superior (A100/H100 para mayor throughput).
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB / RTX 4060 Ti 16 GB con Q2_K_XL o IQ3_XXS; en RTX 4090 24 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp (b12622 o superior), Ollama, LM Studio, Transformers + PEFT (para el adaptador LoRA).
+- Latencia y throughput: 17,7 tok/s en RTX 4060 portatil con offloading y contexto 64K; sin datos de throughput en GPU de datacenter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | HumanEval+ | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
+| Modelo | Parametros | Contexto | MATH-500 | HumanEval+ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini-Opus-Reasoning | ~26,1 B (MoE) | 65.536 | 90,0% | 81,7% | Apache 2.0 | GGUF, LoRA, PEFT |
 | Inkling-2-Mini (base) | ~26,1 B (MoE) | no disponible | 97,2% | 94,5% | Apache 2.0 | safetensors, GGUF (unsloth) |
-| Inkling-2-Mini-Opus-Reasoning (este) | ~26,1 B (MoE) | 65.536 | 90,0% | 81,7% | Apache 2.0 | GGUF, LoRA PEFT |
-| Alternativas de razonamiento conciso de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de razonamiento conciso de ~20-30 B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa solo es posible contra el modelo base, ya que la informacion proporcionada no incluye otros modelos de la misma categoria. Frente al base, este ajuste sacrifica 7,2 puntos en MATH-500 y 12,8 puntos en HumanEval+ a cambio de reducir los tokens de pensamiento entre 2,7x y 4,4x.
+La comparativa directa con otros modelos de la misma categoria no esta disponible en la informacion proporcionada; el unico contraste documentado es contra el modelo base, que obtiene mejores resultados en benchmarks a costa de 2,7-4,4x mas tokens de pensamiento.
 
 ## Limitaciones y advertencias
 
-- Perdida de precision medible: la caida en HumanEval+ (94,5% a 81,7%) es sustancial; no es adecuado para tareas donde el codigo debe ser correcto a la primera sin supervision.
-- Entrenado solo en ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
-- El ajuste se entreno con SFT sobre trazas de modelos propietarios (Claude Opus); revisar las condiciones de uso de los datasets originales antes de un despliegue comercial, aunque el modelo se distribuya con Apache 2.0.
-- Riesgo de alucinacion inherente al modelo base y acentuado por la reduccion de pasos de verificacion: el ejemplo del autor muestra que el modelo deja de comprobar la respuesta ("18/3 x $2 = $12" sin verificacion adicional).
-- El modo de razonamiento conciso puede ser contraproducente en problemas que requieren exploracion amplia (busqueda, planificacion, pruebas formales).
-- Los benchmarks publicados son de una sola muestra por problema y con una configuracion concreta (temperatura 0,7, esfuerzo 0,9); la varianza no se reporta.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay validacion independiente de los resultados.
-- El despliegue con offload de expertos a RAM requiere flags especificos de llama.cpp (`-ot`) y versiones recientes (b12622 o superior); configuraciones incorrectas degradan el throughput de forma notable (4,6 tok/s frente a 17,7 tok/s en la medicion del autor).
-- Capacidades de tool calling y agentes no documentadas; verificar empiricamente antes de integrarlas en produccion.
+- Perdida de precision medible: MATH-500 baja de 97,2% a 90,0% y HumanEval+ de 94,5% a 81,7%; no es adecuado para tareas donde la exactitud sea critica y la latencia no importe.
+- Solo ingles: el modelo declara unicamente `en` como idioma soportado; el rendimiento en castellano no esta evaluado.
+- Riesgo de alucinacion: al comprimir el razonamiento, el modelo puede omitir verificaciones intermedias; las trazas cortas no garantizan correccion en problemas complejos.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero los datasets de destilacion tienen licencias MIT/Apache 2.0 segun el autor; conviene verificar las condiciones de las trazas de Opus subyacentes antes de un despliegue comercial.
+- Dependencia del modelo base: requiere Inkling-2-Mini y su proyector para entrada de imagen; el LoRA solo modifica las capas de atencion, no el resto de la red.
+- Configuracion de offloading especifica: el rendimiento medido depende de la receta exacta de `-ot` y cuantizacion de KV cache; sin ella el throughput cae a 4,6 tok/s.
+- Fecha de publicacion futura (noviembre de 2026) y solo 4 likes y 1.954 descargas: ecosistema de validacion reducido, sin evaluaciones independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/banyohavlusu23/Inkling-2-Mini-Opus-Reasoning-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones base de unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Cuantizaciones del base (unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
 - Plataforma de entrenamiento Tinker: https://thinkingmachines.ai/tinker/
 - Dataset Roman1111111/claude-opus-4.6-10000x: https://huggingface.co/datasets/Roman1111111/claude-opus-4.6-10000x
 - Dataset lordx64/reasoning-distill-claude-opus-4-7-max: https://huggingface.co/datasets/lordx64/reasoning-distill-claude-opus-4-7-max

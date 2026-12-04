@@ -5,7 +5,7 @@
   "author": "asterbraid",
   "url": "https://huggingface.co/asterbraid/sedweave-7b",
   "created_at": "2026-12-02T12:34:23.000Z",
-  "updated_at": "2026-12-02T15:30:11.000Z",
+  "updated_at": "2026-12-04T02:13:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

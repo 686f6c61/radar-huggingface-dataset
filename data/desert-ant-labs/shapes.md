@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Shapes es un modelo de clasificación de imágenes especializado en el reconocimiento de formas dibujadas a mano alzada sobre lienzos digitales. Lo desarrolla Desert Ant Labs y se distribuye principalmente como pesos LiteRT/TFLite para ejecución en el dispositivo, con SDK nativos para Swift, Kotlin y JavaScript. Su cometido no es la generación de imágenes ni el reconocimiento visual genérico, sino convertir trazos imperfectos de lápiz, dedo, ratón o trackpad en formas geométricas limpias (círculos, cajas, rombos, estrellas, corazones, nubes, flechas y conectores), devolviendo coordenadas de lienzo listas para dibujar.
+Shapes es un modelo de clasificación de imágenes especializado en el reconocimiento de formas dibujadas a mano alzada con lápiz, dedo, ratón o trackpad. Lo desarrolla Desert Ant Labs y se distribuye como un modelo LiteRT/TFLite optimizado para inferencia en el dispositivo (on-device), con integraciones nativas para iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. Su función principal es la de "snapping": tomar un trazo aproximado de un círculo, cuadrado, rombo, estrella, corazón, nube, flecha o conector y devolver la forma geométrica limpia correspondiente, en coordenadas de lienzo listas para dibujar.
 
-El modelo forma parte del ecosistema desert-ant-core y se ofrece como producto empaquetado con integraciones específicas para PencilKit en iOS y visionOS, Core ML y LiteRT. La model card reporta un tiempo de reconocimiento de 0,92 ms por trazo en un iPhone 16 Pro, lo que sitúa al modelo en la categoría de inferencia en tiempo real sobre hardware móvil, sin necesidad de conexión a servidor.
+A diferencia de un modelo de lenguaje, Shapes es un clasificador compacto de trazos (pen-input) pensado para aplicaciones de dibujo y toma de notas. Reconoce también seis marcas gestuales (check, cruz, más, corchete, zigzag y garabato) que la aplicación puede asociar a acciones como tachar un elemento o borrar lo que cubre el garabato. La latencia declarada es de 0,92 ms por trazo en un iPhone 16 Pro, lo que lo hace apto para previsualización en vivo mientras el usuario dibuja.
 
-La relevancia actual del modelo reside en su enfoque vertical: no compite con grandes modelos multimodales, sino que resuelve una tarea concreta de interacción (snapping de formas y reconocimiento de marcas como check, cruz, más, corchete, zigzag y garabato) con latencias sub-milisegundo y despliegue multiplataforma. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, por lo que varios apartados de esta ficha se marcan como no disponibles.
+El modelo se publica bajo licencia propietaria "source-available" de Desert Ant Labs, con pesos en formato LiteRT/TFLite y versiones etiquetadas (v2.2.0). Su relevancia actual reside en que cubre una necesidad muy concreta de las apps de tinta digital (PencilKit, stylus, canvas web) con un modelo muy ligero y multiplataforma, aunque no es un modelo de propósito general ni compite con los grandes modelos multimodales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo LiteRT/TFLite de clasificación de trazos; detalles internos no publicados) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No aplica (entrada basada en secuencias de puntos de trazo, no en tokens de texto) |
-| Tipos de cuantización | No disponible (pesos distribuidos como LiteRT/TFLite, presumiblemente cuantizados para on-device, sin detalle publicado) |
-| Idiomas soportados | No disponible (no es un modelo lingüístico; la interfaz de API está en Swift, Kotlin y JavaScript) |
-| Licencia | desert-ant-labs-source-available (licencia propia, enlace: https://license.desertant.com/) |
-| Formato de pesos | LiteRT / TFLite (también integrable vía Core ML en Apple y LiteRT.js en navegador/Node) |
+| Arquitectura | Red neuronal de clasificación de trazos, empaquetada en LiteRT/TFLite (detalles internos de capas no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación, no secuencial generativo) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos como LiteRT/TFLite, presumiblemente optimizados para on-device; no se detallan variantes) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | desert-ant-labs-source-available (propietaria, enlace en license.desertant.com) |
+| Formato de pesos | LiteRT / TFLite (repo de 0,0 GB, pesos en la rama v2.2.0) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna del modelo en la documentación disponible. Por los tags y el pipeline declarado (image-classification) y por el formato de pesos (LiteRT/TFLite), se trata de un modelo de clasificación pensado para inferencia en el dispositivo, probablemente una red neuronal convolucional o un modelo ligero de secuencias de trazos, pero la model card no especifica capas, tipo de red ni diseño.
+La información disponible no detalla la arquitectura interna (número de capas, tipo de encoder, mecanismo de atención o entrenamiento). Lo que sí se documenta es el formato de despliegue: el modelo se distribuye como artefacto LiteRT/TFLite y se ejecuta mediante Core ML en Apple y LiteRT en el resto de plataformas, con bindings nativos en Swift, Kotlin y JavaScript. La entrada es una secuencia de trazos (puntos con coordenadas y, opcionalmente, marcas de tiempo en milisegundos) y la salida es una forma tipada: rectángulo con cuatro esquinas, flecha con extremos y cabezas, más con dos segmentos, garabato con envolvente convexa (hull), o `nil` si no se reconoce ninguna forma.
 
-Tampoco se detallan los datos de entrenamiento: no se indica el número de muestras, la composición del dataset, si hubo aumento de datos sobre trazos sintéticos o si se aplicaron técnicas de ajuste fino o RLHF (poco probables en esta categoría). La model card menciona únicamente el comportamiento esperado (reconocer formas y seis marcas, devolver coordenadas de lienzo, soportar opciones de rotación y confianza mínima) y el rendimiento en latencia (0,92 ms por trazo en iPhone 16 Pro). Cualquier afirmación sobre innovaciones técnicas como atención lineal, decodificación especulativa o arquitecturas híbridas carece de respaldo en la información proporcionada.
+El modelo incorpora lógica geométrica de post-proceso más allá de la clasificación pura: redondeo de rotación a pasos de 15°, alineación de líneas y bordes a los ejes cuando están a menos de 5° de la horizontal o vertical, ajuste de cuadrados casi cuadrados a cuadrados exactos, elipses casi circulares a círculos y polígonos casi regulares a regulares. También admite un modo de previsualización (`isFinished = false`) para reconocer mientras el trazo sigue en curso, y un umbral de confianza mínimo (`minimumConfidence`) configurable. No se han publicado datos sobre el corpus de entrenamiento, número de muestras ni si hubo ajuste fino con RLHF u otras técnicas.
 
 ## Capacidades
 
-- Reconocimiento de formas dibujadas a mano: círculos, cajas/rectángulos, rombos, estrellas, corazones, nubes, flechas y conectores, tanto en un solo trazo como en varios.
-- Reconocimiento de seis marcas: check, cruz, más, corchete, zigzag y garabato (scribble).
-- Snapping geométrico: alinea rotaciones a pasos de 15°, ajusta líneas y bordes a ejes cuando están a menos de 5° de horizontal o vertical, y regulariza cuadrados, círculos y polígonos regulares cercanos.
-- Devolución de geometría en coordenadas de lienzo: puntos, esquinas de caja, contornos (paths) y cabezas de flecha listos para renderizar.
-- Modos de rotación configurables: `snapped` (por defecto), `upright` y `free`.
-- Filtrado por confianza mínima (`minimumConfidence`) y selección de tipos reconocidos (`kinds`).
-- Modo de previsualización en vivo (`isFinished = false`) para snapping mientras el usuario dibuja.
-- Integración con PencilKit en iOS y visionOS mediante `enableShapeSnapping()`, con gestión de undo/redo.
-- Soporte de entrada con lápiz, dedo, ratón y trackpad.
-- Multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, visión general, audio ni capacidades multilingües en el sentido de modelos generativos.
+- Reconocimiento y snapping de formas dibujadas a mano: círculo, cuadrado/rectángulo, rombo, estrella, corazón, nube, flecha y conector.
+- Reconocimiento de formas dibujadas en uno o varios trazos (por ejemplo, un más trazado con dos trazos).
+- Detección de seis marcas gestuales: check, cruz, más, corchete, zigzag y garabato.
+- Devolución de geometría limpia en coordenadas de lienzo: puntos, tamaños, esquinas, extremos y cabezas de flecha.
+- Generación de polilíneas (`Shape.paths`) y, en Apple, `CGPath` para dibujar la forma resultante.
+- Control de rotación: modos `snapped` (por defecto), `upright` y `free`.
+- Filtrado por tipos de forma (`kinds`) para desactivar garabato o flecha según la app.
+- Umbral de confianza configurable para aceptar o rechazar un reconocimiento.
+- Modo de previsualización en vivo durante el trazo (`isFinished = false`).
+- Integración con PencilKit mediante `enableShapeSnapping()`, con previsualización al pausar y sustitución del trazo al levantar el lápiz, incluyendo gestión de undo/redo.
+- Entrada con lápiz, dedo, ratón o trackpad; entrada con marcas de tiempo por punto o sin ellas.
+- Ejecución on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
 
 ## Casos de uso
 
-- Aplicaciones de notas manuscritas: integrar Shapes en un lienzo PencilKit para que el usuario dibuje un rectángulo aproximado y el SDK lo sustituya por una caja limpia, mejorando la legibilidad de diagramas y esquemas sin salir de la app.
-- Pizarras colaborativas y herramientas de diagramación: reconocer flechas y conectores dibujados a mano para enlazar nodos de un diagrama de flujo, usando `Shape.arrowheads(length:)` para renderizar las puntas con el estilo de la aplicación.
-- Anotación y revisión de documentos: mapear el check a "aprobar" y la cruz a "rechazar" sobre elementos de una lista o pasos de un flujo, aprovechando el reconocimiento de marcas para construir interacciones tipo checklist.
-- Gestos de borrado natural: usar el garabato (scribble) con su casco convexo (`hull`) para eliminar los trazos que cubre, replicando el gesto de tachado de las libretas de papel en apps de dibujo o edición.
-- Herramientas de educación y pizarra digital en tabletas Android: con la integración Kotlin (`ai.desertant:shapes`) se puede ofrecer snapping de formas en tiempo real en aplicaciones de aula, con latencia compatible con la escritura continua.
-- Editores vectoriales ligeros en navegador: mediante `@desert-ant-labs/shapes` y LiteRT.js, convertir trazos de ratón o trackpad en polígonos regulares y formas cerradas dentro de una web app, sin backend ni subida de datos del usuario.
-- Aplicaciones de accesibilidad: sustituir la entrada precisa por gestos aproximados (círculo, check, cruz) reconocidos por el modelo, reduciendo la exigencia motriz en la interacción con formularios o menús.
-- Prototipado rápido de diagramas en escritorio (Windows, Linux, macOS): integrar el SDK nativo en herramientas de diseño para que los bocetos a ratón se conviertan en formas geométricas listas para exportar.
+- Aplicaciones de dibujo y sketching: el modelo permite que el usuario dibuje un círculo aproximado y la app lo sustituya por un círculo limpio, con latencia de 0,92 ms por trazo, lo que hace viable la previsualización en vivo mientras el lápiz se mueve.
+- Toma de notas con stylus: al dibujar un diagrama de flujo, las cajas, rombos y flechas se convierten en formas geométricas precisas, lo que mejora la legibilidad de las notas y permite exportarlas a formatos vectoriales.
+- Pizarras colaborativas y whiteboards web: integración vía `@desert-ant-labs/shapes` en el navegador para snapping de formas dibujadas con ratón o trackpad, sin enviar los trazos al servidor.
+- Gestión de tareas en apps de productividad: el reconocimiento de check y cruz permite que el usuario tache o marque elementos dibujando un gesto sobre ellos, y el garabato sirve como gesto de borrado sobre la envolvente que cubre.
+- Anotación sobre documentos y PDF: los corchetes y llaves reconocidos pueden asociarse a comentarios o resaltados, y las flechas y conectores a relaciones entre elementos anotados.
+- Editores de diagramas y herramientas educativas: el reconocimiento de conectores y flechas en varios trazos facilita la creación rápida de esquemas en clases o sesiones de brainstorming, con corrección automática de alineación a los ejes.
+- Apps de accesibilidad: al admitir entrada por dedo, ratón y trackpad además de lápiz, el snapping de formas reduce la precisión motora necesaria para dibujar figuras geométricas reconocibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la latencia de reconocimiento: 0,92 ms por trazo en un iPhone 16 Pro. No se proporcionan métricas de precisión, recall ni comparaciones con otros modelos de reconocimiento de formas.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento aportado por el autor es la latencia de reconocimiento: 0,92 ms por trazo en un iPhone 16 Pro.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo está diseñado para ejecución en el dispositivo (CPU/GPU/NPU móvil) y el tamaño del repositorio es de 0,0 GB, lo que sugiere pesos muy ligeros.
-- GPU recomendadas: no se especifican; el objetivo son SoCs móviles (Apple A-series/M-series con Core ML, Android con LiteRT) y CPUs de escritorio.
-- Compatibilidad con GPU de consumo: no disponible como requisito, ya que no está pensado para servidores con GPU dedicada; funciona en navegador y Node sin acelerador dedicado.
-- Opciones de despliegue: SDK Swift (iOS, macOS, tvOS, visionOS), SDK Kotlin (Android), paquete npm `@desert-ant-labs/shapes` para navegador (con `@litertjs/core`) y Node (con núcleo nativo precompilado). No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: 0,92 ms por trazo en iPhone 16 Pro según el autor. Throughput no disponible.
+- VRAM estimada: no disponible; el modelo está diseñado para ejecución on-device y el repositorio ocupa 0,0 GB, por lo que el consumo de memoria es muy reducido.
+- GPU recomendadas: no aplica en el sentido habitual; se ejecuta en CPU/GPU/NPU del dispositivo mediante LiteRT y Core ML.
+- Cabe en dispositivos consumer: sí, por diseño; el autor cita un iPhone 16 Pro como referencia de latencia, y las plataformas soportadas incluyen móvil, escritorio y navegador.
+- Opciones de despliegue: SDK nativo de Desert Ant Labs (Swift Package para Apple, artefacto Maven `ai.desertant:shapes` para Android, paquete npm `@desert-ant-labs/shapes` para navegador y Node), con LiteRT como runtime subyacente y Core ML en Apple.
+- Latencia y throughput: 0,92 ms por trazo en iPhone 16 Pro según el autor; no se han publicado cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de reconocimiento de formas a mano alzada con despliegue on-device, ni datos de rendimiento que permitan una comparación rigurosa con alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Shapes (Desert Ant Labs) | Clasificador de trazos on-device | no disponible | no aplica | source-available propietaria | LiteRT/TFLite, Core ML, SDK multiplataforma |
+| Modelos de reconocimiento de formas geométricas basados en reglas (p. ej. recognizers de $1/$N) | Algorítmico, no neuronal | no aplica | no aplica | variable (a menudo MIT) | Librerías ligeras en cualquier lenguaje |
+| Clasificadores de sketch tipo QuickDraw | Red neuronal de clasificación | no disponible | no aplica | variable | TensorFlow Lite / JS |
+
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación anterior es cualitativa y se basa en la categoría funcional, no en resultados medidos.
 
 ## Limitaciones y advertencias
 
-- La información pública sobre arquitectura, datos de entrenamiento y precisión es muy escasa; no es posible evaluar sesgos del modelo ni su robustez fuera de los casos descritos por el autor.
-- El reconocimiento se limita a las formas y marcas enumeradas (círculo, caja, rombo, estrella, corazón, nube, flecha, conector, check, cruz, más, corchete, zigzag y garabato); no se documenta soporte para otras formas.
-- El snapping depende de umbrales geométricos (rotación a 15°, alineación a ejes a 5°, regularización de cuadrados y círculos cercanos), lo que puede alterar intenciones del usuario en dibujos deliberadamente irregulares; el modo `free` mitiga este efecto.
-- En modo `isFinished = true`, un contorno incompleto (por ejemplo, una caja sin un lado) devuelve `nil`, lo que puede sorprender en flujos de dibujo interrumpidos.
-- La licencia `desert-ant-labs-source-available` es una licencia propia; es imprescindible revisar los términos en https://license.desertant.com/ antes de cualquier uso comercial, ya que no es una licencia de código abierto estándar.
-- No se documentan limitaciones idiomáticas ni multilingües porque el modelo no procesa lenguaje natural; la API y la documentación están en inglés.
-- El uso de la API de PencilKit y `enableShapeSnapping()` está restringido a plataformas Apple; en otras plataformas la integración debe hacerse manualmente con las APIs de reconocimiento.
-- No se ofrecen garantías de precisión en trazos muy degradados, entradas con ruido extremo o dispositivos de entrada de baja resolución; no hay métricas publicadas al respecto.
+- Modelo especializado: solo reconoce las formas y marcas documentadas; no es un modelo de propósito general ni procesa lenguaje, audio o imágenes naturales.
+- Sesgos: no se han publicado análisis de sesgos; al depender de trazos humanos, el rendimiento puede variar según el estilo de dibujo, la velocidad y el dispositivo de entrada.
+- Alucinación: el modelo puede devolver una forma con alta confianza cuando el trazo es ambiguo; el parámetro `minimumConfidence` y la comprobación de `isFinished` mitigan parcialmente este riesgo, pero no lo eliminan.
+- Comportamiento dependiente de la configuración: el snapping de rotación, la alineación a ejes y los ajustes geométricos alteran la forma dibujada; con `rotation = .free` se conserva el trazo original, pero se pierden las correcciones.
+- Limitaciones de idioma: no aplica, pero el modelo no ofrece soporte lingüístico de ningún tipo.
+- Licencia: la licencia "desert-ant-labs-source-available" es propietaria y no equivale a una licencia de código abierto; es necesario revisar los términos en license.desertant.com antes de un uso comercial o de redistribución.
+- Producción: el modelo se distribuye a través del SDK de Desert Ant Labs, lo que introduce una dependencia de proveedor; la versión de pesos debe fijarse explícitamente (v2.2.0) para evitar cambios de comportamiento.
+- Compatibilidad: las integraciones nativas cubren las plataformas listadas, pero el rendimiento fuera de Apple no está cuantificado en la información disponible.
 
 ## Enlaces
 
@@ -85,7 +91,7 @@ No disponible. La información proporcionada no incluye modelos comparables de r
 - Pesos v2.2.0: https://huggingface.co/desert-ant-labs/shapes/tree/v2.2.0
 - Demo: https://desertant.com/models/shapes/
 - Licencia: https://license.desertant.com/
-- Repositorio desert-ant-core: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
 - Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript

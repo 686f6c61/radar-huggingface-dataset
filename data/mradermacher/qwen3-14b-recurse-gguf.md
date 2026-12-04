@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Qwen3-14B-Recurse-GGUF es la versión cuantizada en formato GGUF del modelo Rumiii/Qwen3-14B-Recurse, un ajuste fino de Qwen3-14B orientado a tool calling, function calling y recuperación de errores en flujos agénticos. La cuantización la publica mradermacher, un conocido empaquetador de pesos GGUF para llama.cpp y ecosistemas compatibles. El modelo base parte de la arquitectura Qwen3 de 14 768 307 200 parámetros (aproximadamente 14,8 mil millones), un transformer denso con modo de razonamiento explícito ("thinking") y soporte nativo de herramientas.
+Qwen3-14B-Recurse-GGUF es la distribucion en formato GGUF del modelo Qwen3-14B-Recurse, un ajuste fino (fine-tuning) del modelo base Qwen3-14B de Alibaba Qwen, especializado en tool calling, function calling y recuperacion de errores en entornos agenticos. El modelo original fue desarrollado por el usuario Rumiii y esta cuantizado y publicado por mradermacher, un conocido creador de cuantizaciones GGUF para la comunidad open source. Su proposito principal es servir como motor de agentes que necesitan invocar herramientas de forma fiable y recuperarse de fallos en las llamadas a funciones.
 
-El interés del modelo reside en su especialización: el ajuste fino se ha entrenado con los datasets igidn/tool-failure-recovery y Salesforce/xlam-function-calling-60k, lo que lo orienta a escenarios donde el modelo debe invocar funciones, interpretar errores de herramientas y reintentar de forma autónoma. Esto lo hace relevante para pipelines agénticos en producción, donde la robustez ante fallos de API o respuestas malformadas es crítica.
+El modelo parte de la arquitectura transformer densa de Qwen3-14B, con aproximadamente 14.768 millones de parametros, y ha sido entrenado adicionalmente sobre los datasets `igidn/tool-failure-recovery` y `Salesforce/xlam-function-calling-60k`, lo que le confiere capacidades especificas para manejar errores en tool calling y para seguir el formato xLAM de invocacion de funciones. Mantiene las capacidades de razonamiento con modo thinking heredadas de Qwen3.
 
-Esta ficha cubre la versión GGUF, que ofrece 11 cuantizaciones estáticas desde Q2_K (5,9 GB) hasta Q8_0 (15,8 GB), lo que permite desplegar el modelo en hardware de consumo sin necesidad de GPUs de datacenter. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo solo declara soporte para inglés.
+Esta ficha se centra en la version GGUF, que permite desplegar el modelo en hardware de consumo mediante llama.cpp, Ollama y otros runtimes compatibles con GGUF. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo esta declarado unicamente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), con modo de razonamiento "thinking" y soporte de tool calling |
-| Parametros totales | 14 768 307 200 (14,8 B) |
+| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
+| Parametros totales | 14.768.307.200 (~14,77B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-14B, no confirmada) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, F16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (tambien disponible el modelo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ajuste fino de Qwen3-14B, un transformer denso de aproximadamente 14,8 mil millones de parámetros con atención estándar y modo de razonamiento explícito. El ajuste fino se ha realizado sobre dos datasets: igidn/tool-failure-recovery, centrado en la recuperación ante fallos de herramientas, y Salesforce/xlam-function-calling-60k, un corpus de 60 000 ejemplos de llamadas a funciones. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El tag "unsloth" sugiere que el ajuste fino pudo realizarse con la librería Unsloth, optimizada para entrenamiento eficiente en memoria, aunque este dato no se confirma en la model card.
+El modelo es un ajuste fino supervisado sobre Qwen3-14B, un transformer denso de 14.768 millones de parametros. No se dispone de informacion detallada sobre el numero exacto de tokens de entrenamiento ni sobre la composicion completa del dataset mas alla de los dos conjuntos citados: `igidn/tool-failure-recovery`, orientado a la recuperacion tras fallos en llamadas a herramientas, y `Salesforce/xlam-function-calling-60k`, un dataset de 60.000 ejemplos de function calling con formato xLAM. No se indica si se emplearon tecnicas de RLHF o DPO en este ajuste.
 
-La contribución de esta ficha (la versión GGUF) es puramente de cuantización: mradermacher ha generado cuantizaciones estáticas a partir del modelo base en formato Hugging Face, sin cuantizaciones ponderadas/imatrix en el momento de la publicación. Las cuantizaciones Q4_K_M y Q4_K_S se marcan como "fast, recommended", mientras que Q6_K y Q8_0 se señalan como de mayor calidad. No se documentan innovaciones arquitectónicas adicionales más allá de las propias de Qwen3.
+La innovacion principal del modelo es su especializacion en escenarios agenticos con recuperacion de errores: el modelo esta entrenado para reconocer cuando una llamada a herramienta falla y generar una respuesta correctiva. Conserva el modo thinking de Qwen3 (etiquetas think) para razonamiento explicito antes de invocar funciones. Las cuantizaciones estaticas han sido generadas con la herramienta de mradermacher (convert_type hf, quantize_version 2), y existe una version con cuantizacion ponderada/imatrix en el repositorio `mradermacher/Qwen3-14B-Recurse-i1-GGUF`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento con modo "thinking" explícito (etiqueta reasoning en el modelo base).
-- Tool calling y function calling: invocación estructurada de funciones externas.
-- Recuperación de errores en flujos agénticos: el ajuste fino con tool-failure-recovery entrena al modelo para detectar y corregir fallos en llamadas a herramientas.
-- Uso agéntico multi-paso (agentic, tool-use).
-- Capacidad de razonamiento general y resolución de problemas.
-- No se documentan capacidades de visión, audio ni otros modos en la información disponible.
+- Generacion de texto conversacional multi-turno.
+- Tool calling y function calling con formato compatible con xLAM.
+- Recuperacion de errores en llamadas a herramientas (error-recovery): el modelo detecta fallos y propone correcciones.
+- Razonamiento agentico multi-paso (agentic reasoning).
+- Modo thinking con etiquetas think para razonamiento explicito antes de responder.
+- Capacidades de razonamiento y codigo heredadas del Qwen3 base.
+- Soporte de ingles como unico idioma declarado.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Agentes autónomos con herramientas externas: el modelo puede planificar secuencias de llamadas a APIs, interpretar las respuestas y reintentar cuando una herramienta falla, gracias al entrenamiento específico en tool-failure-recovery.
-- Integración en pipelines de function calling: adecuado para orquestadores que necesitan que el LLM emita JSON estructurado de llamadas a funciones, con el corpus xlam como base de entrenamiento.
-- Asistentes de atención al cliente con acceso a sistemas internos: el modelo puede consultar bases de datos o CRMs mediante herramientas y gestionar conversaciones multi-turno en inglés.
-- Automatización de tareas de back-office: extracción de datos, consultas a APIs y ejecución de acciones condicionales con validación de resultados.
-- Desarrollo de agentes de código con ejecución de herramientas: el modelo puede invocar intérpretes o linters y recuperarse de errores de ejecución.
-- Despliegue en local para prototipado de agentes: las cuantizaciones Q4_K_M (9,1 GB) permiten ejecutar el modelo en GPUs de consumo para iterar sobre diseños de agentes sin coste de API.
-- Evaluación de robustez agéntica: útil como baseline para comparar estrategias de recuperación de errores en sistemas multi-herramienta.
+- Agentes de automatizacion de tareas: el modelo puede orquestar llamadas a multiples herramientas (APIs, bases de datos, servicios web) y recuperarse de fallos en las invocaciones gracias a su entrenamiento especifico en error-recovery.
+- Asistentes de soporte tecnico con acceso a herramientas: puede consultar sistemas de tickets o documentacion via function calling y reformular la llamada si la primera falla.
+- Pipelines de integracion de APIs: util para generar y corregir llamadas a funciones en produccion, con capacidad de reintentar con parametros corregidos.
+- Automatizacion de flujos RPA con LLM: el modelo decide que herramienta invocar en cada paso y maneja respuestas de error de los sistemas legacy.
+- Prototipado de agentes en local: al estar en GGUF, permite desarrollar y probar agentes en estaciones de trabajo sin GPU de datacenter.
+- Generacion de codigo asistida con tool use: integracion en editores o CI/CD donde el modelo invoca linters, compiladores o tests como herramientas y corrige errores.
+- Investigacion en agentes y evaluacion de robustez: el modelo sirve como base para estudiar recuperacion de errores en tool calling con hardware asequible.
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, incluyendo overhead de contexto):
-  - Q2_K (5,9 GB): ~7-8 GB de VRAM.
-  - Q4_K_M (9,1 GB): ~11-12 GB de VRAM.
-  - Q5_K_M (10,6 GB): ~13 GB de VRAM.
-  - Q6_K (12,2 GB): ~15 GB de VRAM.
-  - Q8_0 (15,8 GB): ~18-19 GB de VRAM.
-- GPU recomendadas: RTX 4090 (24 GB) para Q6_K y Q8_0; RTX 4080/4070 Ti Super (16 GB) para Q4_K_M y Q5_K_M; RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4_K_S; GPUs de datacenter (A100, H100) no necesarias pero válidas para mayor throughput.
-- Cabe en GPU de consumo: sí, desde Q2_K hasta Q8_0 en tarjetas de 16-24 GB; las cuantizaciones Q2_K a Q4_K_S caben en 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. No se recomienda vLLM ni TGI para esta versión (orientados a safetensors); para esos backends usar el modelo base Rumiii/Qwen3-14B-Recurse.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~5,9 GB; Q4_K_M ~9,1 GB; Q5_K_M ~10,6 GB; Q6_K ~12,2 GB; Q8_0 ~15,8 GB; F16 ~29,5 GB (estimado a partir del tamano de los ficheros GGUF).
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q5_K_M, Q6_K y Q8_0; RTX 4060 Ti 16 GB o RTX 4070 Ti SUPER 16 GB para Q4_K_M; GPUs de 8 GB pueden ejecutar Q2_K o Q3_K_S con offload parcial a CPU.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en GPUs de 16-24 GB; las cuantizaciones mayores requieren offload parcial o GPUs de 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3-14B-Recurse (este) | 14,8 B | no disponible | Tool calling y recuperación de errores | Apache 2.0 | GGUF / safetensors |
-| Qwen3-14B (base) | 14,8 B | no disponible | Propósito general, thinking | Apache 2.0 | safetensors |
-| Rumiii/Qwen3-14B-Recurse (base) | 14,8 B | no disponible | Tool calling y recuperación de errores | Apache 2.0 | safetensors |
+| Qwen3-14B-Recurse (este) | ~14,77B | no disponible | Tool calling, error-recovery, agentic | apache-2.0 | GGUF, safetensors |
+| Qwen3-14B base | ~14,77B | no disponible | Proposito general, razonamiento | apache-2.0 | safetensors, GGUF |
+| Salesforce xLAM (familia) | variable | no disponible | Function calling | variable | safetensors |
+| Llama 3.1 8B | ~8B | 128K | Proposito general, tool calling | Llama 3.1 Community | safetensors, GGUF |
 
-No se dispone de datos de benchmarks para comparar rendimiento con alternativas. La comparativa se limita a parámetros, licencia y especialización.
+La comparativa con Llama 3.1 8B se incluye como referencia de tamano inferior con soporte de tool calling; no se dispone de datos de rendimiento comparativo para este modelo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación inherente a los modelos de 14 B, especialmente en llamadas a funciones con esquemas complejos.
-- El ajuste fino está sesgado hacia los datasets de tool calling utilizados; puede degradarse en tareas generales fuera de ese dominio.
-- No se documentan evaluaciones de sesgo; se desconoce el comportamiento en dominios sensibles.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3 tiene sus propios términos que conviene revisar.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la fiabilidad del formato de llamadas a funciones; para producción se recomienda Q4_K_M o superior.
-- No hay cuantizaciones imatrix/ponderadas disponibles en el momento de la publicación, lo que puede afectar la calidad frente a alternativas cuantizadas con imatrix.
-- El repositorio ocupa 102 GB por incluir todas las cuantizaciones; conviene descargar solo el archivo necesario.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas agenticas no esta cuantificado.
+- Riesgo de alucinacion inherente a los modelos de 14B, especialmente en llamadas a herramientas con parametros complejos.
+- La longitud de contexto no se confirma en la informacion disponible; conviene verificar la del modelo base Qwen3-14B antes de usarlo en produccion.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar la fiabilidad del tool calling; se recomienda Q4_K_M o superior para uso agentico.
+- Aunque la licencia es Apache 2.0, el modelo base y los datasets de entrenamiento pueden imponer condiciones adicionales; revisar las licencias de `Rumiii/Qwen3-14B-Recurse` y de los datasets.
+- El modelo esta especializado en tool calling; para tareas generales puede ser preferible el Qwen3-14B base.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Qwen3-14B-Recurse-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3-14B-Recurse-GGUF
 - Modelo base: https://huggingface.co/Rumiii/Qwen3-14B-Recurse
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Qwen3-14B-Recurse-GGUF
-- Dataset tool-failure-recovery: https://huggingface.co/datasets/igidn/tool-failure-recovery
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3-14B-Recurse-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen3-14B-Recurse-GGUF
+- Dataset de recuperacion de errores: https://huggingface.co/datasets/igidn/tool-failure-recovery
 - Dataset xLAM function calling: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Comparativa de calidad de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Phai-M1 es un modelo de generación de vídeo desarrollado por PhaiModelLab, obtenido mediante *supervised fine-tuning* (SFT) a partir del modelo base LTX-2.5 de Lightricks. Se trata, por tanto, de un modelo de difusión especializado en creación de contenido audiovisual condicionado, no de un modelo de lenguaje. El post-entrenamiento cubre tres tareas: razonamiento visual (VR), imagen-a-vídeo (I2V) y texto-a-vídeo (T2V), con un total de más de 150 horas de clips de vídeo.
+Phai-M1 es un modelo de generación de vídeo desarrollado por PhaiModelLab mediante un ajuste supervisado (SFT) sobre el modelo base Lightricks/LTX-2.5. El modelo parte de una arquitectura de difusión para text-to-video y se ha post-entrenado con más de 150 horas de clips de vídeo, con el objetivo de mejorar la adaptabilidad en tareas de razonamiento visual (VR), imagen-a-vídeo (I2V) y texto-a-vídeo (T2V). Su propuesta diferencial es ampliar la cobertura de estilos visuales en los que el modelo base era más débil, concretamente animación 3D china, animación 2D china y CG estilizado.
 
-El modelo pone el foco en estilos visuales donde el base LTX-2.5 era más débil, enriqueciendo los conjuntos de datos de I2V y T2V con animación 2D y 3D china y CG estilizado. La distribución de tareas del entrenamiento es aproximadamente 20% VR, 30% I2V y 50% T2V. El repositorio ocupa 127,2 GB, lo que es coherente con los pesos en bf16 de un transformer de difusión de gran tamaño.
+El modelo se distribuye a través de Hugging Face con la librería diffusers y un repositorio de 127,2 GB, lo que refleja un conjunto de pesos de gran tamaño (los nombres de fichero de la model card apuntan a una variante de 22B parámetros en bf16). Se publica como un reemplazo directo de los pesos del transformador de difusión de LTX-2.5, de modo que puede integrarse en cualquier pipeline existente que ya utilice el modelo base sin cambiar el resto del flujo.
 
-La relevancia de Phai-M1 radica en que no se distribuye como modelo independiente, sino como un reemplazo directo de los pesos `diffusion_models` dentro de un pipeline existente de LTX-2.5, lo que simplifica su adopción para quien ya tenga desplegado el modelo base. La licencia y condiciones de uso heredan las del modelo base LTX-2.5.
+Es relevante ahora porque demuestra un patrón habitual en el ecosistema open source: modelos de difusión de vídeo ajustados por terceros sobre bases potentes para especializarse en dominios estilísticos concretos. La información pública disponible es limitada en cuanto a licencia, benchmarks y especificaciones detalladas, por lo que esta ficha marca explícitamente los datos no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (base LTX-2.5); post-entrenamiento por SFT |
-| Parametros totales | 22B (segun el nombre de fichero `Phai-M1-22b-dev-transformer-bf16.safetensors`) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de generacion de video, no de texto) |
-| Tipos de cuantizacion | bf16 (pesos distribuidos en bf16); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible (prompts de texto; ejemplos en ingles) |
-| Licencia | La misma que el modelo base LTX-2.5 (ver LICENSE); no se especifica el tipo exacto |
-| Formato de pesos | safetensors (`Phai-M1-22b-dev-transformer-bf16.safetensors`) |
+| Arquitectura | Modelo de difusión para generación de vídeo (post-entrenado desde Lightricks/LTX-2.5) |
+| Parámetros totales | 22B (según nomenclatura de pesos "22b-dev-transformer-bf16.safetensors"; no confirmado en la model card) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (los pesos publicados se referencian en bf16) |
+| Idiomas soportados | en, zh, ar (según metadatos de la model card) |
+| Licencia | la misma que el modelo base LTX-2.5; consultar LICENSE del repositorio (no se especifica el identificador exacto) |
+| Formato de pesos | safetensors (fichero "Phai-M1-22b-dev-transformer-bf16.safetensors") |
 
 ## Arquitectura y entrenamiento
 
-Phai-M1 es un modelo de difusión para generación de vídeo derivado de LTX-2.5. No se documenta en la información disponible la arquitectura interna detallada del base (tipo de atención, mecanismo de difusión, VAE, etc.), más allá de que se trata de un transformer de difusión de 22B parámetros en bf16. El post-entrenamiento consiste en SFT supervisado sobre clips de vídeo que suman más de 150 horas, organizados en tres categorías de tarea: razonamiento visual (20%), imagen-a-vídeo (30%) y texto-a-vídeo (50%).
+Phai-M1 es un ajuste supervisado (SFT) del modelo de difusión de vídeo LTX-2.5. No se describe una arquitectura nueva: se hereda la del modelo base y se sustituyen los pesos del transformador de difusión. La model card no detalla el número de parámetros del transformador ni la arquitectura interna (atención, variantes de difusión, etc.); solo se infiere un tamaño de 22B a partir del nombre de los ficheros de pesos publicados.
 
-La estrategia de datos incide en estilos donde el base era más débil: animación 2D y 3D china y CG estilizado, con enriquecimiento no solo de sujetos sino también de lenguaje de diseño, textura de renderizado, paletas de color y expresión cinematográfica. El autor advierte explícitamente que estas son áreas de soporte previstas en el diseño de datos, no afirmaciones de mejoras de rendimiento medidas. No se documentan detalles sobre RLHF/DPO ni innovaciones técnicas adicionales.
+El post-entrenamiento se realizó sobre clips de vídeo que suman más de 150 horas, con una distribución aproximada de tareas del 20 % de razonamiento visual, 30 % de imagen-a-vídeo y 50 % de texto-a-vídeo. Los conjuntos de I2V y T2V se enriquecieron selectivamente con ejemplos de animación 3D china, animación 2D china y CG estilizado para ampliar la cobertura estética. El autor indica que este enriquecimiento busca cubrir características visuales como el lenguaje de diseño, la textura de renderizado, las paletas de color y la expresión cinematográfica, y aclara que se trata de áreas de soporte previstas en el diseño de datos y no de mejoras de rendimiento medidas. No se menciona uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V), con descripciones textuales como condición.
-- Generación de vídeo a partir de imagen (I2V), extendiendo contenido visual estático a secuencias dinámicas.
-- Razonamiento visual (VR) como tarea de post-entrenamiento.
-- Cobertura reforzada de estilos: animación 2D y 3D china y CG estilizado.
-- Sustitución directa de los pesos `diffusion_models` en pipelines de LTX-2.5 existentes.
-- Mejora de resultados con prompts de alta calidad; el autor proporciona instrucciones de mejora de prompts para combinar con un LLM.
-- Soporte de tool calling, agentes, multi-step reasoning, visión, audio o thinking mode: no disponible (no es un modelo de lenguaje).
+- Generación de vídeo a partir de texto (T2V), con descripciones textuales como condición de generación.
+- Generación de vídeo a partir de imagen (I2V), usando imágenes de referencia y condiciones asociadas para extender contenido estático a secuencias dinámicas.
+- Razonamiento visual (VR): supervisión orientada a comprensión y razonamiento visual dentro del pipeline de generación.
+- Cobertura estilística ampliada hacia animación 2D y 3D china y CG estilizado.
+- Soporte multilingüe de prompts en inglés, chino y árabe según los metadatos de idioma.
+- Integración como reemplazo directo de los pesos del transformador de difusión en flujos que ya usan LTX-2.5.
+- Mejora de prompts mediante instrucciones de "prompt enhancement" incluidas en el repositorio.
+- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Producción de animación 2D/3D china: el modelo ha sido entrenado específicamente con ejemplos de este estilo, por lo que se usa para generar clips con estética coherente con ese tipo de animación a partir de prompts o imágenes de referencia.
-- Creación de vídeo publicitario con CG estilizado: el enriquecimiento en CG permite generar planos con lenguaje de diseño y paletas de color controladas, útil para piezas de marca.
-- Extensión de ilustraciones a vídeo (I2V): a partir de una imagen de referencia se generan secuencias dinámicas, útil para animar keyframes o storyboards.
-- Generación de vídeo desde guion textual (T2V): para previsualización rápida de escenas descritas en texto, con prompts enriquecidos mediante las instrucciones del autor.
-- Previsualización de planos cinematográficos: los ejemplos de la model card incluyen planos aéreos continuos y primeros planos con detalle de iluminación y sonido ambiente descritos, lo que encaja con previsualización de secuencias.
-- Integración en pipelines existentes de LTX-2.5: al sustituir únicamente los pesos del transformer de difusión, se puede adoptar sin rehacer la infraestructura de inferencia ya montada para el base.
-- Iteración de estilo con comparativas base vs. fine-tune: los pares de vídeos de muestra (LTX-2.5 frente a Phai-M1) permiten evaluar la mejora en estilos concretos antes de desplegar.
+- Producción de animación 2D y 3D china: el modelo se ha enriquecido específicamente con este tipo de contenido, por lo que es adecuado para generar secuencias con estéticas de animación asiática en pipelines de previsualización o storyboards.
+- Creación de vídeo publicitario con CG estilizado: permite generar clips con lenguaje de diseño y paletas de color coherentes con una dirección de arte definida, partiendo de prompts de texto o imágenes de referencia.
+- Extensión de imágenes a vídeo para marketing: a partir de una imagen de producto o un keyframe, el modelo genera movimiento y continuidad temporal, útil para anuncios y contenido para redes.
+- Previsualización rápida en estudios de animación: sustituyendo los pesos de LTX-2.5 en un flujo existente, los equipos pueden comparar variantes estilísticas sin rehacer el pipeline.
+- Generación de vídeo de paisajes y escenas naturales: los ejemplos de la model card (tomas aéreas de terrazas de té, escenas domésticas) muestran capacidad para planos continuos con cámara en movimiento y luz ambiental.
+- Contenido multilingüe para mercados de habla china y árabe: los prompts pueden formularse en en, zh o ar, lo que facilita la localización de campañas.
+- Investigación en ajuste de modelos de difusión de vídeo: sirve como caso de estudio de SFT sobre una base potente para especialización estilística.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente comparativas cualitativas mediante pares de vídeos (LTX-2.5 frente a Phai-M1) para cuatro muestras, sin métricas numéricas.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente comparativas cualitativas mediante vídeos de muestra (LTX-2.5 frente a Phai-M1) para cuatro prompts, sin métricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Los pesos son de 22B parámetros en bf16, lo que implica aproximadamente 44 GB solo para los pesos del transformer de difusión, además de los componentes adicionales del pipeline (VAE, text encoder, etc.).
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño en bf16 se requiere hardware de clase profesional con memoria suficiente (A100/H100 de 80 GB o superiores son el rango habitual para este tamaño, aunque el autor no lo confirma).
-- ¿Cabe en GPU de consumo? No confirmado. Con 22B en bf16 no cabe en GPUs de consumo de 24 GB sin cuantización, y no se documentan cuantizaciones alternativas.
-- Opciones de despliegue: el autor indica que se integra en cualquier pipeline que use LTX-2.5, sustituyendo los pesos de `diffusion_models`. No se detallan herramientas concretas (ComfyUI, vLLM, etc.) en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con pesos en bf16 y un tamaño aproximado de 22B, el transformador de difusión requeriría del orden de decenas de GB de VRAM solo para los pesos, además de memoria para activaciones y el resto de componentes del pipeline de vídeo.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del repositorio (127,2 GB) y los pesos en bf16, se orienta a GPUs de centro de datos (A100, H100) o configuraciones multi-GPU; no se confirma compatibilidad con GPUs de consumo.
+- ¿Cabe en GPU de consumo? No confirmado; el tamaño de pesos y del repositorio hace improbable su ejecución en GPUs de consumo sin cuantización agresiva, que no se documenta.
+- Opciones de despliegue: integración vía diffusers y reemplazo de pesos en pipelines de LTX-2.5; el autor no detalla soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusión de vídeo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phai-M1 | 22B | no disponible | T2V, I2V, VR (fine-tune) | La de LTX-2.5 | Hugging Face (pesos bf16) |
-| LTX-2.5 (base) | 22B | no disponible | T2V, I2V, VR | LTX-2.5 | Hugging Face (Lightricks/LTX-2.5) |
-| Alternativas de generacion de video | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Phai-M1 | 22B (inferido) | no disponible | T2V/I2V/VR, especializado en animación china y CG | la de LTX-2.5 | Hugging Face, diffusers |
+| Lightricks/LTX-2.5 | no disponible | no disponible | T2V/I2V base | no disponible | Hugging Face |
+| Otros modelos de vídeo open source de la misma categoría | no disponible | no disponible | T2V/I2V | variable | variable |
 
-La comparativa más directa es con el propio modelo base LTX-2.5, del que Phai-M1 hereda arquitectura y licencia. No se dispone de datos de rendimiento numérico que permitan una comparación cuantitativa con otros modelos de generación de vídeo.
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-step textual ni thinking mode.
-- El autor advierte que el enriquecimiento de estilos es un área de soporte prevista en el diseño de datos, no una mejora de rendimiento medida; no hay benchmarks que respalden las afirmaciones cualitativas.
-- La licencia y condiciones de uso son las de LTX-2.5; es imprescindible revisar el fichero LICENSE del modelo base antes de cualquier uso comercial.
-- Dependencia del base: requiere descargar por separado los componentes de Lightricks/LTX-2.5 (excluyendo `diffusion_models`) para disponer del modelo completo.
-- Sesgos conocidos: no disponible. Al estar entrenado con datos enriquecidos con animación china y CG, puede presentar sesgos estilísticos hacia esas estéticas.
-- Riesgo de alucinación visual y artefactos de generación: no cuantificado en la información disponible.
-- Idiomas soportados para los prompts: no disponible; los ejemplos de la model card están en inglés.
-- No hay información sobre cuantizaciones alternativas ni requisitos mínimos de hardware confirmados.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validación comunitaria muy limitada.
+- La model card no publica benchmarks cuantitativos; las comparativas con LTX-2.5 son solo cualitativas y basadas en muestras seleccionadas.
+- El enriquecimiento estilístico se declara como área de soporte previsto en el diseño de datos, no como mejora de rendimiento medida; el autor lo advierte explícitamente.
+- Riesgo de sesgo derivado de la sobrerrepresentación de estilos de animación china y CG en los datos de ajuste, lo que puede reducir la diversidad estilística frente al modelo base en otros dominios.
+- Riesgo de alucinación visual y de incoherencias temporales inherente a los modelos de difusión de vídeo; no se documentan métricas de consistencia.
+- Idiomas soportados limitados a en, zh y ar según metadatos; no se detalla la calidad por idioma.
+- Licencia sujeta a la del modelo base LTX-2.5; es imprescindible revisar el fichero LICENSE del repositorio antes de un uso comercial.
+- El repositorio es de gran tamaño (127,2 GB), lo que implica requisitos de almacenamiento y ancho de banda considerables.
+- No se documentan límites de longitud de vídeo, resolución ni número de frames soportados.
+- La fecha de creación del repositorio (2026-11-25) y la información limitada sugieren un modelo reciente con documentación aún incompleta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PhaiModelLab/Phai-M1
-- Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
-- Demo online: https://phai.phanthy.com/console
-- Instrucciones de mejora de prompts (en el repo): `prompt_enhancement/enhancement_instructions.md`
-- Licencia (en el repo): `LICENSE`
+- Modelo base: https://huggingface.co/Lightricks/LTX-2.5
+- Demo online (compute limitado): https://phai.phanthy.com/console
+- Instrucciones de mejora de prompts: https://huggingface.co/PhaiModelLab/Phai-M1/blob/main/prompt_enhancement/enhancement_instructions.md
+- README en chino: https://huggingface.co/PhaiModelLab/Phai-M1/blob/main/README_zh.md
+- Licencia: https://huggingface.co/PhaiModelLab/Phai-M1/blob/main/LICENSE

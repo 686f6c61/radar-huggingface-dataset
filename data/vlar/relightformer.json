@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "vLAR/RelightFormer",
+  "slug": "vlar-relightformer",
+  "author": "vLAR",
+  "url": "https://huggingface.co/vLAR/RelightFormer",
+  "created_at": "2026-09-09T07:16:37.000Z",
+  "updated_at": "2026-12-04T05:23:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11792807720,
+  "storage_human": "11.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

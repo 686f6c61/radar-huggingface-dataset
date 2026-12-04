@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "palimpsest-ai/ERNIE-5.5-Flash-Preview-palimpsest-MXFP4",
+  "slug": "palimpsest-ai-ernie-5-5-flash-preview-palimpsest-mxfp4",
+  "author": "palimpsest-ai",
+  "url": "https://huggingface.co/palimpsest-ai/ERNIE-5.5-Flash-Preview-palimpsest-MXFP4",
+  "created_at": "2026-12-03T18:53:04.000Z",
+  "updated_at": "2026-12-03T18:55:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "ernie5_5_moe",
+    "ernie",
+    "moe",
+    "mxfp4",
+    "fp8",
+    "heretic",
+    "abliteration",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:baidu/ERNIE-5.5-Flash-Preview",
+    "base_model:quantized:baidu/ERNIE-5.5-Flash-Preview",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 299559241286,
+  "parameters_human": "299.56B",
+  "storage_bytes": 165935820459,
+  "storage_human": "165.9 GB",
+  "context_length": null,
+  "base_model": "baidu/ERNIE-5.5-Flash-Preview",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Palimpseste — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Palimpseste",
+      "snippet": "Codex Ephraemi Rescriptus de la Bibliothèque nationale de France (Ve siècle puis XIIe siècle). Un palimpseste (du grec ancien …"
+    },
+    {
+      "title": "Palimpsest - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Palimpsest",
+      "snippet": "The Archimedes Palimpsest, a work of the great Syracusan mathematician copied onto parchment in the 10th century and …"
+    },
+    {
+      "title": "Définition de palimpseste | Dictionnaire français",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/palimpseste",
+      "snippet": "Apr 9, 2024 · Définition de palimpseste : dictionnaire, étymologie, phonétique, citations littéraires, synonymes et antonymes de « …"
+    },
+    {
+      "title": "palimpseste - Définitions, synonymes, prononciation, exemples | Dico …",
+      "url": "https://dictionnaire.lerobert.com/definition/palimpseste",
+      "snippet": "Définition, exemples et prononciation de palimpseste : Parchemin dont on a effacé la première écriture po…"
+    },
+    {
+      "title": "Palimpseste — Géoconfluences",
+      "url": "https://geoconfluences.ens-lyon.fr/glossaire/palimpseste",
+      "snippet": "Jul 2, 2024 · Au sens propre, un palimpseste est un manuscrit écrit sur un parchemin que les moines copistes du Moyen-Âge …"
+    }
+  ]
+}

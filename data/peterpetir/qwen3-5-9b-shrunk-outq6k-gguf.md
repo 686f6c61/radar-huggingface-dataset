@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Qwen3.5-9B-Shrunk-OutQ6K-GGUF es una distribucion GGUF derivada de un modelo Qwen3.5 de 9B, publicada por el usuario PeterPetir. No se trata de un modelo entrenado desde cero, sino de una intervencion quirurgica sobre un GGUF previo (procedente de merges de Nightmedia y DavidAU, con estirpe "uncensored"/abliterated) en el que se recuantiza unicamente la cabeza de salida (`output.weight`, tensor `[4096, 248320]`) de BF16 a Q6_K, manteniendo los otros 426 tensores y 66 campos de metadatos copiados bit a bit. El resultado reduce el fichero de 4,60 GiB a 3,49 GiB (-24,3%) sin tocar las 32 capas de razonamiento.
+Qwen3.5-9B-Shrunk-OutQ6K-GGUF es una distribucion GGUF derivada del modelo Qwen3.5-9B, publicada por el usuario PeterPetir. No es un modelo entrenado desde cero, sino una re-cuantizacion quirurgica de un merge comunitario de variantes Qwen3.5-9B (abliterated/uncensored) orientadas a generacion de codigo y escritura creativa. El autor parte de un GGUF de 4,60 GiB y aplica cuantizacion selectiva unicamente sobre el tensor de salida (LM head), dejando intactos los 426 tensores restantes y los 66 campos de metadatos.
 
-El objetivo declarado es la inferencia 100% local en CPU en portatiles modestos (caso de referencia: Intel i5-1135G7, 4 nucleos, 7,6 GiB de RAM, sin GPU), donde el GGUF original dejaba un margen de RAM muy ajustado. El autor acompana el modelo de un arnes de verificacion ("Extra Engine v3") y un benchmark de 30 tareas de codigo Python, con el que reporta una tasa de acierto combinada del 90,0% (27/30) frente a un 0,0% del modelo base sin el arnes en el mismo hardware.
+El problema que aborda es practico: el tensor `output.weight` en BF16 ocupaba 1.940 MiB (41,3% del archivo), lo que inflaba el consumo de RAM a unos 7,2 GiB y hacia inviable la inferencia comoda en CPU. Al re-cuantizar solo esa capa a Q6_K, el archivo baja a 3,49 GiB (-24,3%) y el footprint de RAM a unos 3,7 GiB, manteniendo intactas las 32 capas de razonamiento del modelo original.
 
-La relevancia es acotada: es un artefacto de optimizacion de despliegue, no un modelo nuevo. Su interes esta en la tecnica de recuantizacion selectiva de la cabeza de salida y en la documentacion del compromiso entre tamano, velocidad en CPU y calidad resultante. La arquitectura subyacente es la hibrida de Qwen3.5 (Gated DeltaNet + GQA en proporcion 3:1), con 8.953.803.264 parametros totales segun los safetensors del modelo base.
+Es relevante ahora porque demuestra una tecnica de compresion selectiva reproducible (herramienta `shrink_output_head.py`) para modelos híbridos con vocabulario grande, y porque el autor publica un arnes de evaluacion en Rust que reporta una tasa de exito del 90% en un benchmark propio de 30 tareas de Python. Conviene tratar estas cifras con cautela: son autoinformadas y dependen de un verificador propio con reintentos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen3.5: Gated DeltaNet + GQA en proporcion 3:1, 32 capas |
-| Parametros totales | 8.953.803.264 (dato del modelo base en safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de despliegue usa `-c 4096` |
-| Tipos de cuantizacion | Mezcla heredada del GGUF original (IQ2_S / IQ3_S / Q4_K / F32) con `output.weight` recuantizado a Q6_K |
+| Arquitectura | Transformer hibrido: 32 capas (DeltaNet hibrido + GQA), segun model card |
+| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `-c 4096`) |
+| Tipos de cuantizacion | Mezcla por tensor: IQ2_S, IQ3_S, Q4_K, F32 (426 tensores heredados) + Q6_K (LM head) |
 | Idiomas soportados | en, id |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5 para 9B: un transformer hibrido de 32 capas que combina capas Gated DeltaNet (atencion lineal con estado recurrente) y capas de atencion con GQA en una proporcion 3:1. La cabeza de salida tiene un vocabulario de 248.320 tokens y dimension oculta de 4096. No se dispone de informacion sobre el volumen de tokens de preentrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo Qwen3.5 original, por lo que esos datos deben considerarse no disponibles en esta ficha.
+El modelo subyacente es un transformer hibrido de 32 capas que combina capas DeltaNet (atencion lineal de tipo delta) con capas de atencion GQA, segun la descripcion del autor. El tensor de salida tiene forma `[4096, 248320]`, lo que indica una dimension oculta de 4096 y un vocabulario de 248.320 tokens. Este vocabulario inusualmente grande es precisamente lo que hace que la LM head domine el tamano del archivo.
 
-El proceso de esta publicacion no es entrenamiento sino cirugia de tensores: se toma un GGUF ya cuantizado en 2,5 bits efectivos (procedente de merges "uncensored"/abliterated de Nightmedia y DavidAU) y se recuantiza solo `output.weight` mediante `ggml_quantize_chunk` de `libggml-base.so`, dejando intactos el resto de tensores y la plantilla de chat. La innovacion tecnica destacable es precisamente esa selectividad: la cabeza de salida ocupaba el 41,3% del fichero en BF16 (1.940,0 MiB) y pasa a 795,7 MiB en Q6_K, evitando la doble cuantizacion del resto del modelo. El autor publica la herramienta (`shrink_output_head.py`) y el arnes de evaluacion en su repositorio de GitHub.
+No hay informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, fases de RLHF/DPO) en la informacion proporcionada. Lo que si se documenta es el proceso de merge comunitario: el autor parte de `Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-IQ2_M`, un modelo abliterated/uncensored construido a partir de seis modelos base de nightmedia y DavidAU. La innovacion tecnica de esta release es la cuantizacion selectiva: re-cuantizar solo `output.weight` a Q6_K mediante `ggml_quantize_chunk` de `libggml-base.so` y copiar bit a bit los 426 tensores restantes, evitando la doble cuantizacion. El autor acompania un arnes de inferencia en Rust (`harness-rs`, binario de 2,0 MB) con verificador AST y watchdog de sistema operativo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles e indonesio, con plantilla de chat preservada del GGUF original.
-- Generacion de codigo Python: el benchmark del autor cubre algoritmos, estructuras de datos, parsing, programacion dinamica, grafos y depuracion.
-- Razonamiento en modo "thinking" (`enable_thinking`), aunque el autor recomienda desactivarlo en CPU por los bucles largos dentro de `<think>`.
-- Contenido sin censura (variante "uncensored"/abliterated), orientada a escritura creativa y temas que los modelos alineados suelen rechazar.
-- Compatibilidad con llama.cpp y servidor compatible con endpoints (`llama-server`), con soporte de `--jinja` para plantillas.
-- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente multi-paso en la informacion proporcionada.
+- Generacion de texto conversacional y de escritura creativa (los modelos base incluyen variantes orientadas a escritura estilo Bradbury, Orwell y F451).
+- Generacion de codigo en Python, Rust y JavaScript, con ejecucion estandarizada en el arnes del autor.
+- Razonamiento multi-paso con modo thinking, aunque el autor recomienda desactivarlo (`enable_thinking: false`) para evitar bucles en la etiqueta think.
+- Soporte de API compatible con OpenAI a traves de `llama-server`, vLLM u Ollama.
+- Capacidad de agente de codigo: inspeccion de repositorio, entrevista de dominio y generacion autonoma de arneses (plugin `harness-builder` v0.2.0).
+- Multilingue limitado a ingles e indonesio segun los metadatos; no se declara soporte de castellano.
+- Sin capacidades de vision ni audio declaradas.
 
 ## Casos de uso
 
-- Inferencia local en portatiles sin GPU: el fichero de 3,49 GiB deja unos 3,7 GiB de RAM libre en un equipo de 7,6 GiB, lo que permite ejecutar un modelo de 9B en CPU con llama.cpp sin swap agresivo.
-- Asistencia de programacion offline: el modelo resuelve tareas de algoritmos y parsing en Python con velocidades de 1,25-2,35 t/s en un i5 de cuatro nucleos, adecuado para entornos sin conectividad o con requisitos de privacidad estrictos.
-- Generacion de codigo con verificacion automatica: el arnes "Extra Engine v3" ejecuta el codigo generado y reintenta con cambio de estrategia, lo que encaja en pipelines de evaluacion tipo CI para tareas acotadas.
-- Escritura creativa sin filtros: al ser una variante abliterated, sirve para narrativa y guiones donde los modelos alineados aplican rechazos, siempre con revision editorial humana.
-- Prototipado educativo y demos de cuantizacion: la documentacion del diff de tensores y la herramienta de recuantizacion selectiva son utiles para ensenar el impacto de la cabeza de salida en el tamano del fichero.
-- Sustitucion de modelos mayores en hardware restringido: el autor compara con un Qwen3.8-27B en IQ2_M (10,87 GiB) y reporta entre 16x y 29x mas velocidad en CPU con este modelo de 9B, lo que lo hace viable donde el 27B no cabe en RAM.
-- Experimentacion con modelos derivados: sirve como base para probar merges, recuantizaciones o plantillas de chat sobre la arquitectura hibrida de Qwen3.5.
+- Asistencia de codigo en local sin GPU: con 3,49 GiB y ~3,7 GiB de RAM, el modelo se ejecuta en CPU en portatiles convencionales mediante llama.cpp, lo que permite entornos de desarrollo sin acelerador.
+- Generacion y depuracion de scripts Python con verificacion automatica: el arnes en Rust ejecuta el codigo generado contra tests y reintenta hasta cinco veces, adecuado para pipelines de generacion con validacion.
+- Prototipado de agentes de codigo: el plugin `harness-builder` guia a un agente en la inspeccion de un codebase y la generacion de un arnes de evaluacion propio, util para equipos que quieren montar su propio bucle de evaluacion.
+- Escritura creativa y ficcion sin filtros: las variantes base incluyen merges orientados a escritura (Bradbury, Orwell) y abliterated, adecuados para experimentacion literaria o generacion de narrativa sin rechazos.
+- Sustitucion de modelos de mayor tamano en hardware restringido: el autor compara con un Qwen3.8-27B en IQ2_M de 10,87 GiB y reporta entre 16 y 29 veces mas velocidad de inferencia con este modelo, lo que lo hace viable donde el 27B no lo es.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye el script `shrink_output_head.py`, util para reproducir la compresion selectiva sobre otros GGUF con vocabulario grande.
+- Despliegue de servicio conversacional ligero en CPU: con `llama-server` en modo compatible OpenAI, puede servir como backend de chat en una maquina modesta.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los del benchmark propio del autor (30 tareas Python, Intel i5-1135G7, 4 nucleos, 7,6 GiB RAM, sin GPU), con verificacion por ejecucion y reintentos:
+Los datos proceden del benchmark propio del autor (30 tareas de Python: 10 iniciales y 20 no vistas). Son cifras autoinformadas y dependen del verificador y de la estrategia de reintentos del arnes, por lo que no son comparables directamente con benchmarks academicos estandar.
 
-| Configuracion | Tasa de acierto | Velocidad (CPU) | Tamano |
-|---|---|---|---|
-| 9B base plano, `enable_thinking: true` | 0,0% (0/2, bloqueado en `<think>`) | 10-13 min/tarea | 4,60 GiB |
-| 9B Shrunk + Smart Engine (10 tareas iniciales) | 70,0% (7/10, todas `try=1`) | 1,5-3 min/tarea | 3,49 GiB |
-| 9B Shrunk + verificador etapas 1-2 (10 iniciales) | 100,0% (10/10, todas `try=1`) | 1,23-1,69 t/s | 3,49 GiB |
-| 9B Shrunk + Extra Engine v2 (20 tareas no vistas) | 65,0% (13/20) | 0,90-2,04 t/s | 3,49 GiB |
-| 9B Shrunk + Extra Engine v3 (30 tareas) | 90,0% (27/30: 10/10 + 17/20) | 1,25-2,35 t/s | 3,49 GiB |
+| Configuracion | Tasa de exito | Velocidad | Tamano |
+|---|---:|---:|---:|
+| Baseline 9B plano (`enable_thinking: true`) | 0,0% (0/2, bloqueado en etiqueta think) | 10-13 min/tarea | 4,60 GiB |
+| Shrunk 9B + Smart Engine (10 tareas) | 70,0% (7/10) | 1,5-3 min/tarea | 3,49 GiB |
+| Shrunk 9B + verificador etapas 1-2 (10 tareas) | 100,0% (10/10) | 1,23-1,69 t/s | 3,49 GiB |
+| Shrunk 9B + Extra Engine v2 (20 tareas no vistas) | 65,0% (13/20) | 0,90-2,04 t/s | 3,49 GiB |
+| Shrunk 9B + Extra Engine v3 / Rust Harness (30 tareas) | 90,0% (27/30) | 1,25-2,35 t/s | 3,49 GiB |
 
-Comparativa del autor frente a Qwen3.8-27B en IQ2_M en el mismo portatil: 3,49 GiB frente a 10,87 GiB (3,1x menor), 1,25-2,35 t/s frente a 0,081 t/s (16x-29x mas rapido). El propio autor advierte que el 27/30 incluye reintentos automaticos (hasta 5 intentos en tareas rescatadas) y no es generacion a un solo disparo; tres tareas (`py_18_csv_parse_line`, `py_21_spiral_matrix`, `py_24_bipartite_check`) quedaron sin resolver. No hay resultados publicados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Comparativa directa declarada por el autor frente a Qwen3.8-27B en IQ2_M:
+
+| Metrica | Qwen3.8-27B (IQ2_M) | Este modelo + Extra Engine v3 |
+|---|---|---|
+| Tamano de archivo | 10,87 GiB | 3,49 GiB (3,1x menor) |
+| Velocidad | 0,081 t/s | 1,25-2,35 t/s (16x-29x) |
+| Precisión en codigo | 73,5-88,2% (claim upstream) | 90,0% (27/30) |
+
+No se han publicado resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las tres tareas no resueltas fueron `py_18_csv_parse_line`, `py_21_spiral_matrix` y `py_24_bipartite_check`.
 
 ## Requisitos de hardware
 
-- RAM estimada: el fichero pesa 3,49 GiB; en el caso de referencia se observan unos 3,7 GiB libres sobre 7,6 GiB totales con el modelo cargado.
-- VRAM: no aplica para el caso de uso declarado (CPU-only); al ser GGUF puede descargarse a GPU con llama.cpp si se dispone de VRAM suficiente (no cuantificada en la informacion).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el autor disena el artefacto explicitamente para cero GPU.
-- CPU de referencia: Intel i5-1135G7, 4 nucleos, con `-t 4`.
-- Cabe en equipos consumer de gama baja: si, en portatiles con 8 GiB de RAM o mas; con 4 GiB de RAM no cabe con holgura.
-- Despliegue: llama.cpp (`llama-server` con `--jinja`, `-c 4096`, `-np 1`, `--no-reasoning-preserve`). No se documenta compatibilidad con vLLM, TGI ni Ollama.
-- Throughput: 1,25-2,35 t/s en el hardware de referencia para tareas de codigo; 0,90-2,04 t/s en las tareas no vistas. Latencia por tarea de 1,5 a 3 minutos con el arnes.
-- Muestreo recomendado por el autor: `temperature=0.15`, `top_p=0.9`, `repeat_penalty=1.05`, `presence_penalty=0.0`.
+- VRAM/RAM para inferencia: aproximadamente 3,7 GiB de footprint segun el autor (frente a ~7,2 GiB del GGUF original de 4,60 GiB).
+- Cabe holgadamente en GPU de consumo: cualquier GPU con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070) puede cargar el modelo completo en VRAM; tambien en Apple Silicon con memoria unificada.
+- Inferencia en CPU viable: el autor lo orienta explicitamente a `cpu-inference`; el ejemplo usa `-t 4` hilos.
+- GPU de datacenter (A100, H100) innecesarias para este tamano; solo tendrian sentido para servir muchas instancias en paralelo.
+- Opciones de despliegue: `llama-server` (recomendado, con `--jinja` y `--no-reasoning-preserve`), llama.cpp CLI, Ollama, y endpoints compatibles OpenAI como vLLM (aunque vLLM no consume GGUF de forma nativa sin conversion).
+- Throughput declarado: 1,25-2,35 t/s en la configuracion de CPU del autor; con GPU el rendimiento seria sustancialmente mayor, pero no se aportan cifras.
+- Parametros de muestreo recomendados para codigo: `temperature=0.15`, `top_p=0.9`, `repeat_penalty=1.05`, `presence_penalty=0.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano del fichero | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-9B-Shrunk-OutQ6K-GGUF (este) | 8,95B | no disponible | 3,49 GiB | Apache-2.0 | GGUF en HF, 0 descargas |
-| Qwen3.8-27B IQ2_M (referencia del autor) | no disponible | no disponible | 10,87 GiB | no disponible | citado en la model card |
-| GGUF original `Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-IQ2_M` | 8,95B | no disponible | 4,60 GiB | Apache-2.0 | upstream de Nightmedia/DavidAU |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Notas |
+|---|---|---:|---:|---|---|
+| Qwen3.5-9B-Shrunk-OutQ6K (este) | ~8,95B | no disponible | 3,49 GiB | Apache-2.0 | GGUF mixto IQ2/IQ3/Q4 + Q6_K en LM head |
+| Qwen3.8-27B (IQ2_M) | ~27B (no confirmado) | no disponible | 10,87 GiB | no disponible | Referencia del autor; mas preciso en teoria pero 16-29x mas lento en su hardware |
+| GGUF original de origen (4,60 GiB) | ~8,95B | no disponible | 4,60 GiB | Apache-2.0 | Mismo modelo sin la compresion de la LM head |
+| Qwen3.5-9B base (upstream) | ~8,95B | no disponible | no disponible | no disponible | Modelo original sin merges uncensored; no evaluado aqui |
 
-La comparacion con el 27B se limita a tamano, velocidad en CPU y tasa de acierto en el benchmark propio; no hay datos de benchmarks estandar que permitan una comparacion de calidad entre ambos. Frente al GGUF original, la unica diferencia medible es el tamano (-24,3%) y el margen de RAM, sin cambios en las capas de razonamiento segun el autor.
+La comparativa con modelos de la misma categoria fuera del ecosistema Qwen3.5 no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: no aplica filtros de seguridad alineados, por lo que puede generar contenido danino, sesgado o inapropiado; requiere moderacion externa en cualquier despliegue publico.
-- Cuantizacion agresiva heredada: el cuerpo del modelo esta en 2,5 bits efectivos (IQ2_S/IQ3_S), lo que degrada calidad frente al BF16 original; el autor reconoce un "techo de peso" en esa cuantizacion como causa de las tres tareas no resueltas.
-- Riesgo de alucinacion elevado en tareas de codigo y razonamiento por la cuantizacion extrema; los resultados del 90% dependen del arnes de verificacion con reintentos, no de la generacion directa.
-- Idiomas: solo ingles e indonesio declarados; el castellano no esta soportado oficialmente.
-- Contexto: no documentado; el ejemplo de despliegue limita a 4096 tokens, muy por debajo de lo habitual en modelos Qwen3.5.
-- Bucles de razonamiento: con `enable_thinking: true` el modelo se bloquea dentro de `<think>` en CPU (0,0% en el baseline del autor); es necesario desactivarlo.
-- Licencia Apache-2.0 heredada de los metadatos del GGUF, pero la cadena de merges y derivados upstream (Nightmedia, DavidAU) conviene revisarla antes de uso comercial.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validacion independiente de terceros.
-- El benchmark es de 30 tareas Python en un unico equipo; no es extrapolable a otros dominios ni hardware.
+- Modelo abliterated/uncensored: los merges base han eliminado mecanismos de rechazo, por lo que puede generar contenido inapropiado sin filtros. No apto para exposicion directa a usuarios finales sin moderacion externa.
+- Las cifras de benchmark (90% en 30 tareas) son autoinformadas, usan un verificador propio con hasta cinco reintentos y no son comparables con HumanEval o SWE-bench.
+- El modo thinking por defecto puede entrar en bucles en la etiqueta think; el autor recomienda desactivarlo explicitamente.
+- Idiomas declarados solo en e indonesio; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
+- La cuantizacion agresiva de las capas internas (IQ2_S/IQ3_S) puede degradar el razonamiento en tareas que requieren precision numerica o de formato; tres tareas del benchmark quedaron sin resolver atribuidas al "techo de 2,5 bits".
+- El modelo es un merge comunitario de seis derivados, no un modelo oficial de Qwen; la calidad y los sesgos heredan de merges no auditados.
+- Licencia Apache-2.0 heredada de los metadatos del GGUF de origen; conviene verificar que todos los modelos base del merge permitan uso comercial.
+- Longitud de contexto real no documentada; el ejemplo de despliegue limita a 4096 tokens, muy por debajo de lo habitual en la familia Qwen.
+- El repositorio tiene solo 6 likes y 1.848 descargas, con una unica release reciente (noviembre de 2026); no hay validacion independiente de las afirmaciones del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PeterPetir/Qwen3.5-9B-Shrunk-OutQ6K-GGUF
-- Repositorio del autor (codigo, herramienta de cirugia GGUF, Extra Engine v3 y benchmark): https://github.com/peterpetir123/qwen3.5-local-lab
-- Herramienta de recuantizacion selectiva: https://github.com/peterpetir123/qwen3.5-local-lab/blob/main/tools/shrink_output_head.py
-- Tareas del benchmark: https://github.com/peterpetir123/qwen3.5-local-lab/blob/main/benchmark/tasks_30.json
+- Repositorio del laboratorio y arnes: https://github.com/peterpetir123/qwen3.5-local-lab
+- Script de compresion selectiva: https://github.com/peterpetir123/qwen3.5-local-lab/blob/main/tools/shrink_output_head.py
+- Benchmark de 30 tareas: https://github.com/peterpetir123/qwen3.5-local-lab/blob/main/benchmark/tasks_30.json
 - Portfolio del autor: https://peterpetir123.github.io
-- Modelo base upstream (Nightmedia): https://huggingface.co/nightmedia
-- Modelo base upstream (DavidAU): https://huggingface.co/DavidAU
+- Modelo base 1: https://huggingface.co/nightmedia/Qwen3.5-9B-TNG-PKD-Qwopus-Coder
+- Modelo base 2: https://huggingface.co/nightmedia/Qwen3.5-9B-TNG-PKD-Qwopus-Coder-Fable-Polaris-Writer-V4-ANDR2B
+- Modelo base 3: https://huggingface.co/nightmedia/Qwen3.5-9B-TNG-PKD-Qwopus-Writer-Bradbury-F451-Orwell-1984
+- Modelo base 4: https://huggingface.co/DavidAU/Qwen3.5-9B-Pro-Writer-1984-Orwell-Uncensored-Heretic
+- Modelo base 5: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Bradbury-F451-Pro-Writer-Uncensored-Heretic
+- Modelo base 6: https://huggingface.co/DavidAU/Qwen3.5-9B-Polar-Rev1-Uncensored-Heretic

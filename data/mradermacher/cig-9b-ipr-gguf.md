@@ -2,88 +2,92 @@
 
 ## Resumen
 
-CIG-9B-IPR-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo base CodeImageGen/CIG-9B-IPR, publicada por el usuario mradermacher. El repositorio no contiene un modelo entrenado desde cero, sino una conversión y cuantización del modelo original a varios niveles de precisión para facilitar su ejecución en hardware modesto mediante llama.cpp y herramientas compatibles. El modelo base cuenta con 9.197.093.888 parámetros (aproximadamente 9,2 mil millones), lo que lo sitúa en la gama de modelos de tamaño medio.
+CIG-9B-IPR-GGUF es la version cuantizada en formato GGUF del modelo Pictor-9B, desarrollado originalmente por CodeImageGen y empaquetado por mradermacher. Se trata de un modelo de 9.197 millones de parametros (aproximadamente 9,2 mil millones) especializado en generacion de imagenes basada en codigo, concretamente mediante la generacion de codigo JavaScript que, al ejecutarse, produce la imagen solicitada. Esta orientacion lo distingue de los modelos de difusion convencionales y de los modelos de lenguaje puros.
 
-La relevancia de esta ficha es práctica: el repositorio ofrece 12 variantes de cuantización (desde Q2_K hasta F16, además de IQ4_XS), lo que permite desplegar el modelo en GPUs de consumo con distintos compromisos de memoria y calidad. El tamaño total del repositorio es de 65,4 GB, lo que refleja la suma de todas las variantes incluidas.
+El modelo resuelve el problema de la generacion de imagenes mediante un paradigma programatico: en lugar de predecir pixeles o latentes, genera instrucciones JavaScript que dibujan la imagen. Este enfoque permite una representacion compacta y determinista del resultado, y facilita la inspeccion y edicion del codigo generado. El repositorio es una conversion estatica de los pesos originales a GGUF, lo que permite su ejecucion en entornos con llama.cpp y herramientas compatibles.
 
-No se dispone de información pública en la model card sobre la arquitectura del modelo base, los datos de entrenamiento, los idiomas soportados ni la licencia. La información disponible se limita a los metadatos de la cuantización y al recuento de parámetros verificado en safetensors del modelo original.
+La relevancia de esta ficha radica en que el repositorio ofrece hasta doce variantes de cuantizacion (desde Q2_K de 4,1 GB hasta f16 de 18,5 GB), lo que posibilita desplegar un modelo de 9B en hardware de consumo. La licencia Apache 2.0 y el soporte de la libreria transformers facilitan su integracion en pipelines existentes. El modelo esta etiquetado como conversational y text-to-image, y declara el ingles como unico idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.197.093.888 (~9,2 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Pictor-9B; orientado a generacion de codigo/imagen) |
+| Parametros totales | 9.197.093.888 (9,2B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base presumiblemente en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 84,0 GB con todas las variantes) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible ningún detalle sobre la arquitectura del modelo base CIG-9B-IPR: ni el tipo de transformer, ni si emplea atención lineal, mezcla de expertos o alguna variante híbrida. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Pictor-9B en la documentacion proporcionada. Por el tamano (9,2B parametros) y las etiquetas del repositorio (transformers, conversational, code-based-image-generation), se trata presumiblemente de un transformer decoder-only adaptado para emitir codigo JavaScript como representacion intermedia de imagenes. El repositorio de mradermacher no incluye detalles sobre el dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al proceso de cuantización, la model card indica los metadatos `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversión desde pesos en formato Hugging Face (probablemente safetensors) mediante la herramienta de cuantización de llama.cpp. No se indica si se preservó el tensor `mmproj` (proyección multimodal), lo que apunta a que el modelo base es probablemente solo de texto, aunque este extremo no se confirma.
+La innovacion tecnica principal es el paradigma de generacion de imagenes basada en codigo: el modelo produce programas JavaScript que, al ejecutarse, renderizan la imagen. Este repositorio concreto no aporta cambios arquitectonicos, sino que es una conversion de los pesos originales a formato GGUF con doce niveles de cuantizacion. Existe ademas una variante con cuantizacion ponderada/imatrix en el repositorio CIG-9B-IPR-i1-GGUF del mismo autor.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio sugiere que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse a través de infraestructuras de inferencia estándar.
-- Ejecución local mediante llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
-- Capacidades específicas de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible.
+- Generacion de imagenes mediante codigo JavaScript (code-based image generation).
+- Generacion de texto conversacional (etiqueta conversational en el repositorio).
+- Salida de codigo JavaScript ejecutable que representa visualmente la imagen solicitada.
+- Capacidad de inspeccion y edicion del codigo generado, al ser este el artefacto intermedio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo: con la variante Q4_K_M (aproximadamente 5-6 GB), el modelo puede ejecutarse en una GPU de consumo de 8 GB de VRAM, lo que permite prototipar aplicaciones conversacionales sin depender de servicios en la nube.
-- Servicio de chat interno: la etiqueta `conversational` y la compatibilidad con endpoints permiten montar un servidor de inferencia con llama.cpp o vLLM (si soporta GGUF) para un asistente de uso interno en equipos pequeños.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes, lo que facilita medir la degradación de calidad entre Q2_K y F16 para decidir el punto óptimo de despliegue en un proyecto concreto.
-- Integración en aplicaciones de escritorio: herramientas como LM Studio o Jan pueden cargar directamente los ficheros GGUF, permitiendo incorporar el modelo a asistentes locales sin backend adicional.
-- Pruebas de concepto en CPU: las variantes Q2_K y Q3_K_S reducen el peso a unos 3-4 GB, lo que permite inferencia en CPU con RAM moderada para tareas de baja latencia no crítica.
-- Fine-tuning ligero o destilación: aunque el repositorio es de inferencia, los pesos F16 pueden servir como referencia para comparar salidas frente a un modelo ajustado.
+- Generacion de ilustraciones tecnicas y diagramas: el modelo emite codigo JavaScript que dibuja la imagen, lo que permite versionar el resultado en un repositorio y regenerarlo de forma determinista, algo imposible con modelos de difusion.
+- Prototipado rapido de graficos para aplicaciones web: el codigo JavaScript generado puede insertarse directamente en un canvas HTML, acelerando la creacion de visualizaciones en entornos de frontend.
+- Generacion de iconos y elementos de UI parametrizables: al ser codigo, los colores, tamanos y formas pueden modificarse mediante variables sin regenerar la imagen desde cero.
+- Educacion y ensenanza de programacion grafica: el modelo sirve como generador de ejemplos de codigo JavaScript que dibujan formas, util en cursos de canvas o processing.
+- Automatizacion de assets para videojuegos o prototipos: generacion de sprites o elementos graficos simples a partir de descripciones textuales, con la ventaja de que el codigo es auditable.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_S (5,6 GB) y Q5_K_M (6,8 GB), puede ejecutarse en GPUs de consumo para generar codigo de imagen en local sin depender de APIs externas.
+- Integracion en pipelines de CI/CD para pruebas visuales: el codigo generado puede ejecutarse en tests automatizados que verifiquen propiedades de la imagen (dimensiones, colores dominantes) sin comparacion pixel a pixel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de cada cuantización):
-  - F16: ~18,4 GB (2 bytes por parámetro).
-  - Q8_0: ~9,8 GB.
-  - Q6_K: ~7,6 GB.
-  - Q5_K_M: ~6,6 GB.
-  - Q4_K_M: ~5,6 GB.
-  - Q3_K_M: ~4,5 GB.
-  - Q2_K: ~3,4 GB.
-- GPU recomendadas: para F16 y Q8_0, A100 40 GB, H100 o RTX 4090 (24 GB); para Q4_K_M y Q5_K_M, RTX 4090, RTX 4080, RTX 3090 o RTX 4070 Ti; para Q3_K_M y Q2_K, RTX 3060 12 GB, RTX 4060 Ti 16 GB o incluso GPUs de 8 GB.
-- Cabe en GPU de consumo: sí, en la mayoría de variantes Q4 y Q3; la F16 requiere una GPU de 24 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que habría que verificar compatibilidad.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,1 GB; Q3_K_S ~4,5 GB; Q4_K_S ~5,6 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. A estas cifras hay que anadir el overhead de contexto y del runtime.
+- GPU recomendadas: para f16 o Q8_0, una A100 40GB o H100 resulta holgada; para Q6_K y Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes; para Q4_K_M y Q4_K_S, una RTX 4070 Ti (12 GB) o RTX 3060 (12 GB) cubren la demanda.
+- Cabe en GPU de consumo: si, en todas las cuantizaciones hasta Q8_0 con GPUs de 12-24 GB; f16 requiere 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama (a partir del GGUF), y servidores compatibles con GGUF; el repositorio esta etiquetado como endpoints_compatible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CIG-9B-IPR-GGUF | ~9,2 B | no disponible | no disponible | GGUF | Hugging Face |
-| Alternativas de ~9 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CIG-9B-IPR-GGUF (este) | 9,2B | no disponible | Generacion de imagen por codigo (GGUF) | Apache 2.0 | Hugging Face |
+| Pictor-9B (base) | 9,2B | no disponible | Generacion de imagen por codigo (safetensors) | Apache 2.0 | Hugging Face |
+| CIG-9B-IPR-i1-GGUF | 9,2B | no disponible | Variante con cuantizacion imatrix | Apache 2.0 | Hugging Face |
 
-No se dispone de información suficiente sobre el modelo base ni sobre alternativas comparables en la documentación proporcionada para establecer una comparativa rigurosa con modelos de la misma categoría.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está indicada en el repositorio, por lo que no se puede confirmar si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo base (CodeImageGen/CIG-9B-IPR) antes de cualquier despliegue en producción.
-- No se documentan los idiomas soportados; el rendimiento en castellano es desconocido y podría ser deficiente si el modelo base se entrenó predominantemente en inglés.
-- No se dispone de información sobre sesgos, alineación o seguridad del modelo base.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de esta escala; no hay evaluaciones publicadas que lo cuantifiquen.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de las respuestas; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio no incluye información sobre tool calling, agentes ni capacidades multimodales; no debe asumirse su disponibilidad.
-- El tamaño del repositorio (65,4 GB) implica descargas largas; conviene descargar solo el fichero de la cuantización deseada.
+- El modelo solo declara soporte de ingles; las peticiones en castellano pueden degradar la calidad del codigo generado.
+- La generacion de imagenes depende de la ejecucion del codigo JavaScript resultante; un codigo sintacticamente valido puede producir un resultado visual incorrecto o fallar en tiempo de ejecucion.
+- Riesgo de alucinacion: el modelo puede generar APIs o funciones JavaScript inexistentes o incompatibles con el entorno de ejecucion del usuario.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre la composicion del dataset de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del repositorio no ofrece garantias sobre el modelo base ni sobre la calidad de las cuantizaciones.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad del codigo generado; se recomienda Q4_K_M o superior para produccion.
+- El repositorio tiene un unico like y 2200 descargas en la fecha de consulta, lo que sugiere una validacion comunitaria limitada.
+- No hay informacion sobre la longitud de contexto soportada, lo que impide garantizar el manejo de prompts largos o conversaciones multi-turno extensas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CIG-9B-IPR-GGUF
-- Modelo base: https://huggingface.co/CodeImageGen/CIG-9B-IPR
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/CIG-9B-IPR-GGUF
+- Modelo base: https://huggingface.co/CodeImageGen/Pictor-9B
+- Variante imatrix: https://huggingface.co/mradermacher/CIG-9B-IPR-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#CIG-9B-IPR-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests

@@ -2,125 +2,118 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Sushi-2bpw es un empaquetado cuantizado del modelo Qwen/Qwen3.8-Flash-Next, desarrollado por Qwen, preparado por el usuario beamster para el motor de inferencia sushi, una bifurcación de mlx-serve orientada de forma nativa a Apple Silicon. El objetivo declarado del pack es hacer que un modelo MoE de más de 21.000 millones de parámetros totales quepa en un Mac de 48 GB de memoria unificada, algo que ningún otro empaquetado de la misma familia consigue según la model card.
+Qwen3.8-Flash-Next-Sushi-2bpw es un empaquetado cuantizado del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario beamster para el motor de inferencia nativo sushi, diseñado específicamente para Apple Silicon. El objetivo declarado del autor es que el modelo quepa en un Mac de 48 GB de memoria unificada, algo que ningún otro pack de la familia Sushi consigue. Se trata, por tanto, de una distribución de pesos optimizada para hardware de consumo de Apple, no de un modelo nuevo.
 
-La receta de cuantización es mixta: los expertos enrutados (48 capas de 512 expertos más la capa MTP) se guardan en EXL3 a 2 bits por peso mediante un conversor propio, mientras que la parte densa (atención, GDN, expertos compartidos, hyper-connections, indexer, embedding y lm_head) se mantiene en 8 bits afín. Además incorpora una tabla de embeddings n-gram de 4 bits con grupo 32 que se lee desde el SSD y nunca se carga en memoria de GPU, la torre de visión Qwen3-VL ViT y la cabeza MTP.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen-texto, y el pack incluye la torre de visión Qwen3-VL ViT, la cabeza MTP (multi-token prediction) y una tabla de embeddings n-gram que se lee desde el SSD y nunca se carga en memoria de GPU. La cuantización combina EXL3 a 2 bits por peso para los expertos enrutados con cuantización afín de 8 bits para la parte densa (atención, GDN, expertos compartidos, hiperconexiones, indexador, embedding y lm_head).
 
-El modelo base es multimodal (image-text-to-text) y soporta hasta 1.048.576 tokens de contexto mediante YaRN x4 sobre los 262.144 nativos. El pack está pensado exclusivamente para sushi v1.0.4 o superior sobre macOS 26.2 o posterior: no carga en transformers, vLLM, mlx-lm ni exllamav3. Ocupa unos 65 GiB en disco, de los cuales 35,0 GiB son pesos y 29,8 GiB la tabla n-gram. Se distribuye bajo Qwen Community License 1.0.
+Su relevancia actual reside en que demuestra que un MoE multimodal de gran tamaño puede ejecutarse en un portátil o sobremesa de Apple con 48 GB, a costa de una degradación de calidad medida y acotada (KLD de 0,208 frente al checkpoint bf16). El pack solo funciona con sushi v1.0.4 o superior sobre macOS 26.2 o posterior y no carga en transformers, vLLM, mlx-lm ni exllamav3.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con atención, GDN, expertos compartidos, hyper-connections, indexer, cabeza MTP y torre de visión Qwen3-VL ViT |
-| Parámetros totales | 21.142.110.099 (dato real de safetensors) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 1.048.576 tokens (YaRN x4 sobre 262.144 nativos) |
-| Tipos de cuantización | Mixta: expertos enrutados EXL3 a 2 bits/peso; parte densa en 8 bits afín; tabla n-gram en 4 bits afín (grupo 32); KV cache a 8 bits |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con capas GDN, hiperconexiones, indexador, torre de visión Qwen3-VL ViT y cabeza MTP |
+| Parametros totales | 21.142.110.099 (~21,1 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 1.048.576 tokens (YaRN x4 sobre los 262.144 nativos, según config.json) |
+| Tipos de cuantizacion | Expertos enrutados en EXL3 a 2 bits por peso; parte densa en afín de 8 bits; tabla n-gram en afín de 4 bits con grupo de tamaño 32 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (qwen-community-1.0) |
-| Formato de pesos | safetensors (EXL3 para expertos enrutados, 8 bits afín para parte densa), más `ngram_table.bin` |
-| Tamaño del repo | 69,6 GB (~65 GiB: 35,0 GiB de pesos + 29,8 GiB de tabla n-gram) |
-| Modelo base | Qwen/Qwen3.8-Flash-Next |
-| Motor de inferencia | sushi v1.0.4 o superior (Apple Silicon, macOS 26.2+) |
-| Pipeline | image-text-to-text |
+| Licencia | Qwen Community License 1.0 (license_name: qwen-community-1.0, license: other), con condiciones para servicios comerciales a gran escala |
+| Formato de pesos | safetensors (repo de 69,7 GB; ~65 GiB en disco: 35,0 GiB de pesos + 29,8 GiB de tabla n-gram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de tipo Mixture of Experts con 48 capas y 512 expertos enrutados por capa, complementado por expertos compartidos, mecanismos de atención con GDN (gated delta networks), hyper-connections e indexer. Incorpora una cabeza MTP (multi-token prediction) para decodificación especulativa y una torre de visión Qwen3-VL ViT que habilita entrada de imagen y vídeo. El contexto nativo es de 262.144 tokens, extendido a 1.048.576 mediante YaRN x4 configurado en `config.json`.
+El modelo base es un transformer de mezcla de expertos con 48 capas y 512 expertos enrutados por capa, más una capa MTP adicional. La parte densa incluye mecanismos de atención, capas GDN, expertos compartidos, hiperconexiones, un indexador y los módulos de embedding y lm_head. El pack incorpora además la torre de visión Qwen3-VL ViT, lo que habilita entrada de imagen y vídeo, y una cabeza MTP que permite decodificación multi-token. La ventana de contexto nativa es de 262.144 tokens, extendida a 1.048.576 mediante YaRN x4 configurado en el config.json.
 
-El pack de beamster no reentrena el modelo: aplica una cuantización por capas. Los expertos enrutados se convierten a EXL3 a 2 bits con un conversor propio del autor; la parte densa se mantiene a 8 bits afín, igual que en los packs Sushi-2.6bpw, Sushi-3bpw y Sushi-4bpw. La tabla de embeddings n-gram se cuantiza a 4 bits con grupo 32 a partir de la tabla bf16 publicada y se almacena en un fichero separado (`ngram_table.bin`) que se lee desde el SSD sin ocupar memoria de GPU. La model card no aporta detalles sobre el dataset de entrenamiento del modelo base, el número de tokens ni si hubo RLHF o DPO; esos datos corresponden a la documentación de Qwen.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen3.8-Flash-Next, que no se incluye en la información proporcionada. La innovación técnica de este pack es la estrategia de cuantización mixta: EXL3 a 2 bits para los expertos enrutados (el grueso de los parámetros) y afín de 8 bits para la parte densa, más una tabla n-gram de 4 bits almacenada en disco y leída bajo demanda desde el SSD, lo que reduce la huella en memoria de GPU sin sacrificar el acceso a la tabla. El pack incluye la cabeza MTP y está pensado para aprovechar decodificación especulativa en el motor sushi.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de hasta 1.048.576 tokens.
-- Entrada multimodal de imagen y vídeo mediante la torre de visión Qwen3-VL ViT incluida en el pack.
-- Razonamiento extendido: la evaluación LLMProbe se ejecutó con 12k tokens de razonamiento y 16k de salida, lo que indica soporte de cadenas de razonamiento largas.
-- Decodificación especulativa mediante la cabeza MTP incluida.
-- Mejora de calidad mediante tabla de embeddings n-gram leída desde disco (4 bits, grupo 32).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, con soporte de modo de razonamiento extendido (la evaluación del autor usa 12k tokens de razonamiento y 16k de salida).
+- Comprensión de imagen y vídeo gracias a la torre de visión Qwen3-VL ViT incluida en el pack.
+- Generación de código y resolución de problemas matemáticos, evidenciado por la evaluación en MMLU-Pro, OlympiadBench y LiveBench.
+- Capacidades multimodales de entrada image-text-to-text, con pipeline declarado image-text-to-text.
+- Cabeza MTP para decodificación multi-token y aceleración de la generación.
+- Contexto largo de hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque la evaluación con MMLU-Pro, OlympiadBench y LiveBench sugiere competencia en tareas de razonamiento complejo.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque la evaluación con LLMProbe Hard 50 sugiere capacidad de razonamiento complejo.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 48 GB: es el único pack de la familia que cabe en esa configuración (34,97 GiB de pesos en GPU), lo que permite ejecutar un MoE de 21B parámetros en un equipo de sobremesa Apple sin servidor dedicado.
-- Análisis de documentos largos: con 1.048.576 tokens de contexto se pueden procesar libros completos, expedientes o bases de código en una sola pasada sin técnicas de recuperación.
-- Asistentes conversacionales con historial extenso: la ventana de contexto permite mantener conversaciones multi-turno muy largas manteniendo coherencia sin truncar el historial.
-- Procesamiento de imagen y vídeo: la torre Qwen3-VL ViT incluida permite describir imágenes, extraer información de capturas o analizar fotogramas de vídeo en local.
-- Evaluación y prototipado de razonamiento: la combinación de MTP y contexto largo permite ejecutar pruebas tipo LLMProbe Hard 50 (MMLU-Pro, OlympiadBench, LiveBench, NIST Juliet) en hardware de consumo, con un 84,0% de acierto reportado.
-- Desarrollo sin conexión y con privacidad de datos: al ejecutarse íntegramente en local sobre Apple Silicon, es adecuado para entornos donde los datos no pueden salir del dispositivo.
-- Sustitución de packs mayores en Mac de 64 GB: la model card indica que Sushi-2.6bpw cuesta 9 GiB más a cambio de un KLD un 35% menor, por lo que este pack sirve como opción de reserva cuando se necesita liberar memoria para otras tareas.
+- Asistente local en un Mac de 48 GB: el pack es el único de la familia Sushi que cabe en esa configuración, por lo que permite ejecutar un MoE multimodal de 21,1 mil millones de parámetros en un equipo de sobremesa o portátil de Apple sin conexión a la nube.
+- Análisis de documentos largos: con hasta 1.048.576 tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de código extensas en una sola pasada, útil para resumen y extracción de información.
+- Comprensión de imágenes y vídeo: la torre de visión incluida permite describir capturas, extraer texto de imágenes o analizar fotogramas de vídeo en flujos de trabajo locales de accesibilidad o catalogación.
+- Razonamiento técnico y matemático: la evaluación en OlympiadBench y MMLU-Pro indica que puede emplearse para resolver problemas de nivel avanzado en entornos educativos o de investigación, con la ventaja de ejecutarse íntegramente en local.
+- Prototipado de agentes con contexto largo: la ventana de un millón de tokens y la cabeza MTP facilitan iteraciones rápidas en el desarrollo de agentes que mantienen historiales extensos, siempre que se validen las capacidades de tool calling del modelo base.
+- Evaluación de cuantizaciones: investigadores que comparan estrategias de compresión pueden usar este pack como referencia de 2 bits frente a Sushi-2.6bpw, Sushi-3bpw y Sushi-4bpw, con métricas KLD y acuerdo top-1 publicadas.
+- Desarrollo de aplicaciones de privacidad estricta: al ejecutarse en hardware local Apple Silicon sin dependencia de servicios externos, es apto para datos sensibles que no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-La model card reporta dos evaluaciones: divergencia KL (KLD) frente al checkpoint bf16 y la prueba LLMProbe Hard 50.
+El autor publica métricas de calidad de cuantización (KLD frente al checkpoint bf16, 16 prompts x 512 tokens, 7186 posiciones, KV cache kv8) y una evaluación de razonamiento con LLMProbe Hard 50.
 
-KLD contra bf16 (16 prompts x 512 tokens, 7186 posiciones, KV cache kv8):
-
-| Pack | Pesos en GPU (GiB) | KLD | Acuerdo top-1 |
+| Pack | Pesos en memoria de GPU (GiB) | KLD | Acuerdo top-1 |
 |---|---|---|---|
-| Sushi-4bpw | 63,68 | 0,0592 | 92,89% |
-| oMLX oQ5e | 83,97 | 0,0625 | 92,40% |
-| mlx-serve mixed-4-8bit | 70,13 | 0,0818 | 91,39% |
-| Sushi-3bpw | 49,33 | 0,1036 | 90,31% |
-| Sushi-2.6bpw | 43,95 | 0,1355 | 89,08% |
-| oMLX oQ4e | 69,21 | 0,1370 | 88,87% |
-| mlx-serve iQ-MLX 3.3bpw | 50,60 | 0,1987 | 86,28% |
-| Vontra 4-bit g32 (TensorFold) | 75,60 | 0,2074 | 85,01% |
-| **Sushi-2bpw** | **34,97** | **0,2080** | **85,94%** |
+| Sushi-4bpw | 63,68 | 0,0592 | 92,89 % |
+| oMLX oQ5e | 83,97 | 0,0625 | 92,40 % |
+| mlx-serve mixed-4-8bit | 70,13 | 0,0818 | 91,39 % |
+| Sushi-3bpw | 49,33 | 0,1036 | 90,31 % |
+| Sushi-2.6bpw | 43,95 | 0,1355 | 89,08 % |
+| oMLX oQ4e | 69,21 | 0,1370 | 88,87 % |
+| mlx-serve iQ-MLX 3.3bpw | 50,60 | 0,1987 | 86,28 % |
+| Vontra 4-bit g32 (TensorFold) | 75,60 | 0,2074 | 85,01 % |
+| **Sushi-2bpw** | **34,97** | **0,2080** | **85,94 %** |
 
-LLMProbe Hard 50 (MMLU-Pro, OlympiadBench, LiveBench, NIST Juliet), con llmprobe 0.6.12, esfuerzo xhigh, 12k tokens de razonamiento y 16k de salida, KV a 8 bits y MTP: 42 correctas, 7 incorrectas, 1 parcial (límite de tokens), 84,0%.
+Evaluación de razonamiento: LLMProbe Hard 50 (MMLU-Pro, OlympiadBench, LiveBench, NIST Juliet) con llmprobe 0.6.12, esfuerzo xhigh, 12k tokens de razonamiento y 16k de salida, KV y MTP a 8 bits: 42 correctas, 7 incorrectas, 1 parcial (límite de tokens), 84,0 %.
 
-Efecto de la tabla n-gram sobre el KLD:
+Efecto de la tabla n-gram según el pack:
 
-| Tabla | Tamaño en disco | KLD con Sushi-2.6bpw | KLD con Sushi-3bpw | KLD con Sushi-4bpw |
-|---|---|---|---|---|
-| 4 bits, grupo 32 | 29,8 GiB | 0,1355 | 0,1036 | 0,0654 |
-| bf16 | 95,4 GiB | 0,1303 | 0,1006 | 0,0592 |
+| Tabla | Tamaño en disco | Incluida en | KLD con Sushi-2.6bpw | KLD con Sushi-3bpw | KLD con Sushi-4bpw |
+|---|---|---|---|---|---|
+| 4 bits, grupo 32 | 29,8 GiB | Sushi-2bpw, Sushi-2.6bpw, Sushi-3bpw | 0,1355 | 0,1036 | 0,0654 |
+| bf16 | 95,4 GiB | Sushi-4bpw | 0,1303 | 0,1006 | 0,0592 |
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 34,97 GiB de pesos en GPU para el pack de 2bpw (el más pequeño de la familia); el objetivo declarado es un Mac de 48 GB.
-- Disco: ~65 GiB en total (35,0 GiB de pesos + 29,8 GiB de tabla n-gram); con la tabla bf16 el pack alternativo ocupa 95,4 GiB.
-- GPU compatibles: exclusivamente Apple Silicon con macOS 26.2 o posterior. No se soportan GPU NVIDIA (A100, H100, RTX 4090) ni CUDA.
-- Cabe en GPU de consumo: sí, en Mac con 48 GB de memoria unificada o superior (M-series Pro/Max/Ultra según la documentación de sushi).
-- Opciones de despliegue: únicamente sushi v1.0.4 o superior. No carga en transformers, vLLM, llama.cpp, Ollama, TGI, mlx-lm ni exllamav3.
+- VRAM estimada: 34,97 GiB de pesos en memoria de GPU, más el coste del KV cache (kv8 en la evaluación) y de la cabeza MTP. El objetivo declarado es un Mac con 48 GB de memoria unificada.
+- Almacenamiento: ~65 GiB en disco (35,0 GiB de pesos + 29,8 GiB de tabla n-gram de 4 bits). La tabla se lee desde el SSD y no se carga en GPU.
+- GPU recomendadas: exclusivamente Apple Silicon con macOS 26.2 o posterior. No es compatible con A100, H100 ni RTX 4090, ya que no carga en transformers, vLLM, mlx-lm ni exllamav3.
+- Cabe en consumer GPU de Apple: sí, en Macs de 48 GB; el autor recomienda Sushi-2.6bpw si el equipo dispone de 64 GB, ya que cuesta 9 GiB más a cambio de un KLD un 35 % menor.
+- Opciones de despliegue: únicamente el motor sushi v1.0.4 o superior (fork de mlx-serve de ddalcu). No es compatible con llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pesos en GPU | KLD | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sushi-2bpw (este pack) | 21,14B totales (MoE) | 1.048.576 | 34,97 GiB | 0,2080 | Qwen Community 1.0 | HF, solo sushi |
-| Sushi-2.6bpw | mismo base | 1.048.576 | 43,95 GiB | 0,1355 | Qwen Community 1.0 | HF, solo sushi |
-| Sushi-3bpw | mismo base | 1.048.576 | 49,33 GiB | 0,1036 | Qwen Community 1.0 | HF, solo sushi |
-| mlx-serve iQ-MLX 3.3bpw | mismo base | 1.048.576 | 50,60 GiB | 0,1987 | Qwen Community 1.0 | HF, mlx-serve |
-| oMLX oQ4e | mismo base | 1.048.576 | 69,21 GiB | 0,1370 | Qwen Community 1.0 | HF, oMLX |
+| Modelo | Parámetros | Contexto | KLD (cuantizado) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sushi-2bpw (este pack) | 21,1 mil millones | 1.048.576 | 0,2080 | Qwen Community 1.0 | Solo sushi, Apple Silicon |
+| Sushi-2.6bpw | Mismo modelo base | 1.048.576 | 0,1355 | Qwen Community 1.0 | Solo sushi, Apple Silicon |
+| Sushi-3bpw | Mismo modelo base | 1.048.576 | 0,1036 | Qwen Community 1.0 | Solo sushi, Apple Silicon |
+| mlx-serve iQ-MLX 3.3bpw | Mismo modelo base | 1.048.576 | 0,1987 | Qwen Community 1.0 | mlx-serve (Apple Silicon) |
 
-Frente a iQ-MLX 3.3bpw, este pack logra un KLD muy similar (0,208 frente a 0,199) con 15,6 GiB menos de memoria. Frente a Sushi-2.6bpw, sacrifica un 35% de KLD a cambio de 9 GiB menos, lo que lo convierte en la única opción viable en Mac de 48 GB.
+La comparativa se limita a otros packs del mismo modelo base, ya que la información proporcionada no incluye alternativas de otros fabricantes. Frente a mlx-serve iQ-MLX 3.3bpw, este pack logra un KLD un 4,7 % peor con 15,6 GiB menos de memoria de GPU. Frente a Sushi-2.6bpw, sacrifica un 35 % de KLD adicional a cambio de 9 GiB menos, lo que determina la elección según la memoria disponible del equipo.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: solo funciona con sushi v1.0.4+ en Apple Silicon con macOS 26.2+. No es portable a otros motores ni a GPU NVIDIA.
-- Pérdida de calidad medible: KLD de 0,2080 y acuerdo top-1 del 85,94% frente al bf16, el peor de la familia Sushi salvo el pack de 4 bits de Vontra. Para tareas sensibles a la fidelidad conviene usar Sushi-2.6bpw o superior si hay memoria suficiente.
-- Riesgo de alucinación: no cuantificado en la información disponible; la cuantización agresiva a 2 bits en los expertos enrutados puede amplificarlo en dominios de baja frecuencia.
-- Sesgos: no documentados en la información proporcionada.
-- Idiomas: no disponibles; la model card no detalla la cobertura lingüística del modelo base.
-- Licencia: Qwen Community License 1.0, con condiciones específicas para servicios comerciales a gran escala; es necesario revisar `LICENSE` antes de un despliegue comercial.
-- Dependencia de disco: la tabla n-gram de 29,8 GiB se lee desde el SSD en cada uso, lo que exige almacenamiento rápido y suficiente; sustituirla por la bf16 añade 65,6 GiB adicionales.
-- Contexto efectivo: aunque el modelo soporta 1.048.576 tokens, la evaluación se hizo con 512 tokens de generación; el rendimiento en ventanas muy largas no está validado en la información disponible.
+- Degradación de calidad medible: KLD de 0,2080 y acuerdo top-1 del 85,94 % frente al checkpoint bf16, el peor de los packs Sushi comparados salvo por Vontra 4-bit g32 en acuerdo top-1.
+- Compatibilidad muy restringida: solo funciona con sushi v1.0.4 o superior en Apple Silicon con macOS 26.2 o posterior; no carga en transformers, vLLM, mlx-lm ni exllamav3, lo que limita su uso a ese ecosistema.
+- Requiere ~65 GiB de disco y lectura continua de la tabla n-gram desde el SSD, lo que puede afectar la latencia en almacenamiento lento.
+- Licencia Qwen Community 1.0 con condiciones específicas para servicios comerciales a gran escala; es necesario revisar el archivo LICENSE antes de un despliegue comercial.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe sin validación previa.
+- Riesgo de alucinación inherente a los modelos de lenguaje, potencialmente amplificado por la cuantización agresiva a 2 bits en los expertos.
+- Sesgos conocidos: no disponibles en la información proporcionada; deben evaluarse sobre el modelo base.
+- La evaluación LLMProbe Hard 50 es una muestra pequeña (50 preguntas) y no sustituye a una batería de benchmarks estándar.
+- No se dispone de datos sobre tool calling ni capacidades de agente, por lo que no deben asumirse en producción sin pruebas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/beamster/Qwen3.8-Flash-Next-Sushi-2bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Pack Sushi-2.6bpw: https://huggingface.co/beamster/Qwen3.8-Flash-Next-Sushi-2.6bpw
-- Pack Sushi-3bpw: https://huggingface.co/beamster/Qwen3.8-Flash-Next-Sushi-3bpw
-- Motor sushi: https://github.com/beamivalice/sushi
+- Motor sushi (repositorio): https://github.com/beamivalice/sushi
 - Documentación de uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md
-- mlx-serve: https://github.com/ddalcu/mlx-serve
+- mlx-serve (proyecto del que sushi es fork): https://github.com/ddalcu/mlx-serve
 - Pack mlx-serve mixed-4-8bit: https://huggingface.co/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-mixed-4-8bit
 - Pack mlx-serve iQ-MLX 3.3bpw: https://huggingface.co/ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-3.3bpw

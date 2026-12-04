@@ -5,7 +5,7 @@
   "author": "caveman-so",
   "url": "https://huggingface.co/caveman-so/caveling-2-mini-MLX-NVFP4",
   "created_at": "2026-12-03T14:48:43.000Z",
-  "updated_at": "2026-12-03T15:14:14.000Z",
+  "updated_at": "2026-12-03T19:04:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 26388641280,

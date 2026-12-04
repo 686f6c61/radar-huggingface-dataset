@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Luciole-8B-Instruct-1.1 es un modelo de lenguaje causal de 8.075 millones de parametros, desarrollado por LINAGORA y el consorcio OpenLLM-France en el marco del proyecto OpenLLM France, financiado por BPI France a traves del programa France 2030. Se trata de la version afinada y alineada del modelo base Luciole-8B-Base, y constituye la primera iteracion de la familia de modelos post-entrenados de OpenLLM-France.
+Luciole-8B-Instruct-1.1 es un modelo de lenguaje causal de 8.075 millones de parámetros, desarrollado por LINAGORA y el consorcio OpenLLM-France en el marco del proyecto OpenLLM France, financiado por BPI France a través del programa France 2030. Es la versión afinada y alineada del modelo base Luciole-8B-Base, y representa la primera iteración de la familia de modelos post-entrenados de OpenLLM, con el objetivo declarado de construir bloques open source para la investigación y el desarrollo de modelos en francés e inglés.
 
-El modelo emplea una arquitectura Nemotron-H (tag `nemotron_h` en Hugging Face), con pesos en formato safetensors y licencia Apache 2.0. Su entrenamiento se realizo en Jean Zay en tres fases: un ajuste supervisado (SFT) sobre datos de instrucciones con trazas de razonamiento, un segundo SFT sin dichas trazas y una fase final de alineacion de preferencias mediante Direct Preference Optimization (DPO). Los datos de entrenamiento cubren matematicas, ciencia, codigo, conversacion general, RAG y traduccion.
+El modelo parte de una arquitectura Nemotron-H (según los tags del repositorio), con 8.075.686.912 parámetros totales y un tamaño de repositorio de 16,2 GB en formato safetensors. Su entrenamiento de post-entrenamiento se realizó en tres fases sobre el clúster Jean Zay: un SFT con trazas de razonamiento, un SFT sin dichas trazas y una alineación final mediante DPO. La ventana de contexto durante el post-entrenamiento se limitó a 16.384 tokens, muy por debajo de los 131.000 tokens del modelo base.
 
-Su relevancia actual radica en ser una alternativa abierta y comercialmente permisiva (Apache 2.0) para el ecosistema francofono, aunque el post-entrenamiento se realizo casi integramente sobre datos en ingles, lo que limita su rendimiento en frances pese a las capacidades multilingues del modelo base. El contexto de entrenamiento es de 16.384 tokens, inferior a los 131.000 tokens del modelo base.
+Su relevancia actual radica en que es uno de los pocos modelos abiertos con licencia Apache 2.0 orientados explícitamente al ecosistema francófono, aunque con la advertencia de que el post-entrenamiento se hizo casi íntegramente con datos en inglés. Está pensado como base para experimentación, ajuste fino posterior e integración en pipelines RAG, no como modelo de producción listo para usar sin validación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H (tag `nemotron_h`, requiere `custom_code`) |
-| Parametros totales | 8.075.686.912 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (entrenamiento); el modelo base soporta 131.000 |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor documenta despliegue con ollama y vLLM) |
-| Idiomas soportados | frances (fr), ingles (en) |
+| Arquitectura | Nemotron-H (transformer causal, tag `nemotron_h`) |
+| Parámetros totales | 8.075.686.912 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens en post-entrenamiento (el base soporta 131.000) |
+| Tipos de cuantización | no disponible (repo en safetensors; no se listan GGUF/AWQ/GPTQ oficiales) |
+| Idiomas soportados | francés (fr) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 16,2 GB) |
+| Formato de pesos | safetensors (con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-Luciole-8B-Instruct-1.1 se basa en Luciole-8B-Base, un modelo de lenguaje causal multilingue de codigo abierto con arquitectura Nemotron-H. El modelo se distribuye con `custom_code`, lo que implica que requiere cargar codigo personalizado del repositorio para su ejecucion en transformers. El tamano del repositorio (16,2 GB) es coherente con pesos en precision de 16 bits para 8.075 millones de parametros.
+Luciole-8B-Instruct-1.1 se construye sobre Luciole-8B-Base, un modelo causal multilingüe de 8.075 millones de parámetros etiquetado como `nemotron_h`, lo que implica código de modelado personalizado (`custom_code`) y requiere `trust_remote_code` para su carga. El modelo base fue entrenado con aproximadamente un 30% de datos en francés, pero el post-entrenamiento que da lugar a esta versión Instruct se realizó casi enteramente con datos en inglés.
 
-El post-entrenamiento se estructuro en tres fases ejecutadas en el supercomputador Jean Zay: (i) SFT sobre datos de instrucciones con trazas de pensamiento, (ii) SFT sobre datos de instrucciones sin trazas de pensamiento y (iii) alineacion de preferencias mediante DPO. El dataset utilizado es OpenLLM-France/Luciole-PostTraining-Dataset-1.1, que cubre matematicas, ciencia, codigo, conversacion general, RAG y traduccion. La plantilla de chat esta inspirada en Qwen3-1.7B e incluye un system prompt por defecto que identifica al asistente como "Luciole, trained by LINAGORA and OpenLLM France". El entrenamiento se realizo sobre secuencias de 16.384 tokens, lo que reduce la ventana de contexto efectiva respecto al modelo base. El informe tecnico esta anunciado como "coming soon".
+El procedimiento de post-entrenamiento consta de tres fases ejecutadas en Jean Zay: (i) SFT sobre datos de instrucciones con trazas de razonamiento (etiquetas think), (ii) SFT sobre datos de instrucciones sin dichas trazas, y (iii) alineación final de preferencias mediante DPO. Los datos cubren matemáticas, ciencia, código, conversación general, RAG y traducción, y están publicados como OpenLLM-France/Luciole-PostTraining-Dataset-1.1. La plantilla de chat está inspirada en Qwen3-1.7B, con tokens especiales `im_start`/`im_end` y un system prompt por defecto que identifica al asistente como Luciole, entrenado por LINAGORA y OpenLLM France. No se dispone del número exacto de tokens de entrenamiento ni de detalles sobre la composición cuantitativa del dataset en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en frances e ingles.
-- Seguimiento de instrucciones, foco principal del post-entrenamiento.
-- Razonamiento con trazas de pensamiento (thinking traces) en la primera fase de SFT.
-- Capacidades basicas de matematicas, ciencia y codigo, aunque el autor advierte que se requeriria entrenamiento adicional para tareas especificas de generacion de codigo o resolucion de problemas matematicos.
-- Traduccion, segun la composicion del dataset de post-entrenamiento.
-- Soporte para pipelines de RAG (recomendado explicitamente por el autor para compensar la limitada memorizacion del modelo).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat propia y system prompt por defecto.
+- Razonamiento con modo de trazas de razonamiento (etiquetas think), entrenado explícitamente en la primera fase de SFT.
+- Conocimiento general y respuesta a preguntas en inglés y francés, con especial cobertura temática de matemáticas, ciencia, código, chat general, RAG y traducción según los datos de post-entrenamiento.
+- Capacidad de traducción, al estar el dataset de instrucciones orientado a tareas de traducción.
+- Integración en pipelines de recuperación aumentada (RAG): la model card recomienda explícitamente su uso en RAG para compensar la limitada memoria paramétrica.
+- No se documenta soporte de tool calling / function calling nativo.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso más allá de las trazas de razonamiento.
+- No se documenta capacidad de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Atencion al cliente en frances: el modelo puede gestionar conversaciones multi-turno con una ventana de 16.384 tokens, suficiente para historicos de conversacion extensos, y su licencia Apache 2.0 permite integracion comercial sin restricciones.
-- Asistente conversacional con RAG: el autor recomienda explicitamente integrar el modelo en un pipeline de recuperacion aumentada para compensar su limitada capacidad de memorizacion de conocimiento factual, usando el contexto de 16.384 tokens para inyectar documentos recuperados.
-- Traduccion frances-ingles: el dataset de post-entrenamiento incluye datos de traduccion, por lo que el modelo puede emplearse en tareas de traduccion entre ambos idiomas en entornos de produccion.
-- Generacion de respuestas con razonamiento explicito: la primera fase de SFT con trazas de pensamiento permite usar el modelo en tareas donde se requiere desglosar el razonamiento antes de la respuesta final.
-- Prototipado de asistentes en el ecosistema francofono: al ser un modelo abierto con receta de entrenamiento publica (repositorio Luciole-Training), sirve como base para fine-tuning especifico en dominios concretos, tal como recomienda el autor.
-- Investigacion en alineacion y post-entrenamiento: la publicacion de pesos, dataset de post-entrenamiento y receta de entrenamiento facilita la reproducibilidad y el estudio de tecnicas SFT + DPO en modelos de 8.000 millones de parametros.
-- Despliegue en infraestructura propia: el autor documenta el uso con ollama y vLLM, lo que permite servir el modelo en entornos on-premise con control total de los datos.
+- Asistente conversacional en francés para atención al cliente: el modelo puede mantener conversaciones multi-turno con la plantilla de chat Qwen-like y un system prompt configurable, adecuado para prototipos de soporte en francés, aunque requiere validación por el sesgo hacia datos de post-entrenamiento en inglés.
+- Generación aumentada por recuperación (RAG) sobre documentación corporativa: la model card recomienda integrarlo en pipelines RAG para suplir su limitada capacidad de memorización; sus 16.384 tokens de contexto permiten incluir varios pasajes recuperados por consulta.
+- Traducción asistida francés-inglés: el dataset de post-entrenamiento incluye tareas de traducción, por lo que puede emplearse como motor de traducción en flujos internos con revisión humana.
+- Generación de borradores de texto administrativo o divulgativo en francés: útil para producir primeros borradores que un humano revise, dado su entrenamiento en chat general y su licencia Apache 2.0 permisiva.
+- Experimentación académica y ajuste fino posterior: al ser un modelo de 8B con receta y dataset publicados, sirve como base para investigación en alineación, DPO y modelos francófonos.
+- Asistente de estudio con razonamiento explícito: el modo con trazas de razonamiento permite generar explicaciones paso a paso en tareas de matemáticas y ciencia, útil en entornos educativos con supervisión.
+- Prototipado rápido en local: al ser un modelo de 8B, puede desplegarse en una GPU de consumo con cuantización (aunque no se publican pesos cuantizados oficiales), lo que facilita pruebas de concepto antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El informe tecnico figura como "coming soon" en la model card.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el informe técnico está "coming soon" y no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (8.075 millones de parametros), en FP16 se requieren aproximadamente 16 GB de VRAM para los pesos, a los que hay que sumar la cache KV; en cuantizaciones de 8 bits o 4 bits el requisito se reduce sustancialmente, aunque el autor no documenta cuantizaciones oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamano, un modelo de 8.000 millones de parametros en FP16 no cabe en GPUs consumer de 8-12 GB, pero si podria caber en GPUs de 16-24 GB en funcion de la cuantizacion.
-- Opciones de despliegue documentadas: ollama y vLLM. El modelo requiere `custom_code` en transformers, lo que debe tenerse en cuenta al elegir el runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precisión completa (BF16/FP16): aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para comodidad.
+- VRAM estimada con cuantización de 8 bits: en torno a 8-9 GB de pesos.
+- VRAM estimada con cuantización de 4 bits: en torno a 4-5 GB de pesos, aunque no se publican pesos cuantizados oficiales y habría que generarlos.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en BF16 con contexto completo; RTX 4090 (24 GB) para BF16 ajustado o cuantización; RTX 3090/4080 (16-24 GB) viables con cuantización.
+- Cabe en GPU de consumo (RTX 4090, 3090, 4080) si se cuantiza; en BF16 completo requiere GPU profesional o consumer de gama alta con margen justo.
+- Opciones de despliegue documentadas: Ollama y vLLM (ambas con secciones específicas en la model card), además de transformers con `trust_remote_code` por el `custom_code` de la arquitectura Nemotron-H.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Luciole-8B-Instruct-1.1 | 8.075 M | 16.384 | Apache 2.0 | fr, en | Post-entrenamiento casi integramente en ingles; arquitectura Nemotron-H |
-| Luciole-8B-Base | no disponible | 131.000 | Apache 2.0 | fr, en | Modelo base, ~30% de datos en frances; sin alineacion |
-| Alternativas de 8B: no disponible en la informacion proporcionada | - | - | - | - | - |
+| Luciole-8B-Instruct-1.1 | 8,07B | 16.384 (post-entrenamiento) | fr, en | Apache 2.0 | Nemotron-H, post-entrenamiento casi todo en inglés |
+| Lucie-7B (OpenLLM-France) | ~7B | no disponible en esta ficha | fr, en | no disponible en esta ficha | Familia previa del mismo consorcio, orientada a francés |
+| Qwen3-8B | ~8B | no disponible en esta ficha | multilingüe | Apache 2.0 | Plantilla de chat en la que se inspira Luciole |
+| Mistral-7B-Instruct | ~7B | 32.000 | multilingüe | Apache 2.0 | Referencia europea de 7-8B con contexto mayor |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con modelos de la misma categoria.
+La comparación cuantitativa de rendimiento no está disponible al no haberse publicado benchmarks de Luciole-8B-Instruct-1.1. En términos de contexto, Luciole-8B-Instruct-1.1 queda por debajo de Mistral-7B-Instruct (32.000) y muy por debajo de su propio modelo base (131.000), lo que es un factor a considerar en aplicaciones de contexto largo.
 
 ## Limitaciones y advertencias
 
-- El post-entrenamiento se realizo casi integramente sobre datos en ingles, pese a que el modelo base se entreno con aproximadamente un 30% de datos en frances; se espera un rendimiento inferior en frances respecto a lo que sugiere su posicionamiento francofono. El autor anuncia futuras iteraciones con mayor proporcion de frances.
-- Susceptible de alucinacion: el autor advierte explicitamente de que puede producir respuestas falsas.
-- Limitacion de memorizacion por tamano: el autor recomienda integrarlo en pipelines de RAG para mejorar la exactitud de las respuestas.
-- Contexto reducido: entrenado con secuencias de 16.384 tokens frente a los 131.000 del modelo base, lo que limita tareas que requieran contextos largos.
-- Rendimiento limitado en codigo y matematicas: el entrenamiento se centro en seguimiento de instrucciones y se requeriria entrenamiento adicional para estas tareas.
-- Es la primera iteracion del post-entrenamiento; el autor recomienda probar exhaustivamente el modelo en los casos de uso objetivo antes de incorporarlo a pipelines industriales.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no exime de las advertencias anteriores sobre calidad y alucinacion.
-- Requiere `custom_code` para su carga en transformers, lo que anade complejidad de despliegue y dependencia del codigo del repositorio.
+- El post-entrenamiento se realizó casi íntegramente con datos en inglés, pese a estar etiquetado como modelo fr/en; el rendimiento real en francés puede ser inferior al esperado y la propia model card anuncia futuras iteraciones con más datos franceses.
+- Ventana de contexto reducida a 16.384 tokens en el post-entrenamiento, frente a los 131.000 del modelo base; no debe asumirse contexto largo sin reentrenamiento o extensión.
+- Riesgo de alucinación explícitamente reconocido por los autores; se recomienda su uso en pipelines RAG para mitigarlo.
+- Capacidad de memorización limitada por el tamaño (8B); no es fiable como fuente de conocimiento factual sin recuperación externa.
+- El entrenamiento se centró en seguimiento de instrucciones; los autores advierten que se necesita entrenamiento adicional para tareas específicas de generación de código y resolución de problemas matemáticos.
+- Es una primera iteración de post-entrenamiento; los autores recomiendan probarla a fondo en el caso de uso objetivo antes de incorporarla a pipelines industriales.
+- Licencia Apache 2.0 permisiva para uso comercial, pero sin garantías; el uso en producción queda bajo responsabilidad del integrador.
+- Requiere `trust_remote_code` por el código de modelado personalizado (Nemotron-H), lo que implica revisar el código remoto antes de ejecutarlo en entornos sensibles.
+- No se publican pesos cuantizados oficiales ni benchmarks, lo que dificulta la evaluación previa a la integración.
 
 ## Enlaces
 
@@ -88,9 +91,9 @@ No se dispone de datos de benchmarks que permitan una comparacion cuantitativa c
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-8B-Base
 - Dataset de post-entrenamiento: https://huggingface.co/datasets/OpenLLM-France/Luciole-PostTraining-Dataset-1.1
 - Repositorio de entrenamiento: https://github.com/OpenLLM-France/Luciole-Training/tree/main/finetune
-- OpenLLM-France: https://openllm-france.fr/
-- LINAGORA Labs: https://labs.linagora.com/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Consorcio OpenLLM-France: https://openllm-france.fr/
+- Labs de LINAGORA: https://labs.linagora.com/
 - Programa France 2030: https://www.info.gouv.fr/grand-dossier/france-2030
-- Plantilla de chat de referencia (Qwen3-1.7B): https://huggingface.co/Qwen/Qwen3-1.7B/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Plantilla de chat de referencia (Qwen3-1.7B): https://huggingface.co/Qwen/Qwen3-1.7B
 - Contacto del proyecto: contact@openllm-france.fr

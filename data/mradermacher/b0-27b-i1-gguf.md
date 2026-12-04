@@ -2,50 +2,50 @@
 
 ## Resumen
 
-B0-27B-i1-GGUF es la versión cuantizada en formato GGUF del modelo B0-27B, un merge de modelos de la familia Qwen (la etiqueta del repositorio indica "qwen3.8") publicado por schneewolflabs y cuantizado por mradermacher. El modelo base cuenta con 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) y está orientado a casos de uso conversacionales, agentes y tool-use. Esta ficha se centra en la distribución GGUF, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados.
+B0-27B-i1-GGUF es la distribucion en formato GGUF del modelo B0-27B, publicada por el usuario mradermacher a partir de los pesos originales de schneewolflabs. Se trata de un merge de modelos de la familia Qwen (la model card lo etiqueta como qwen3.8) con 27.320.697.856 parametros totales, afinado mediante DPO sobre un conjunto de datasets orientados a agentes, uso de herramientas y conversacion. El repositorio recoge cuantizaciones de tipo imatrix (prefijo i1) en un rango que va de Q2_K a Q6_K, con tamanos de fichero de entre 11,0 y 22,5 GB.
 
-El modelo es un merge que combina pesos afinados con DPO sobre diversos datasets, entre ellos colecciones de nbeerbower (weasel-dpo, grok-politically-incorrect-dpo, seX-ai-dpo) y de schneewolflabs (i-DPO, Luna-DPO, egirl-delegation-dpo, egirl-hemlock-dpo, destructo-dpo), además de MahouMix-v1 de flammenai. La licencia declarada es Apache 2.0 y el único idioma soportado oficialmente es el inglés. El repositorio incluye cuantizaciones con imatrix desde Q2_K hasta Q6_K, con tamaños que van de 11,0 GB a 22,5 GB.
+El modelo resuelve el problema de desplegar un modelo de ~27B en hardware modesto: las cuantizaciones Q4_K_M (16,9 GB) y Q5_K_M (19,6 GB) permiten ejecutarlo en GPU de consumo con 24 GB de VRAM o en configuraciones CPU/GPU mixtas mediante llama.cpp. La model card lo describe como modelo de vision, aunque los ficheros mmproj no se alojan en este repositorio sino en el repositorio estatico del mismo autor.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de 27B en GPUs de consumo o en servidores modestos, con una amplia gama de niveles de cuantización que permiten ajustar el equilibrio entre calidad y requisitos de memoria. No obstante, la información pública disponible es escasa: no se detallan la longitud de contexto, los datos exactos de entrenamiento ni resultados de benchmarks.
+Es relevante ahora porque combina tres caracteristicas demandadas en el ecosistema abierto: licencia Apache 2.0 (uso comercial sin restricciones adicionales), soporte declarado de tool calling y agentes, y un formato GGUF listo para Ollama, llama.cpp y servidores compatibles con la API de OpenAI. La fecha de creacion del repositorio es el 5 de septiembre de 2026 y la ultima actualizacion el 27 de noviembre de 2026, con 2.049 descargas acumuladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (merge de modelos de la familia Qwen; detalles no disponibles) |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (con imatrix) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivada de Qwen, etiqueta qwen3.8); detalles de capas y atencion no disponibles |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; ademas fichero imatrix para generar cuantizaciones propias |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
-| Tamano del repositorio | 218,6 GB (incluye todas las cuantizaciones) |
+| Formato de pesos | GGUF (cuantizaciones imatrix); el modelo base schneewolflabs/B0-27B se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base B0-27B. Por los tags del repositorio ("qwen3.8", "merge", "agents", "tool-use") y el recuento de parámetros (27,3 B), se trata de un transformer denso derivado de la familia Qwen, fusionado mediante técnicas de model merging a partir de múltiples variantes afinadas con DPO. Los datasets de preferencia empleados incluyen weasel-dpo, grok-politically-incorrect-dpo, seX-ai-dpo, i-DPO, Luna-DPO, MahouMix-v1, egirl-delegation-dpo, egirl-hemlock-dpo y destructo-dpo, lo que sugiere un ajuste orientado a conversación, roleplay y alineamiento con preferencias específicas.
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta qwen3.8 y el numero de parametros (27,32B). Por la nomenclatura y el tamano, se trata de un transformer denso de la familia Qwen, sin indicios de mezcla de expertos. El proceso de publicacion de mradermacher aplica cuantizacion con fichero imatrix (importancia matricial) generado a partir del modelo base, lo que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas; el autor mantiene ademas un repositorio paralelo con cuantizaciones estaticas (B0-27B-GGUF).
 
-No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF adicionales más allá del DPO implícito en los datasets de preferencia. La cuantización i1 de mradermacher emplea ficheros imatrix (un fichero de 0,1 GB incluido en el repositorio) para mejorar la calidad de las cuantizaciones de baja precisión, y ofrece tanto cuantizaciones estáticas (repositorio B0-27B-GGUF) como dinámicas i1. No se documentan innovaciones arquitectónicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento original corresponde a schneewolflabs/B0-27B, un merge afinado con DPO sobre nueve datasets: nbeerbower/weasel-dpo, nbeerbower/grok-politically-incorrect-dpo, nbeerbower/seX-ai-dpo, schneewolflabs/i-DPO, schneewolflabs/Luna-DPO, flammenai/MahouMix-v1, schneewolflabs/egirl-delegation-dpo, schneewolflabs/egirl-hemlock-dpo y schneewolflabs/destructo-dpo. No se especifican el numero de tokens de preentrenamiento, la composicion exacta del corpus ni si hubo fases adicionales de RLHF. La model card menciona que es un modelo de vision, pero no aporta detalles sobre el encoder visual ni sobre el entrenamiento multimodal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Soporte de agentes y tool calling / function calling, según los tags del repositorio ("agents", "tool-use").
-- Razonamiento multi-paso orientado a tareas de agente.
-- Capacidades de roleplay y conversación con personalidad, derivadas de los datasets DPO de roleplay incluidos.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto conversacional multi-turno en ingles.
+- Razonamiento y respuesta a instrucciones, con ajuste DPO orientado a preferencias.
+- Tool calling y function calling, segun las etiquetas agents y tool-use de la model card.
+- Flujos de agente y razonamiento multi-paso, aunque sin datos publicados sobre fiabilidad en cadenas largas.
+- Capacidad de vision declarada por el autor de las cuantizaciones; requiere los ficheros mmproj del repositorio estatico B0-27B-GGUF.
+- Multilingue limitado: el campo language solo declara ingles.
+- Sin modo thinking explicito documentado ni soporte de audio.
 
 ## Casos de uso
 
-- Agentes conversacionales con tool calling: el modelo puede integrarse en frameworks de agentes (LangChain, LlamaIndex, smolagents) para invocar APIs y ejecutar flujos multi-paso, aprovechando su soporte declarado de tool-use.
-- Asistentes de atención al cliente en inglés: despliegue local con llama.cpp u Ollama para gestionar conversaciones multi-turno sin depender de APIs externas, con la ventaja de privacidad que ofrece la inferencia local.
-- Roleplay y generación creativa: los datasets DPO de roleplay y narrativa (Luna-DPO, egirl-*, MahouMix) hacen del modelo un candidato para aplicaciones de ficción interactiva y personajes conversacionales.
-- Prototipado en hardware de consumo: la cuantización i1-Q4_K_M (16,9 GB) permite ejecutar el modelo en una GPU de 24 GB como la RTX 4090, facilitando experimentación local sin infraestructura de datacenter.
-- Automatización de tareas de oficina en inglés: resumen, redacción y reescritura de documentos mediante pipelines batch con llama.cpp, aprovechando el equilibrio calidad/tamaño de las cuantizaciones Q4 y Q5.
-- Investigación sobre merging y cuantización: el repositorio sirve como caso de estudio para evaluar el impacto de las cuantizaciones i1 con imatrix frente a las estáticas en un modelo de 27B.
-- Despliegue en servidores con una sola GPU: las cuantizaciones Q5_K_M (19,6 GB) y Q6_K (22,5 GB) caben en GPUs de 24 GB, permitiendo servir el modelo con vLLM (si soporta el formato) o llama.cpp server.
+- Asistente conversacional en ingles: el modelo puede mantener dialogos multi-turno con instrucciones complejas, aprovechando el ajuste DPO para respuestas alineadas con preferencias humanas; adecuado para prototipos de atencion al cliente en ingles.
+- Agente con herramientas: al declarar soporte de tool calling, puede integrarse en pipelines que consulten APIs, bases de datos o servicios internos mediante esquemas JSON de funciones.
+- Automatizacion de tareas de oficina: generacion y reescritura de documentos, resumenes y correos en ingles, desplegado en local con llama.cpp para evitar enviar datos a la nube.
+- Evaluacion de modelos en local: las cuantizaciones Q2_K a Q6_K permiten comparar el impacto de la precision en la calidad de salida sobre el mismo modelo base, util para investigacion de cuantizacion.
+- Servidor compatible con la API de OpenAI: el tag endpoints_compatible indica que puede servirse con backends que exponen esa interfaz, facilitando sustituir APIs propietarias en aplicaciones existentes.
+- Procesamiento de imagenes con texto: si se cargan los ficheros mmproj del repositorio estatico, puede emplearse para descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados.
+- Entornos con GPU de 24 GB: la cuantizacion Q4_K_M (16,9 GB) cabe en una RTX 4090 o RTX 3090, lo que permite inferencia local de un modelo de 27B con calidad razonable.
 
 ## Benchmarks y rendimiento
 
@@ -53,49 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (incluyendo overhead de contexto): i1-Q2_K ~11-13 GB; i1-IQ3_M ~13-15 GB; i1-Q4_K_M ~17-19 GB; i1-Q5_K_M ~20-22 GB; i1-Q6_K ~23-25 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M a Q6_K; RTX 3090 (24 GB) equivalente; A100 40/80 GB o H100 para precisión completa o contextos largos; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) solo para cuantizaciones Q3 o inferiores.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4-Q6; en GPUs de 16 GB con Q3 o IQ3; en GPUs de 12 GB solo con Q2 (calidad degradada).
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama-cpp-python, LM Studio, text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que para esos motores habría que usar el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada segun cuantizacion: i1-Q2_K ~11 GB; i1-IQ3_S ~12,7 GB; i1-Q4_K_S ~15,9 GB; i1-Q4_K_M ~16,9 GB; i1-Q5_K_M ~19,6 GB; i1-Q6_K ~22,5 GB. Hay que sumar la memoria del contexto KV cache, que crece con la longitud de contexto configurada.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para Q6_K con contextos largos o para servir varias peticiones concurrentes.
+- GPU de consumo: si, en tarjetas de 24 GB con Q4_K_M; en tarjetas de 12-16 GB solo caben las cuantizaciones Q2_K e IQ3, con perdida de calidad notable.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de OpenAI (el tag endpoints_compatible lo indica) y cualquier runtime que cargue GGUF. Para el modelo en safetensors, vLLM o TGI sobre el repositorio base.
+- Latencia y throughput: no disponibles; dependen de la GPU y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| B0-27B-i1-GGUF | 27,3 B | No disponible | Apache 2.0 | GGUF (i1, imatrix) | Merge orientado a agentes y roleplay; solo inglés |
-| Qwen2.5-32B-Instruct | 32,5 B | 128K (según model card oficial) | Apache 2.0 | safetensors, GGUF | Modelo base de referencia de la familia Qwen; multilingüe |
-| Gemma-2-27B-it | 27 B | 8K | Gemma license | safetensors, GGUF | Tamaño comparable; licencia más restrictiva |
-| Mistral-Small-24B-Instruct | 24 B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa europea de tamaño similar con soporte multilingüe |
+| B0-27B-i1-GGUF | 27,32B | no disponible | Apache 2.0 | GGUF | Merge con DPO, etiquetas agents y tool-use, vision declarada |
+| schneewolflabs/B0-27B (base) | 27,32B | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar; requiere ~55 GB en fp16 |
+| mradermacher/B0-27B-GGUF (estatico) | 27,32B | no disponible | Apache 2.0 | GGUF | Mismas cuantizaciones sin imatrix; aloja los ficheros mmproj de vision |
 
-La comparativa se basa en características públicas de modelos de tamaño similar; no se dispone de datos de rendimiento comparativo para B0-27B.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de tamano similar, por lo que la comparacion se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; el rendimiento en castellano no está garantizado ni documentado.
-- Al ser un merge de modelos afinados con DPO sobre datasets de roleplay y preferencias específicas, puede presentar sesgos de estilo y contenido derivados de esos datasets (incluidos datasets con contenido políticamente incorrecto o para adultos).
-- Riesgo de alucinación inherente a los modelos de 27B sin datos de evaluación publicados; no hay benchmarks que permitan estimar su fiabilidad.
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con ventanas largas.
-- Aunque la licencia es Apache 2.0, los datasets de entrenamiento pueden tener sus propias restricciones; conviene revisar las licencias de los datasets de preferencia antes de un uso comercial.
-- Las cuantizaciones de baja precisión (Q2, Q3) degradan la calidad de forma notable; para producción se recomienda Q4_K_M o superior.
-- No se documentan evaluaciones de seguridad ni de alineamiento más allá del DPO de los datasets.
-- El repositorio tiene muy pocas descargas (476) y ningún like, lo que indica una adopción limitada y escasa validación por la comunidad.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- No hay benchmarks publicados, por lo que la calidad real del merge y de las cuantizaciones no esta cuantificada.
+- Riesgo de alucinacion inherente a los modelos generativos; sin datos especificos de tasas de error en este merge.
+- Algunos datasets de DPO del entrenamiento (grok-politically-incorrect-dpo, seX-ai-dpo) apuntan a estilos de respuesta deliberadamente provocadores o sin filtros, lo que puede producir salidas inapropiadas en produccion; se recomienda evaluacion previa y filtros de seguridad.
+- La cuantizacion Q2_K e IQ2 pierde calidad de forma significativa; el propio autor recomienda IQ3_XXS o superiores frente a Q2_K.
+- La capacidad de vision requiere ficheros mmproj que no estan en este repositorio; hay que descargarlos del repositorio estatico.
+- Aunque la licencia Apache 2.0 permite uso comercial, los terminos de los datasets de entrenamiento pueden imponer restricciones adicionales no detalladas en la model card.
+- El contexto maximo no esta documentado; configurar ventanas largas sin verificar puede degradar la coherencia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/B0-27B-i1-GGUF
 - Modelo base: https://huggingface.co/schneewolflabs/B0-27B
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/B0-27B-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#B0-27B-i1-GGUF
-- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Dataset weasel-dpo: https://huggingface.co/datasets/nbeerbower/weasel-dpo
-- Dataset grok-politically-incorrect-dpo: https://huggingface.co/datasets/nbeerbower/grok-politically-incorrect-dpo
-- Dataset seX-ai-dpo: https://huggingface.co/datasets/nbeerbower/seX-ai-dpo
-- Dataset i-DPO: https://huggingface.co/datasets/schneewolflabs/i-DPO
-- Dataset Luna-DPO: https://huggingface.co/datasets/schneewolflabs/Luna-DPO
-- Dataset MahouMix-v1: https://huggingface.co/datasets/flammenai/MahouMix-v1
-- Dataset egirl-delegation-dpo: https://huggingface.co/datasets/schneewolflabs/egirl-delegation-dpo
-- Dataset egirl-hemlock-dpo: https://huggingface.co/datasets/schneewolflabs/egirl-hemlock-dpo
-- Dataset destructo-dpo: https://huggingface.co/datasets/schneewolflabs/destructo-dpo
+- Cuantizaciones estaticas y ficheros mmproj: https://huggingface.co/mradermacher/B0-27B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#B0-27B-i1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

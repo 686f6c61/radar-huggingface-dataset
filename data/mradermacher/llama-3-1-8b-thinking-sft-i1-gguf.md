@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Llama-3.1-8B-Thinking-SFT-i1-GGUF es una distribucion de cuantizaciones GGUF, generadas con imatrix, del modelo wesjos/Llama-3.1-8B-Thinking-SFT. No se trata de un modelo entrenado desde cero, sino de un derivado del Llama 3.1 8B de Meta al que se le ha aplicado un ajuste fino supervisado (SFT) orientado a razonamiento explicito y cadenas de pensamiento. El autor de las cuantizaciones es mradermacher, conocido por publicar versiones GGUF de modelos populares para su uso en llama.cpp y entornos de inferencia local.
+Llama-3.1-8B-Thinking-SFT-i1-GGUF es la version cuantizada con imatrix del modelo wesjos/Llama-3.1-8B-Thinking-SFT, un ajuste fino supervisado (SFT) sobre Llama 3.1 8B Instruct de Meta orientado a generar cadenas de razonamiento (chain-of-thought) antes de la respuesta final. El autor de las cuantizaciones es mradermacher, un conocido publicador de GGUF en Hugging Face, y el modelo base fue entrenado por el usuario wesjos usando Unsloth sobre el dataset saidutta69/qwen-glm-kimi-distillation-clean, una destilacion de trazas de razonamiento de modelos Qwen, GLM y Kimi.
 
-El modelo base parte de la arquitectura transformer decoder-only de Llama 3.1, con 8.030.261.312 parametros totales y una ventana de contexto de 128.000 tokens (heredada de Llama 3.1). El ajuste fino se realizo sobre el dataset saidutta69/qwen-glm-kimi-distillation-clean, una destilacion de trazas de razonamiento generadas por modelos como Qwen, GLM y Kimi. El resultado es un modelo de 8B especializado en producir cadenas de pensamiento antes de responder, lo que lo hace util para tareas de razonamiento, matematicas y logica en entornos con recursos limitados.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3.1 8B, con 8.030.261.312 parametros y una ventana de contexto de 128.000 tokens (heredada de Llama 3.1). Su interes practico reside en que ofrece un modelo de razonamiento de 8B parametros con pesos GGUF listos para ejecutar en llama.cpp u Ollama, lo que permite desplegarlo en hardware de consumo. Al estar basado en Llama 3.1, hereda la licencia Llama 3.1 Community License, que permite uso comercial con condiciones.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de razonamiento de 8B en hardware consumer mediante cuantizaciones de 1 a 6 bits. La licencia es Llama 3.1, lo que impone restricciones de uso comercial y de redistribucion. El idioma declarado es unicamente ingles, y no se han publicado resultados de benchmarks en la informacion disponible.
+Este repositorio concreto no contiene pesos en safetensors sino exclusivamente ficheros GGUF cuantizados con la tecnica i1 (imatrix), lo que mejora la calidad por bit frente a las cuantizaciones estaticas equivalentes. El repositorio ocupa 93,8 GB en total por acumular todas las variantes de cuantizacion (desde IQ1_S de 2,1 GB hasta Q6_K de 6,7 GB).
 
 ## Especificaciones tecnicas
 
@@ -16,79 +16,75 @@ La relevancia de esta ficha radica en que ofrece una via practica para ejecutar 
 | Parametros totales | 8.030.261.312 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 128.000 tokens (heredada de Llama 3.1; no confirmada explicitamente en la model card) |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones ponderadas con imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (y fichero imatrix) |
 | Idiomas soportados | en (ingles) |
-| Licencia | llama3.1 |
-| Formato de pesos | GGUF (cuantizaciones) e imatrix; el modelo base en safetensors esta en wesjos/Llama-3.1-8B-Thinking-SFT |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); no se incluyen safetensors en este repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base wesjos/Llama-3.1-8B-Thinking-SFT fue ajustado con SFT (supervised fine-tuning) sobre el dataset saidutta69/qwen-glm-kimi-distillation-clean, que contiene trazas de razonamiento destiladas de modelos Qwen, GLM y Kimi. El objetivo del ajuste es que el modelo genere pasos intermedios de razonamiento (chain-of-thought) antes de emitir la respuesta final.
+El modelo base wesjos/Llama-3.1-Thinking-SFT parte de Llama 3.1 8B, un transformer decoder-only con atencion por grupos (GQA) y RoPE, entrenado originalmente por Meta con 128.000 tokens de contexto. Sobre esa base se aplico un ajuste fino supervisado (SFT) con Unsloth, orientado a que el modelo produzca trazas de razonamiento antes de la respuesta final. El dataset de entrenamiento es saidutta69/qwen-glm-kimi-distillation-clean, una destilacion de trazas de razonamiento generadas por modelos Qwen, GLM y Kimi; es decir, el modelo aprende a imitar el estilo de cadena de pensamiento de esos modelos mayores.
 
-Las cuantizaciones de esta ficha se generaron con el metodo imatrix de llama.cpp, que calcula una matriz de importancia a partir de un corpus de calibracion para ponderar la cuantizacion de cada tensor. Esto permite obtener cuantizaciones de baja tasa de bits (IQ2, IQ3) con una perdida de perplejidad menor que las cuantizaciones estaticas equivalentes. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales; esos datos no estan disponibles.
+No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO posteriores al SFT. El modelo base se distribuye en formato transformers; este repositorio aplica cuantizacion i1 (imatrix) sobre el modelo convertido a GGUF, generando variantes desde IQ1 hasta Q6_K. La tecnica imatrix calcula una matriz de importancia por tensor para mejorar la calidad de las cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte de multi-turno.
-- Razonamiento explicito mediante cadenas de pensamiento (thinking mode) antes de la respuesta final.
-- Razonamiento matematico y logico de varios pasos, derivado del entrenamiento con trazas destiladas.
-- Generacion de codigo basica, aunque no es una capacidad destacada en la model card.
-- Capacidad de destilacion de razonamiento: el modelo fue entrenado para imitar trazas de modelos mayores.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni de vision o audio.
-- Capacidades multilingues limitadas al ingles segun el campo `language`.
+- Generacion de texto conversacional en ingles con trazas de razonamiento previas a la respuesta (cadenas de pensamiento).
+- Razonamiento multi-paso mediante el modo thinking aprendido por destilacion de Qwen, GLM y Kimi.
+- Resolucion de problemas matematicos y logicos con explicacion del proceso.
+- Generacion de codigo y explicacion de codigo, heredada de Llama 3.1 8B.
+- Uso como modelo de chat multi-turno (tag conversational).
+- Capacidades multilingues limitadas: la model card declara unicamente ingles, aunque Llama 3.1 base soporta varios idiomas.
+- Compatible con endpoints (tag endpoints_compatible) para despliegue via API.
+- No se documentan capacidades de vision, audio ni tool calling especifico en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido en local: el modelo puede resolver problemas de varios pasos generando primero la cadena de pensamiento y luego la respuesta, adecuado para entornos sin GPU de gama alta gracias a las cuantizaciones Q4_K_M e IQ4_XS.
-- Prototipado de asistentes conversacionales en ingles: con 8B parametros y contexto largo heredado de Llama 3.1, permite mantener conversaciones multi-turno en una sola GPU consumer.
-- Educacion y tutoria automatizada: el modo thinking permite mostrar al usuario el razonamiento paso a paso, util para explicar ejercicios de logica o algebra.
-- Investigacion sobre destilacion de razonamiento: sirve como caso de estudio de como trazas de Qwen, GLM y Kimi se transfieren a un modelo Llama 3.1 8B mediante SFT.
-- Evaluacion de cuantizaciones imatrix: el repositorio incluye 24 variantes de cuantizacion, lo que permite comparar calidad frente a tamano en un mismo modelo de razonamiento.
-- Despliegue en entornos con RAM limitada: las variantes IQ2 e IQ3 permiten ejecutar el modelo en maquinas con 4-6 GB de RAM, a costa de degradar la calidad del razonamiento.
-- Filtrado y clasificacion de texto con justificacion: el modelo puede emitir una justificacion razonada antes de asignar una categoria, util en pipelines de moderacion en ingles.
+- Razonamiento en local con hardware de consumo: las cuantizaciones Q4_K_M (5,0 GB) e IQ4_XS (4,5 GB) permiten ejecutar el modelo en una GPU de 8 GB o en CPU con llama.cpp, ofreciendo trazas de razonamiento sin depender de la nube.
+- Asistente de resolucion de problemas matematicos: el modelo genera el desarrollo paso a paso antes de la respuesta final, util para herramientas educativas que muestran el razonamiento al estudiante.
+- Generacion de codigo asistida: al heredar Llama 3.1 8B, puede completar funciones y explicar el codigo; las cuantizaciones Q5_K_M y Q6_K preservan mejor la calidad para este uso.
+- Prototipado de agentes de razonamiento: el modo thinking permite construir pipelines de multi-step reasoning en local antes de escalar a modelos mayores, usando IQ3_M o Q4_K_S como version de desarrollo.
+- Analisis de documentos largos en ingles: con la ventana de 128.000 tokens de Llama 3.1, puede procesar contratos o informes extensos, aunque las cuantizaciones muy bajas degradan la coherencia en contextos largos.
+- Experimentacion academica con destilacion: util para investigadores que estudian como se transfieren trazas de razonamiento de modelos grandes (Qwen, GLM, Kimi) a un modelo de 8B mediante SFT.
+- Despliegue en entornos sin GPU: las variantes IQ2 e IQ3 (2,5-3,9 GB) permiten inferencia en CPU con llama.cpp u Ollama, con la consiguiente perdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos, y el autor de las cuantizaciones no aporta metricas de perplejidad por variante.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion): IQ2 ~2,7-3,2 GB; Q3_K_M ~3,8-4,3 GB; Q4_K_M ~4,9-5,5 GB; Q5_K_M ~5,8-6,4 GB; Q6_K ~6,7-7,3 GB; Q8 (no incluida en este repo) ~8,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para las variantes Q4-Q6; A100 o H100 solo si se requiere throughput alto o contexto muy largo.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_M o inferiores. Las variantes IQ2 e IQ3 caben en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base en safetensors puede servirse con vLLM o TGI, pero las cuantizaciones de este repo estan pensadas para llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependen del hardware, de la cuantizacion y de la longitud de la cadena de pensamiento generada.
+- VRAM estimada para inferencia (segun cuantizacion): IQ1_S ~2,1 GB; IQ2_M ~3,0 GB; IQ3_M ~3,9 GB; IQ4_XS ~4,5 GB; Q4_K_M ~5,0 GB; Q5_K_M ~5,8 GB; Q6_K ~6,7 GB. Anadir margen para el contexto KV cache (crece con la longitud de contexto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para las cuantizaciones altas; A100/H100 solo si se necesita contexto muy largo o throughput elevado.
+- Cabe en GPU de consumo: si, desde una GTX 1060 6 GB con IQ3_M o Q4_K_S, hasta una RTX 4090 con Q6_K y contexto amplio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para vLLM o TGI seria necesario convertir a safetensors o usar el modelo base original.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Thinking-SFT-i1-GGUF (este) | 8,03B | 128k (heredado) | GGUF imatrix | llama3.1 | Cuantizaciones de un SFT de razonamiento sobre Llama 3.1 8B |
-| Llama-3.1-8B-Instruct (Meta) | 8,03B | 128k | safetensors, GGUF | llama3.1 | Modelo oficial instructivo; no especializado en thinking |
-| DeepSeek-R1-Distill-Llama-8B | 8,03B | 128k | safetensors, GGUF | llama3.1 | Destilacion de razonamiento de DeepSeek-R1 sobre Llama 3.1 8B; benchmarks publicados |
-| Qwen2.5-7B-Instruct | 7,6B | 128k | safetensors, GGUF | Apache 2.0 | Alternativa con licencia permisiva y buen rendimiento en codigo y matematicas |
-
-La comparacion con DeepSeek-R1-Distill-Llama-8B es la mas directa por tamano, base y objetivo (razonamiento destilado), pero no se dispone de benchmarks de este modelo para contrastar rendimiento. Qwen2.5-7B-Instruct ofrece una licencia mas permisiva (Apache 2.0) frente a la licencia Llama 3.1.
+| Llama-3.1-8B-Thinking-SFT-i1-GGUF (este) | 8,03B | 128k (heredado) | GGUF i1 | llama3.1 | SFT de razonamiento destilado de Qwen/GLM/Kimi |
+| wesjos/Llama-3.1-8B-Thinking-SFT | 8,03B | 128k (heredado) | safetensors | llama3.1 | Modelo base sin cuantizar de este repo |
+| mradermacher/Llama-3.1-8B-Thinking-SFT-GGUF | 8,03B | 128k (heredado) | GGUF estatico | llama3.1 | Mismas cuantizaciones sin imatrix; peor calidad por bit |
+| Llama 3.1 8B Instruct (Meta) | 8,03B | 128k | safetensors/GGUF | llama3.1 | Modelo original sin modo thinking explicito |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del Llama 3.1 base y de las trazas de destilacion de Qwen, GLM y Kimi; no se documenta ninguna mitigacion especifica.
-- Riesgo de alucinacion: el modo thinking puede producir cadenas de razonamiento plausibles pero incorrectas, especialmente en cuantizaciones de 1-3 bits donde la calidad se degrada.
-- Limitaciones de idioma: el modelo solo declara ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Restricciones de licencia: la licencia llama3.1 impone condiciones de uso comercial, atribucion y restricciones de redistribucion; es obligatorio revisar los terminos de Meta antes de un despliegue en produccion.
-- Cuantizaciones de muy baja tasa (IQ1, IQ2): pueden degradar gravemente la coherencia del razonamiento; se recomienda Q4_K_M o superior para tareas de thinking.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas, lo que dificulta la seleccion para produccion.
-- Modelo derivado no oficial: no cuenta con el respaldo de Meta ni de los autores del modelo base; el soporte y las actualizaciones no estan garantizados.
-- Fecha de creacion atipica (2026-11-27) en los metadatos del repositorio; conviene verificar la integridad de los archivos antes de usarlos.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta validado y probablemente sea inferior al de Llama 3.1 base.
+- El ajuste SFT sobre un dataset de destilacion puede producir trazas de razonamiento que imitan el estilo de Qwen/GLM/Kimi sin garantizar correccion logica; riesgo de alucinacion en cadenas de pensamiento largas.
+- Las cuantizaciones por debajo de Q4 (IQ1, IQ2, Q3) degradan notablemente la coherencia, especialmente en razonamiento multi-paso; el autor mismo marca IQ1_S como "for the desperate" y Q2_K_S como "very low quality".
+- No se documentan etapas de RLHF o DPO, por lo que el alineamiento y la seguridad conversacional dependen del Llama 3.1 base.
+- La licencia Llama 3.1 Community License impone restricciones: uso comercial permitido con condiciones (atribucion, limite de 700 millones de usuarios mensuales para licencia automatica) y prohibiciones de uso especificas.
+- No se incluyen pesos safetensors en este repositorio; para fine-tuning adicional hay que acudir al modelo base wesjos/Llama-3.1-8B-Thinking-SFT.
+- El repositorio ocupa 93,8 GB por acumular todas las cuantizaciones; conviene descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Llama-3.1-8B-Thinking-SFT-i1-GGUF
-- Modelo base: https://huggingface.co/wesjos/Llama-3.1-8B-Thinking-SFT
+- Modelo base (safetensors): https://huggingface.co/wesjos/Llama-3.1-8B-Thinking-SFT
 - Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Llama-3.1-8B-Thinking-SFT-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Llama-3.1-8B-Thinking-SFT-i1-GGUF
-- Dataset de destilacion: https://huggingface.co/datasets/saidutta69/qwen-glm-kimi-distillation-clean
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Pagina de resumen de descargas del autor: https://hf.tst.eu/model#Llama-3.1-8B-Thinking-SFT-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/saidutta69/qwen-glm-kimi-distillation-clean
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

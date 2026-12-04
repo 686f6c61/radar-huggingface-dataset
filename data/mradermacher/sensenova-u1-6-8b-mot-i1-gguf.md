@@ -2,82 +2,92 @@
 
 ## Resumen
 
-SenseNova-U1.6-8B-MoT es un modelo multimodal nativo de generacion y edicion de imagenes desarrollado por SenseNova (el repositorio original es `sensenova/SenseNova-U1.6-8B-MoT`). La ficha que nos ocupa no es el modelo original, sino una cuantizacion GGUF publicada por el usuario mradermacher bajo la variante `i1` (imatrix), pensada para su uso con llama.cpp y herramientas compatibles. El modelo base tiene 9.348.413.952 parametros reales segun los pesos safetensors y esta etiquetado con arquitectura "Mixture of Transformers" (MoT) en su nombre.
+SenseNova-U1.6-8B-MoT-i1-GGUF es la version cuantizada en formato GGUF del modelo multimodal nativo SenseNova-U1.6-8B-MoT, desarrollado por SenseNova (el brazo de IA de SenseTime). El modelo original es un transformer multimodal de aproximadamente 9.350 millones de parametros que combina generacion de imagen, edicion de imagen y conversacion multimodal en una sola arquitectura, con soporte para text-to-image, image-to-image e image-text-to-image. Esta version concreta la publica el usuario mradermacher, especialista en cuantizaciones GGUF, e incluye cuantizaciones ponderadas con imatrix (i1) en un rango que va desde IQ1_S (2,5 GB) hasta Q6_K (7,8 GB).
 
-El modelo cubre tareas de text-to-image, image-to-image e image-text-to-image, ademas de edicion de imagenes y conversacion multimodal (tag `neo_chat`). Su relevancia actual radica en que permite ejecutar un modelo generativo multimodal de ~9.300 millones de parametros en hardware mas modesto gracias a las cuantizaciones GGUF, con licencia Apache 2.0, lo que facilita su integracion en productos comerciales.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de generacion y edicion de imagen de casi 9.400 millones de parametros en hardware de consumo, algo imposible con los pesos originales en safetensors (que ocupan decenas de GB). Las cuantizaciones i1 de mradermacher suelen ofrecer mejor relacion calidad/tamano que las estaticas, y el modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
-La informacion disponible sobre el modelo base es limitada: la model card de esta cuantizacion solo documenta el proceso de cuantizacion, no los detalles de arquitectura, entrenamiento o benchmarks del modelo original. Por ello, varios apartados de esta ficha indican explicitamente "no disponible".
+El modelo esta disenado para tareas de generacion y edicion de imagenes guiadas por texto, con soporte conversacional (tag neo_chat) y capacidades multimodales nativas. Solo declara soporte para ingles y chino, lo que limita su uso en castellano sin evaluacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Transformers (MoT), multimodal nativo (no disponible el detalle interno) |
-| Parametros totales | 9.348.413.952 (~9,3 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal nativo (native multimodal), orientado a generacion y edicion de imagen con soporte conversacional |
+| Parametros totales | 9.348.413.952 (aprox. 9,35 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1 (imatrix): Q2_K, IQ3_XXS, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XS, IQ3_S, small-IQ4_NL, Q4_0, Q4_1 (segun metadatos de la model card) |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien disponibles cuantizaciones estaticas en el repo SenseNova-U1.6-8B-MoT-GGUF |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizacion i1); el modelo base usa safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo original en safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta del modelo indica "Mixture of Transformers" (MoT) y "native multimodal", lo que sugiere un diseno que combina componentes de transformer para procesar texto e imagenes de forma integrada, en lugar de un pipeline con un codificador visual separado. Sin embargo, la model card de esta cuantizacion no aporta detalles sobre el numero de expertos, la estrategia de enrutamiento, el mecanismo de atencion ni la composicion del dataset de entrenamiento.
+La model card del repositorio cuantizado no detalla la arquitectura interna ni los datos de entrenamiento del modelo original. Los tags indican que se trata de un modelo "native multimodal" con capacidades de image-generation, image-editing, text-to-image, image-to-image e image-text-to-image, ademas de conversacional (neo_chat). El sufijo "MoT" en el nombre sugiere una arquitectura de tipo Mixture of Transformers o Mixture of Tokens, pero no se confirma en la informacion disponible.
 
-Tampoco se documenta el numero de tokens de entrenamiento, si hubo fases de RLHF o DPO, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Esta cuantizacion concreta ha sido generada con el metodo `imatrix` (matriz de importancia) y `output_tensor_quantised: 1`, lo que indica que se calcularon estadisticas de importancia para mejorar la calidad de las cuantizaciones de baja precision. Toda la informacion adicional sobre el entrenamiento del modelo base debe consultarse en el repositorio original de SenseNova.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada. Para detalles de arquitectura y entrenamiento habria que consultar la model card del modelo base sensenova/SenseNova-U1.6-8B-MoT.
 
 ## Capacidades
 
 - Generacion de imagenes a partir de texto (text-to-image).
-- Edicion de imagenes (image-editing) e image-to-image.
+- Edicion de imagenes existentes guiada por instrucciones (image-to-image).
 - Generacion condicionada por imagen y texto simultaneamente (image-text-to-image).
-- Conversacion multimodal (tag `neo_chat`), lo que sugiere soporte de dialogos con entrada de imagen y texto.
-- Procesamiento de instrucciones en ingles y chino.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo de razonamiento (thinking mode).
+- Conversacion multimodal (tag neo_chat), lo que sugiere interaccion multi-turno con imagenes.
+- Capacidades multimodales nativas (procesamiento conjunto de texto e imagen en la misma arquitectura).
+- Soporte de ingles y chino como idiomas declarados.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
+- No se documentan capacidades de audio ni vision general (mas alla del pipeline de generacion de imagen).
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipos y maquetas: el modelo puede producir imagenes a partir de descripciones textuales en ingles o chino, util para equipos de diseno que necesitan variaciones rapidas sin depender de servicios en la nube.
-- Edicion de imagenes en flujos de postproduccion: con soporte image-to-image, se puede usar para retocar o transformar imagenes existentes mediante instrucciones, integrándose en herramientas locales.
-- Creacion de contenido para marketing: generacion de banners y recursos visuales condicionados por texto e imagen de referencia (image-text-to-image), adecuado para iterar creatividades.
-- Asistente conversacional con capacidad visual: gracias al tag `neo_chat`, puede integrarse en chatbots que reciban imagenes del usuario y respondan con texto o nuevas imagenes.
-- Despliegue en entornos con recursos limitados: al disponer de cuantizaciones GGUF desde Q2_K (~3,8 GB) en adelante, es viable ejecutarlo en estaciones de trabajo sin GPUs de datacenter, algo relevante para pruebas y demos locales.
-- Investigacion en modelos multimodales: al ser Apache 2.0 y estar disponible en GGUF, sirve como base para experimentos de cuantizacion, evaluacion de calidad y estudios de sesgo en generacion de imagenes.
-- Traduccion visual entre idiomas: con soporte de en y zh, puede emplearse en tareas que combinen texto en ambos idiomas con imagenes, como la generacion de material bilingue.
+- Generacion de ilustraciones para prototipado de producto: el modelo puede producir imagenes a partir de descripciones textuales en ingles o chino, util para equipos de diseno que necesitan iterar rapidamente sobre conceptos visuales sin depender de servicios en la nube.
+- Edicion de imagenes por instrucciones en flujos de marketing: dado que soporta image-to-image, permite modificar imagenes existentes (cambiar estilo, anadir elementos) mediante prompts, integrandose en pipelines de generacion de creatividades.
+- Generacion condicionada por imagen y texto en comercio electronico: la capacidad image-text-to-image permite crear variaciones de un producto a partir de una foto de referencia y una descripcion, util para catalogos con multiples variantes.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones i1 desde IQ2 hasta Q4 permiten ejecutar el modelo en GPUs con 8-16 GB de VRAM, lo que habilita flujos de generacion de imagen sin conexion y con privacidad de datos.
+- Prototipado de asistentes conversacionales multimodales: el tag neo_chat sugiere uso en dialogos donde el usuario aporta imagenes y recibe respuestas o imagenes generadas, aplicable a demos de asistentes creativos.
+- Investigacion en generacion multimodal: al estar bajo Apache 2.0 y disponible en GGUF, sirve como base reproducible para experimentos academicos con recursos limitados, comparando cuantizaciones i1 frente a pesos completos.
+- Integracion en herramientas de escritorio tipo Ollama o llama.cpp: la disponibilidad de GGUF permite incorporar el modelo a interfaces locales de generacion de imagen para usuarios finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye metricas de calidad (FID, CLIP score, MMLU, etc.) ni comparaciones numericas con otros modelos. Tampoco se documentan latencias ni throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la cuantizacion i1-Q2_K ocupa 3,8 GB en disco; el resto de variantes (hasta Q6_K) no tienen tamano documentado en la informacion disponible, pero por la escala del modelo se situarian entre aproximadamente 4 y 8 GB.
-- GPU recomendadas: no disponibles de forma especifica. Por tamano, una GPU consumer con 8-12 GB de VRAM deberia poder alojar las cuantizaciones de 4 y 5 bits; las de 6 bits requeririan 8-10 GB o mas.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, aunque no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) al ser formato GGUF; el modelo base usa transformers.
+- VRAM estimada para inferencia segun cuantizacion (aproximada, segun tamano de archivo GGUF): IQ1_S ~2,5 GB; IQ2_M ~3,5 GB; IQ3_M ~4,5 GB; Q4_K_M ~5,8 GB; Q5_K_M ~6,8 GB; Q6_K ~7,8 GB. A estas cifras hay que sumar overhead de contexto y buffers de inferencia.
+- GPU recomendadas: para cuantizaciones Q4-Q5, GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070; para Q6_K o pesos completos, RTX 4090 24 GB, A100 40/80 GB o H100.
+- Cabe en GPU de consumo: si, en cuantizaciones IQ1 a Q4 en GPUs de 8-12 GB; Q5-Q6 requieren 12-16 GB.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, KoboldCpp) para GGUF; el modelo base en safetensors requiere transformers y, previsiblemente, vLLM o TGI (no confirmado en la informacion disponible).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa.
+No se dispone de datos de rendimiento del modelo ni de alternativas comparables documentadas en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos multimodales de generacion de imagen de tamano similar, pero sin datos de benchmarks no es posible establecer una comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| SenseNova-U1.6-8B-MoT (esta ficha) | ~9,35 B | no disponible | Apache 2.0 | si (i1 y estaticas) | Multimodal nativo, en/zh |
+| Alternativas de generacion de imagen open source | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card de esta cuantizacion no documenta sesgos conocidos; al ser un modelo generativo de imagenes, es esperable que herede sesgos de su dataset de entrenamiento, pero no hay datos concretos.
-- Riesgo de alucinacion y de generar contenido visual inexacto o no solicitado; no cuantificado en la informacion disponible.
-- Idiomas limitados a ingles y chino; no se garantiza un comportamiento correcto en castellano.
-- Longitud de contexto no documentada, lo que impide planificar su uso en conversaciones o prompts largos.
-- Las cuantizaciones de muy baja precision (Q2_K, IQ1, IQ2) pueden degradar notablemente la calidad de generacion; se recomienda validar con Q4_K_M o superiores.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base en su repositorio original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Idiomas limitados a ingles y chino: no se declara soporte de castellano, por lo que los prompts en espanol pueden degradar la calidad o requerir traduccion previa.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede producir resultados incoherentes con el prompt, especialmente en cuantizaciones muy agresivas (IQ1, IQ2, Q2_K).
+- Perdida de calidad por cuantizacion: las cuantizaciones por debajo de Q4 (especialmente IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la fidelidad; el autor las etiqueta como "for the desperate" o "very low quality".
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento originales, no documentados aqui.
+- Sin datos de benchmarks: no es posible garantizar calidad frente a alternativas sin evaluacion propia.
+- Contexto no documentado: se desconoce la ventana de contexto, lo que limita la planificacion de conversaciones largas o prompts extensos.
+- Fecha de creacion del repositorio (2026-11-26) posterior a la fecha actual de referencia; verificar disponibilidad y vigencia antes de usarlo en produccion.
+- Modelo cuantizado por un tercero (mradermacher): la responsabilidad sobre la calidad de la cuantizacion recae en el publicador, no en SenseNova.
 
 ## Enlaces
 
-- Repositorio de esta cuantizacion: https://huggingface.co/mradermacher/SenseNova-U1.6-8B-MoT-i1-GGUF
+- Repositorio Hugging Face (esta ficha): https://huggingface.co/mradermacher/SenseNova-U1.6-8B-MoT-i1-GGUF
 - Modelo base: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT
-- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/SenseNova-U1.6-8B-MoT-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#SenseNova-U1.6-8B-MoT-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/SenseNova-U1.6-8B-MoT-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#SenseNova-U1.6-8B-MoT-i1-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de

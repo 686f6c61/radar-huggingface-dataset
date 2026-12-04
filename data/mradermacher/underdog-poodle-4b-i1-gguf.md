@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Underdog-Poodle-4B-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas por mradermacher con metodo imatrix, del modelo base ConwayResearch/Underdog-Poodle-4B. El modelo original es un transformer denso de 4.326.350.848 parametros (aproximadamente 4,3 mil millones) orientado a tool calling, function calling y flujos de agentes, segun las etiquetas declaradas por el autor. Esta publicacion no introduce pesos nuevos: su valor esta en ofrecer versiones comprimidas listas para inferencia local con llama.cpp y derivados.
+Underdog-Poodle-4B-i1-GGUF es la coleccion de cuantizaciones GGUF, generadas con imatrix, del modelo base LoyalAI/Underdog-Poodle-4B, un transformer denso de 4.326.350.848 parametros (aproximadamente 4,3 mil millones) orientado a tool calling, function calling y flujos de agentes. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos abiertos, y esta pensado para ejecutar el modelo en llama.cpp, Ollama y otros runtimes compatibles con GGUF sin necesidad de GPU de datacenter.
 
-El repositorio incluye un rango amplio de cuantizaciones, desde i1-Q2_K (2,1 GB) hasta i1-Q6_K (3,7 GB), ademas del fichero imatrix empleado para generarlas. La model card indica que se trata de un modelo de vision y que los ficheros mmproj, si existen, se alojan en el repositorio estatico complementario (mradermacher/Underdog-Poodle-4B-GGUF), no en este. El repositorio completo ocupa 39,2 GB.
+El modelo base declara licencia cc-by-nc-4.0 con enlace a la licencia de Qwen3.5-4B, lo que sugiere que Underdog-Poodle-4B deriva de la familia Qwen3.5 y hereda su esquema de licencia no comercial. La model card del repositorio cuantizado identifica explicitamente el modelo como vision model, con ficheros mmproj alojados en el repositorio estatico hermano. La informacion publica disponible no detalla la longitud de contexto, la composicion del dataset de entrenamiento ni los resultados de benchmarks.
 
-La relevancia practica es doble: por un lado, permite ejecutar un modelo de 4B especializado en llamadas a herramientas en hardware de consumo; por otro, la licencia cc-by-nc-4.0 limita el uso comercial, lo que condiciona su adopcion en produccion. La informacion publicada no detalla contexto, composicion del dataset ni resultados de benchmarks, por lo que la evaluacion cuantitativa queda pendiente de validacion externa.
+La relevancia de esta ficha esta en que ofrece un modelo de 4B especializado en agentes y tool calling en formato GGUF con cuantizaciones desde 2,1 GB hasta 3,7 GB, lo que lo hace desplegable en hardware de consumo. El repositorio acumula 2453 descargas y fue creado el 25 de octubre de 2026, con ultima actualizacion el 28 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer denso (no se detalla en la informacion disponible) |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer denso (derivado de la familia Qwen3.5-4B, segun license_link); no se especifica si es MoE |
+| Parametros totales | 4.326.350.848 (aproximadamente 4,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | cc-by-nc-4.0 |
-| Formato de pesos | GGUF (cuantizado); pesos originales del modelo base en safetensors |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; fichero imatrix incluido |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | cc-by-nc-4.0 (no comercial) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
+| Tamano del repositorio | 39,2 GB |
+| Vision | Si, modelo identificado como vision model; ficheros mmproj en el repositorio estatico |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del modelo base ConwayResearch/Underdog-Poodle-4B mas alla de su naturaleza transformer densa de 4,3 mil millones de parametros. No se documentan el numero de capas, la dimension oculta, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se detalla el proceso de entrenamiento: no hay datos sobre volumen de tokens, composicion del corpus, uso de RLHF, DPO u otras fases de alineamiento.
+La informacion disponible no describe la arquitectura interna del modelo base mas alla de su caracter denso y su linaje Qwen3.5-4B, inferido del enlace de licencia. No se detalla el numero de capas, la dimension oculta, el mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-Lo unico documentado en esta publicacion es el proceso de cuantizacion. mradermacher ha generado las versiones GGUF con cuantizacion por importancia (imatrix), un metodo que pondera los pesos segun su relevancia estadistica para reducir la perdida de calidad en tasas de compresion agresivas. La model card incluye la version de cuantizacion (quantize_version 2), el tipo de conversion (hf) y confirma que se han cuantizado los tensores de salida (output_tensor_quantised 1). Se ofrece tambien el fichero imatrix por separado para que terceros puedan generar sus propias cuantizaciones.
+Lo que si documenta el repositorio es el proceso de cuantizacion: mradermacher ha generado cuantizaciones i1 (imatrix) a partir del modelo base en formato Hugging Face, con un fichero imatrix propio que permite reproducir o generar cuantizaciones adicionales. Las cuantizaciones i1 se construyen con una matriz de importancia calculada sobre datos de calibracion, lo que en la practica mejora la calidad respecto a cuantizaciones estaticas del mismo tamano, especialmente en los rangos bajos (IQ3, IQ4). El autor remite a las cuantizaciones estaticas del repositorio Underdog-Poodle-4B-GGUF para quien prefiera ese formato.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta conversational y el idioma declarado.
-- Tool calling y function calling: el modelo esta etiquetado explicitamente para estas tareas, lo que sugiere entrenamiento o ajuste orientado a invocar funciones externas con esquemas estructurados.
-- Soporte para agentes: la etiqueta agents indica uso previsto en flujos multi-paso con toma de decisiones y llamadas a herramientas.
-- Vision: la model card afirma que es un modelo de vision y remite a los ficheros mmproj del repositorio estatico; no se detalla la resolucion de imagen ni el codificador visual.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere integracion con infraestructura de inferencia estandar.
-- Capacidades multilingues: no disponibles mas alla del ingles declarado.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion.
+- Generacion de texto conversacional en ingles, con etiquetas de plantilla propias del modelo base.
+- Tool calling y function calling, capacidades declaradas explicitamente en los tags del repositorio.
+- Flujos de agentes y razonamiento multi-paso, segun los tags agents del modelo.
+- Procesamiento de vision: la model card identifica el modelo como vision model y remite a los ficheros mmproj del repositorio estatico.
+- Capacidades multilingues limitadas: la model card solo declara ingles.
+- No se documentan capacidades de audio ni modos de razonamiento extendido (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas: el modelo puede actuar como planificador que decide que funcion invocar en cada paso, aprovechando su ajuste para tool calling. Su tamano de 4B permite desplegarlo en un servidor modesto o incluso en local para prototipos de agentes.
-- Integracion en pipelines de CI/CD con function calling: puede interpretar instrucciones en lenguaje natural y traducirlas a llamadas estructuradas a APIs internas, como consulta de estado de builds o lanzamiento de despliegues, siempre que el uso sea no comercial por licencia.
-- Asistentes de soporte tecnico con acceso a herramientas: en escenarios donde el bot debe consultar bases de conocimiento o sistemas de tickets mediante funciones, el ajuste especifico del modelo reduce la necesidad de ingenieria de prompts compleja.
-- Enrutamiento de consultas en sistemas multiagente: un modelo pequeno y rapido como este puede clasificar la intencion del usuario y derivar la peticion al agente o herramienta adecuada, actuando como capa de orquestacion barata.
-- Evaluacion y experimentacion en investigacion: al estar disponible en cuantizaciones desde 2,1 GB, es util para estudiar el comportamiento de modelos 4B en tareas de function calling con recursos limitados, comparando la degradacion entre niveles de cuantizacion.
-- Despliegue en estaciones de trabajo con GPU de consumo: las versiones i1-Q4_K_M (2,9 GB) o i1-Q5_K_M (3,3 GB) caben en GPUs con 8 GB de VRAM, lo que permite probar flujos de agentes completamente en local sin depender de servicios en la nube.
-- Procesamiento de documentos con componente visual: si se emplean los ficheros mmproj del repositorio estatico, el modelo podria abordar tareas de extraccion de informacion de imagenes combinadas con llamadas a herramientas, aunque la informacion disponible no detalla el alcance de esta capacidad.
+- Agentes locales de automatizacion: el modelo puede ejecutar bucles de tool calling en llama.cpp u Ollama sobre una estacion de trabajo, invocando APIs y funciones del sistema sin depender de la nube, gracias a su tamano de 4B y a las cuantizaciones de 2,7-3,3 GB.
+- Asistentes de escritorio con privacidad: al ejecutarse en local con cuantizaciones Q4_K_M (2,9 GB), permite desplegar un asistente conversacional que no envia datos a terceros, adecuado para entornos con requisitos de confidencialidad.
+- Prototipado rapido de pipelines de function calling: los tags tool-calling y agents permiten validar esquemas de llamadas a herramientas y formatos de respuesta antes de migrar a un modelo mayor, con un coste de inferencia minimo.
+- Procesamiento de documentos con imagenes: al ser un modelo de vision, puede emplearse para extraer informacion de capturas, formularios o diagramas sencillos en flujos por lotes, siempre que se disponga de los ficheros mmproj.
+- Educacion e investigacion: sirve como banco de pruebas para estudiar el comportamiento de modelos pequenos en tareas de agente y para comparar el impacto de distintas cuantizaciones i1 sobre la calidad de las llamadas a herramientas.
+- Integracion en aplicaciones de escritorio y moviles: el rango de cuantizaciones desde 2,1 GB (Q2_K) permite empaquetar el modelo en aplicaciones con recursos limitados, aceptando la perdida de calidad de los rangos bajos.
+- Evaluacion de cuantizaciones: el fichero imatrix y la bateria completa de cuantizaciones i1 permiten medir la degradacion de perplexidad y de precision en tool calling entre Q2_K y Q6_K sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, ni para el modelo base ni para las cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el overhead de contexto. Las cuantizaciones van de 2,1 GB (i1-Q2_K) a 3,7 GB (i1-Q6_K); con ventanas de contexto moderadas, el consumo total se situa en torno a 3-5 GB.
-- GPU recomendadas: para las cuantizaciones mayores (Q5_K_M, Q6_K), una RTX 3060 de 12 GB, RTX 4070 o superiores ofrecen margen holgado. Para Q4_K_M basta con 8 GB de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070).
-- Cabe en GPU de consumo: si. Las versiones Q4 y Q5 son adecuadas para GPUs de 8 GB; las versiones Q2 y Q3 pueden ejecutarse incluso en GPUs de 4-6 GB o en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio y cualquier runtime compatible con GGUF. Para servidores con mayor concurrencia, vLLM y TGI requieren los pesos originales en safetensors, no el GGUF.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y del nivel de cuantizacion. Como referencia cualitativa, la model card senala i1-Q4_K_M como "fast, recommended" y i1-Q4_0 como "fast, low quality".
+- VRAM estimada para inferencia: aproximadamente 2,1 GB con i1-Q2_K, 2,9 GB con i1-Q4_K_M y 3,7 GB con i1-Q6_K, mas el overhead de contexto y de los ficheros mmproj si se usa vision.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM es suficiente para las cuantizaciones Q4 y Q5; una RTX 3060 de 12 GB o una RTX 4090 permiten ejecutar Q6_K con contexto amplio y margen para el modelo de vision. En datacenter, A100 o H100 no son necesarias para este tamano, aunque permiten mayor throughput por batching.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 6 GB o mas, e incluso en CPU con llama.cpp usando cuantizaciones Q4.
+- Opciones de despliegue: llama.cpp, Ollama, y runtimes compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI. vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Underdog-Poodle-4B (este, cuantizado) | 4,33B | no disponible | cc-by-nc-4.0 | GGUF | Especializado en tool calling y agentes; solo ingles declarado |
-| Qwen3.5-4B (referenciado en license_link) | no disponible en la informacion | no disponible | no disponible en la informacion | safetensors | La model card enlaza su licencia como referencia, lo que sugiere parentesco o inspiracion |
-| Alternativas de 4B para function calling | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Underdog-Poodle-4B-i1-GGUF | 4,3B | no disponible | cc-by-nc-4.0 | GGUF | Especializado en tool calling y agentes; vision |
+| Underdog-Poodle-4B (base) | 4,3B | no disponible | cc-by-nc-4.0 | safetensors | Modelo original de LoyalAI |
+| Underdog-Poodle-4B-GGUF (estatico) | 4,3B | no disponible | cc-by-nc-4.0 | GGUF | Cuantizaciones estaticas del mismo autor |
+| Qwen3.5-4B | 4B (aproximado) | no disponible | ver licencia Qwen | safetensors | Familia de la que parece derivar el modelo base |
 
-La informacion disponible no permite establecer comparaciones cuantitativas con modelos alternativos: no hay benchmarks publicados ni datos de contexto de los modelos de referencia. La unica comparacion documentada es interna, entre los distintos niveles de cuantizacion del propio modelo.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia cc-by-nc-4.0: prohibido el uso comercial. Cualquier despliegue en producto o servicio que genere ingresos requiere licencia adicional del titular de los derechos.
-- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- Contexto desconocido: al no publicarse la longitud de contexto, no se puede garantizar el comportamiento en conversaciones largas o documentos extensos; conviene validarlo antes de usarlo en produccion.
-- Riesgo de alucinacion: inherente a los modelos de 4B, especialmente en tool calling, donde una llamada mal formada o con argumentos inventados puede provocar fallos en cadena en el agente.
-- Degradacion por cuantizacion: las versiones Q2 y Q3 pierden calidad de forma notable; la propia model card recomienda IQ3_XXS o IQ3_S frente a Q2_K y Q3_K_S. Para tareas de function calling, donde la precision del formato importa, se recomienda Q4_K_M o superior.
-- Vision condicionada: los ficheros mmproj no estan en este repositorio sino en el estatico; sin ellos, la capacidad multimodal no esta disponible.
-- Sin benchmarks: no hay evidencia publicada de rendimiento en MMLU, HumanEval, GSM8K ni en suites de tool calling como BFCL, lo que impide estimar su calidad relativa.
-- Modelo derivado: los meritos tecnicos corresponden al modelo base ConwayResearch/Underdog-Poodle-4B; esta publicacion solo aporta la cuantizacion.
+- Licencia cc-by-nc-4.0: prohibido el uso comercial sin autorizacion expresa; cualquier despliegue en producto requiere revisar los terminos y, en su caso, negociar una licencia alternativa con el titular.
+- Idioma: la model card solo declara ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Contexto: no se publica la longitud de contexto, lo que impide garantizar conversaciones multi-turno largas o procesamiento de documentos extensos.
+- Alucinacion: no hay evaluaciones publicadas de fidelidad ni de tasas de alucinacion; en tareas de agente, una llamada a herramienta mal formada puede tener efectos reales, por lo que conviene validar los argumentos antes de ejecutarlos.
+- Cuantizaciones bajas: los rangos Q2_K e IQ2 pierden calidad de forma notable; para tool calling en produccion se recomienda Q4_K_M o superior.
+- Vision: los ficheros mmproj no estan en este repositorio sino en el estatico; sin ellos, el modelo funciona solo como texto.
+- Sesgos: no se documentan sesgos conocidos ni procesos de alineacion en la informacion disponible.
+- Fecha de creacion futura: el repositorio figura creado el 25 de octubre de 2026, dato a verificar en la fuente original.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Underdog-Poodle-4B-i1-GGUF
-- Modelo base: https://huggingface.co/ConwayResearch/Underdog-Poodle-4B
-- Cuantizaciones estaticas (incluye posibles mmproj): https://huggingface.co/mradermacher/Underdog-Poodle-4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Underdog-Poodle-4B-i1-GGUF
+- Modelo base: https://huggingface.co/LoyalAI/Underdog-Poodle-4B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Underdog-Poodle-4B-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#Underdog-Poodle-4B-i1-GGUF
 - Licencia de referencia (Qwen3.5-4B): https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

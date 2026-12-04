@@ -5,7 +5,7 @@
   "author": "asterbraid",
   "url": "https://huggingface.co/asterbraid/jqweave-1.5b-real-v2",
   "created_at": "2026-12-01T12:14:10.000Z",
-  "updated_at": "2026-12-01T12:16:57.000Z",
+  "updated_at": "2026-12-04T02:25:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

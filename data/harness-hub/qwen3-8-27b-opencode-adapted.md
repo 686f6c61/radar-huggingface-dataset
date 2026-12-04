@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-adapted es un adaptador LoRA entrenado con aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por harness-hub. Su objetivo es convertir al modelo en el motor detrás del agente de programación OpenCode, especializándolo en tareas de ingeniería de software y operaciones de terminal. El adaptador se publica bajo licencia Apache 2.0 y se distribuye como pesos PEFT en safetensors, con un tamaño de repositorio de 0,7 GB, lo que refleja que solo contiene los pesos del adaptador y no el modelo completo.
+Qwen3.8-27B-opencode-adapted es un adaptador LoRA entrenado mediante aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por harness-hub. Su propósito es actuar como el modelo subyacente del agente de programación OpenCode en tareas de ingeniería de software y de terminal, mejorando la precisión del agente sin necesidad de activar el modo de razonamiento extendido. Se distribuye como adaptador PEFT (no como modelo completo), con pesos en safetensors y un tamaño de repositorio de 0,7 GB, lo que refleja que solo contiene los pesos del adaptador y no el modelo base.
 
-La propuesta central del proyecto es la eficiencia: con el modo de razonamiento desactivado, el adaptador iguala o supera el rendimiento del modelo base en su máximo esfuerzo de razonamiento (`xhigh`), generando entre 6 y 8 veces menos tokens por tarea. En SWE-bench Pro alcanza un 51,0 % frente al 47,1 % del base con thinking máximo, y en Terminal-Bench 2.1 un 53,0 % frente al 55,4 %. Además, resuelve las tareas con muchas menos interacciones con el entorno: 13 turnos frente a 48 en SWE-bench Pro y la mitad en Terminal-Bench 2.1.
+La relevancia del adaptador reside en su eficiencia: con el modo de pensamiento desactivado iguala o supera el rendimiento del modelo base con razonamiento en su esfuerzo máximo, generando entre 6 y 8 veces menos tokens por tarea. En SWE-bench Pro (hard 51) pasa del 35,3% al 51,0% con pensamiento desactivado, y en Terminal-Bench 2.1 del 46,4% al 52,4%. Además, reduce el número de turnos por tarea a una cuarta parte en SWE-bench Pro (13 frente a 48) y a la mitad en Terminal-Bench 2.1.
 
-El modelo es relevante porque demuestra que el ajuste fino con RL específico para un arnés de agente concreto (OpenCode) puede mejorar sustancialmente la tasa de éxito en tareas de ingeniería de software reales sin necesidad de aumentar el presupuesto de cómputo en inferencia. El adaptador está pensado para desplegarse junto al modelo base Qwen3.8-27B, que según la información disponible es un modelo multimodal de 27 mil millones de parámetros con torre de visión, aunque esta no se sirve en las evaluaciones del adaptador.
+El adaptador se entrena con GRPO asíncrono sobre datasets específicos de harness (scale800-harbor, harness-adapters, termgrade-train-harbor y termgrade-environments) y está pensado para desplegarse bajo el harness de OpenCode. Su licencia Apache 2.0 facilita el uso comercial, aunque hereda las limitaciones del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer multimodal (Qwen3.8-27B); el adaptador en sí es PEFT |
-| Parametros totales | No disponible para el adaptador; modelo base Qwen3.8-27B (27B según nomenclatura) |
-| Parametros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la información del adaptador; existe versión GGUF publicada |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer Qwen3.8-27B; pipeline image-text-to-text |
+| Parámetros totales | no disponible (adaptador LoRA; el modelo base es de 27B) |
+| Parámetros activos | no aplica (no es MoE, según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible para el adaptador; existe versión GGUF publicada del adaptador |
+| Idiomas soportados | no disponible (heredados del modelo base, no especificados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA); disponible también en GGUF |
+| Formato de pesos | safetensors (PEFT); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen3.8-27B, un modelo multimodal de tipo image-text-to-text, y se entrena mediante aprendizaje por refuerzo con GRPO y async-GRPO usando la librería TRL. Se trata de un LoRA, no de un modelo completo: los pesos publicados son únicamente los del adaptador (0,7 GB), que debe combinarse con el modelo base para su uso. El entrenamiento se orienta específicamente a que el modelo funcione como el motor del agente OpenCode en tareas de ingeniería de software y terminal, con un presupuesto de 100 pasos de agente por tarea.
+El adaptador se construye sobre Qwen/Qwen3.8-27B, un transformer multimodal (pipeline image-text-to-text), mediante LoRA. El entrenamiento utiliza aprendizaje por refuerzo con GRPO asíncrono (async-grpo) implementado con la librería TRL, orientado específicamente a tareas de agente en terminal y de ingeniería de software bajo el harness de OpenCode. Los datasets empleados son harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments.
 
-Los conjuntos de datos empleados incluyen harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments. El checkpoint publicado corresponde al paso 150, seleccionado según las puntuaciones en SWE-bench Pro y en un subconjunto de 18 tareas de Terminal-Bench 2.1 monitorizadas durante el entrenamiento. La innovación principal no es arquitectónica sino de procedimiento: el ajuste fino con RL contra un arnés concreto reduce drásticamente el número de turnos y de tokens generados necesarios para resolver una tarea, y permite obtener con thinking desactivado un rendimiento comparable al máximo esfuerzo de razonamiento del modelo base. El autor anuncia que publicará la receta completa en un blogpost de lanzamiento.
+El checkpoint publicado corresponde al paso 150, seleccionado según las puntuaciones en SWE-bench Pro y en un subconjunto de 18 tareas de Terminal-Bench 2.1 monitorizadas durante el entrenamiento. La receta completa de entrenamiento se anuncia para su publicación en el blog de lanzamiento de harness-adapters. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases adicionales de RLHF o DPO más allá del GRPO descrito.
 
 ## Capacidades
 
-- Generación de código y resolución de tareas de ingeniería de software en entornos reales, evaluada en SWE-bench Pro y Terminal-Bench 2.1.
-- Ejecución de comandos de terminal y operación de herramientas dentro del arnés OpenCode.
-- Uso de tool calling y function calling como parte del bucle de agente.
-- Razonamiento multi-paso con planificación y corrección de errores (el ejemplo de la model card muestra cómo escribe un esquema, un validador y sus tests, corrige un error de API y pasa la tarea en 17 llamadas a herramientas).
-- Modo thinking opcional heredado del modelo base; en el adaptador no aporta mejoras significativas según el autor.
-- Capacidad multimodal image-text-to-text heredada del modelo base, aunque la torre de visión no se sirve en las evaluaciones publicadas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento orientado a tareas de ingeniería de software y operaciones de terminal.
+- Ejecución de tareas de agente multi-paso con llamadas a herramientas (tool calling) bajo el harness de OpenCode.
+- Resolución de tareas de modificación de código en repositorios reales (SWE-bench Pro), incluyendo escritura de esquemas, validadores y tests.
+- Operación en entornos de terminal (Terminal-Bench 2.1) con presupuestos de pasos y tiempo definidos.
+- Modo de pensamiento (etiquetas think) disponible en la plantilla de chat del modelo base, aunque el adaptador rinde mejor con el pensamiento desactivado.
+- Capacidad multimodal heredada del modelo base (image-text-to-text), si bien la torre de visión no se sirve en las evaluaciones publicadas.
+- Capacidades multilingües: no disponibles explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de programación autónomo en producción: integrado en OpenCode, el adaptador resuelve tareas de modificación de repositorios (añadir paquetes, escribir validadores, corregir APIs) con un presupuesto acotado de pasos, lo que encaja en pipelines de integración continua que lanzan agentes sobre issues etiquetadas.
-- Automatización de tareas de terminal y DevOps: al estar entrenado sobre Terminal-Bench 2.1, es adecuado para agentes que inspeccionan sistemas, ejecutan comandos y corrigen configuraciones dentro de contenedores o máquinas virtuales.
-- Reducción de coste de inferencia en agentes: al generar 6-8 veces menos tokens por tarea con thinking desactivado, permite desplegar agentes de código con presupuestos de tokens mucho menores manteniendo la tasa de éxito.
-- Reparación de errores en bases de código grandes: su capacidad de seguir trazas de dependencias y evitar bucles de repetición de comandos (fallo típico del modelo base en la tarea de ejemplo) lo hace útil para tareas de depuración multi-archivo.
-- Generación de tests y validadores: el ejemplo de la model card muestra la creación de un esquema CUE, un validador y sus tests; es un patrón replicable para tareas de aseguramiento de calidad automatizado.
-- Investigación en RL para agentes: al publicarse la receta y los datasets asociados, sirve como punto de partida para construir adaptadores propios contra otros arneses (Terminus, Claude Code u otros), según indica el autor.
+- Automatización de resolución de incidencias en repositorios: el adaptador puede recibir una tarea de SWE-bench Pro y ejecutar un ciclo de edición, validación y test en unas 13 interacciones de media, frente a las 48 del modelo base, lo que reduce coste y latencia en pipelines de integración continua.
+- Agente de terminal para tareas de administración de sistemas: en Terminal-Bench 2.1 resuelve el 53,0% de las tareas con pensamiento desactivado, adecuado para entornos donde se requiere ejecutar comandos y verificar resultados dentro de un presupuesto de 100 pasos.
+- Asistente de programación integrado en OpenCode: al estar entrenado específicamente para ese harness, es la opción natural para desplegar el agente OpenCode con un modelo que responde en menos turnos y tokens.
+- Corrección de errores en código de producción: su capacidad para escribir esquemas, validadores y tests (demostrada en la tarea de flipt con CUE) lo hace útil en flujos de revisión automatizada de pull requests.
+- Evaluación comparativa de agentes: sirve como referencia de adaptador eficiente para medir mejoras de precisión y eficiencia frente al modelo base en entornos de benchmark reproducibles.
+- Despliegue con presupuesto de tokens limitado: al generar 3,5 veces menos tokens en SWE-bench Pro y 2,6 veces menos en Terminal-Bench 2.1 en las tareas resueltas por ambos, encaja en escenarios con coste por token acotado.
+- Servicio mediante llama.cpp o GGUF: la publicación de una versión GGUF permite ejecutar el adaptador en entornos sin GPU de datacenter, aunque el rendimiento en ese formato no está documentado.
 
 ## Benchmarks y rendimiento
 
-Resultados bajo el arnés OpenCode, un intento por tarea, presupuesto de 100 pasos, thinking desactivado salvo indicación, solo texto, muestreo con temperatura 0,8 y top-p 1,0:
+Resultados publicados bajo el harness de OpenCode, un intento por tarea, presupuesto de 100 pasos, solo texto (sin torre de visión), muestreo con temperatura 0,8 y top-p 1,0. El modo "thinking" corresponde al esfuerzo por defecto xhigh de la plantilla de chat.
 
 | Benchmark | Qwen3.8-27B | Qwen3.8-27B, thinking | Adaptador | Adaptador, thinking |
 |---|---|---|---|---|
-| SWE-bench Pro (hard 51) | 35,3 % | 47,1 % | 51,0 % | 54,9 % |
-| Terminal-Bench 2.1 | 47,0 % | 55,4 % | 53,0 % | 56,6 % |
+| SWE-bench Pro (hard 51) | 35,3% | 47,1% | 51,0% | 54,9% |
+| Terminal-Bench 2.1 | 47,0% | 55,4% | 53,0% | 56,6% |
 
-Resultados emparejados frente al modelo base (thinking desactivado, mismas tareas):
+Resultados emparejados frente al modelo base (pensamiento desactivado):
 
 | Benchmark | Tareas | Base | Adaptador (paso 150) | Diferencia (puntos) | Nuevas resueltas / perdidas |
 |---|---|---|---|---|---|
-| SWE-bench Pro (hard 51) | 51 | 35,3 % | 51,0 % | +15,7 ± 13,9 | 11 / 3 (p = 0,057) |
-| Terminal-Bench 2.1 | 84 | 46,4 % | 52,4 % | +6,0 ± 10,7 | 13 / 8 (p = 0,38) |
-| Terminal-Bench 2.1, 66 tareas no usadas para elegir checkpoint | 66 | 45,5 % | 59,1 % | +13,6 ± 11,1 | 12 / 3 (p = 0,035) |
+| SWE-bench Pro (hard 51) | 51 | 35,3% | 51,0% | +15,7 ± 13,9 | 11 / 3 (p = 0,057) |
+| Terminal-Bench 2.1 | 84 | 46,4% | 52,4% | +6,0 ± 10,7 | 13 / 8 (p = 0,38) |
+| Terminal-Bench 2.1, 66 tareas no usadas para elegir checkpoint | 66 | 45,5% | 59,1% | +13,6 ± 11,1 | 12 / 3 (p = 0,035) |
 
-El autor advierte que estas cifras no son comparables con las de la model card de Qwen3.8-27B, que usa otros arneses (Terminus, Claude Code), thinking a máximo esfuerzo y presupuestos mayores.
+Eficiencia por tarea resuelta (medianas, adaptador frente a base, sobre tareas resueltas por ambos): una cuarta parte de los turnos en SWE-bench Pro (13 frente a 48) y la mitad en Terminal-Bench 2.1, con 3,5 y 2,6 veces menos tokens generados respectivamente. Los autores advierten que estas cifras no son comparables con las de la model card de Qwen3.8-27B, que usa otros harness (Terminus, Claude Code), esfuerzo máximo de pensamiento y presupuestos mayores.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,7 GB, pero requiere cargar el modelo base Qwen3.8-27B completo para inferencia.
-- VRAM estimada para el modelo base: no disponible en la información proporcionada; dependerá de la cuantización empleada (existe versión GGUF publicada para despliegue con llama.cpp).
-- GPU recomendadas: no disponible. Por el tamaño del modelo base (27B), se requiere hardware de gama alta o cuantización agresiva para GPUs de consumo.
-- Despliegue: el autor documenta opciones con vLLM, transformers y llama.cpp, además de una versión GGUF y el procedimiento de fusión del adaptador con PEFT.
-- Latencia y throughput: no disponibles. El autor reporta eficiencia en tokens generados (3,5 veces menos en SWE-bench Pro y 2,6 veces menos en Terminal-Bench 2.1 en las tareas que ambos resuelven), pero no cifras de latencia absoluta.
+- VRAM estimada: no disponible en la información proporcionada. Al ser un adaptador LoRA sobre un modelo de 27B, los requisitos dependen del modelo base y de la cuantización elegida; el adaptador en sí ocupa 0,7 GB.
+- GPU recomendadas: no disponible explícitamente. Por el tamaño del modelo base (27B), se requiere al menos una GPU de datacenter (A100, H100) para inferencia en precisión completa; no confirmado en la información.
+- GPU de consumo: no disponible. La existencia de una versión GGUF sugiere viabilidad en GPUs de consumo con cuantización agresiva, pero no se documentan requisitos ni rendimiento.
+- Opciones de despliegue: vLLM, transformers y llama.cpp (mencionados en la model card), además del harness OpenCode. Existe repositorio GGUF separado.
+- Latencia y throughput: no disponibles. Los datos de eficiencia publicados se refieren a tokens generados y turnos por tarea, no a latencia de servicio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-opencode-adapted | 27B (base) + LoRA | No disponible | 51,0 % SWE-bench Pro hard 51; 53,0 % Terminal-Bench 2.1 | Apache 2.0 | Hugging Face (PEFT y GGUF) |
-| Qwen3.8-27B (base) | 27B | No disponible | 35,3 % SWE-bench Pro hard 51; 47,0 % Terminal-Bench 2.1 (thinking off); 47,1 % y 55,4 % con thinking xhigh | No disponible en la información | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | SWE-bench Pro (hard 51) | Terminal-Bench 2.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B-opencode-adapted | Adaptador sobre 27B | no disponible | 51,0% | 53,0% | Apache 2.0 | PEFT y GGUF en Hugging Face |
+| Qwen3.8-27B (base) | 27B | no disponible | 35,3% | 47,0% | no disponible | Hugging Face |
+| Qwen3.8-27B, thinking | 27B | no disponible | 47,1% | 55,4% | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de otros adaptadores o modelos comparables de la misma categoría (agentes de código sobre arneses concretos) con los que establecer una comparación cuantitativa.
+No se dispone de datos de otros adaptadores comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo funciona junto con el modelo base Qwen/Qwen3.8-27B; no es un modelo autónomo.
-- Los resultados están medidos exclusivamente bajo el arnés OpenCode, con un intento por tarea y 100 pasos de presupuesto; el rendimiento en otros arneses o configuraciones puede diferir.
-- El modo thinking no aporta mejoras significativas en el adaptador según el autor; activarlo incrementa el coste de tokens sin ganancia clara.
-- La torre de visión no se sirve en las evaluaciones publicadas, por lo que el rendimiento multimodal del adaptador no está validado.
-- El checkpoint se eligió usando SWE-bench Pro y un subconjunto de Terminal-Bench 2.1, lo que introduce riesgo de sobreajuste a esos benchmarks; el autor mitiga parcialmente este punto reportando resultados en las 66 tareas no usadas para la selección (p = 0,035).
-- La significación estadística en SWE-bench Pro hard 51 es límite (p = 0,057 con 51 tareas), por lo que la mejora debe interpretarse con cautela.
-- Sesgos conocidos, riesgo de alucinación y limitaciones idiomáticas: no disponibles en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.8-27B, no indicada en la información disponible.
-- El repositorio tiene 578 descargas y 193 likes en el momento de la consulta; es un artefacto reciente (creado el 16 de noviembre de 2026) con validación externa limitada.
+- Los resultados están medidos exclusivamente bajo el harness de OpenCode con un intento por tarea, 100 pasos y solo texto; no son extrapolables a otros harness (Terminus, Claude Code) ni a configuraciones con torre de visión.
+- El modo de pensamiento activado no aporta mejoras significativas al adaptador según los autores; activarlo incrementa el consumo de tokens sin beneficio claro.
+- El checkpoint (paso 150) se seleccionó usando SWE-bench Pro y un subconjunto de 18 tareas de Terminal-Bench 2.1, lo que introduce riesgo de sobreajuste a esos conjuntos; la mejora en las 66 tareas no usadas es de +13,6 puntos con p = 0,035, significativa pero con intervalo amplio (±11,1).
+- La diferencia en SWE-bench Pro (p = 0,057) no alcanza significación estadística convencional con 51 tareas.
+- Sesgos conocidos: no disponibles en la información proporcionada; se heredan los del modelo base Qwen3.8-27B.
+- Riesgo de alucinación: no documentado específicamente para el adaptador; aplicable el del modelo base.
+- Idiomas soportados: no especificados; el adaptador está entrenado para tareas de código y terminal, predominantemente en inglés técnico.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Qwen/Qwen3.8-27B, no detalladas aquí.
+- El adaptador no incluye los pesos del modelo base; su despliegue requiere descargar y servir Qwen3.8-27B por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
-- Versión GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Blogpost de lanzamiento (receta completa): https://huggingface.co/blog/harness-adapters-at-scale
+- Versión GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
+- Blog de lanzamiento (receta de entrenamiento): https://huggingface.co/blog/harness-adapters-at-scale
 - OpenCode: https://opencode.ai
 - Dataset SWE-bench Pro hard 51: https://huggingface.co/datasets/harness-hub/swebench-pro-v2-hard51-harbor
 - Dataset Terminal-Bench 2.1: https://huggingface.co/datasets/harborframework/terminal-bench-2.1

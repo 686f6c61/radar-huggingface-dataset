@@ -2,93 +2,107 @@
 
 ## Resumen
 
-Zoro-1-GGUF es una publicacion de pesos en formato GGUF subida por el usuario Qntology a Hugging Face. El repositorio contiene una conversion del modelo Zoro-1 a cuantizaciones GGUF, orientada a inferencia local con llama.cpp y herramientas compatibles. El modelo base emplea la arquitectura etiquetada como `qwen3_5` en los tags del repositorio, con 4.205.131.776 parametros totales segun los pesos safetensors originales, lo que lo situa en la franja de los 4B parametros.
+Zoro-1 GGUF es un paquete de cuantizaciones del modelo `trillionlabs/Zoro-1`, preparado por Qntology. Se distribuye en formato GGUF (Q8_0 y variantes piramidales) junto con sidecars multimodales de audio y vision procedentes de una destilacion sintetica propia. El modelo tiene 3.497.342.976 parametros segun los tensores safetensors del repositorio, y la model card lo etiqueta como `qwen3.5`, con arquitectura hibrida que combina atencion y capas DeltaNet (SSM), y modos de difusion por bloques con decodificacion especulativa propia.
 
-La relevancia de esta ficha es acotada: se trata de una publicacion de terceros (no del desarrollador original del modelo) que facilita el despliegue en hardware de consumo mediante cuantizacion. El repositorio no incluye model card descriptiva, no declara licencia, no especifica idiomas soportados ni proporciona resultados de benchmarks. Cualquier evaluacion de capacidades debe remitirse al modelo base original, cuyos enlaces no se proporcionan en la informacion disponible.
+La relevancia del paquete es doble. Por un lado, ofrece una via de despliegue en hardware de consumo (se documentan pruebas en una RX 6600 con ROCm y en una RTX 3050 Laptop con CUDA), con variantes que reducen el peso de 4,48 GB (Q8_0) a 3,73 GB (bonsai ternario) y mejoran el rendimiento de 115,4 ms/token a 33,1 ms/token. Por otro, anade capacidades de audio y vision mediante cabezas ligeras (bridge de atencion cruzada, cabeza de punteros calibrada) que permiten inferencia sobre senales acusticas de 0 a 50 kHz.
 
-El tamano del repositorio (15,1 GB) es coherente con un conjunto de multiples cuantizaciones GGUF de un modelo de ~4B parametros, incluyendo variantes de alta precision (Q8_0, Q6_K) y variantes mas agresivas (Q4_K_M, Q3_K, Q2_K). El tag `endpoints_compatible` sugiere que el repositorio esta preparado para su uso con los endpoints de inferencia de Hugging Face.
+El modelo esta pensado para flujos de agente con tool calling y decisiones tipadas, y el autor publica metricas de validacion de sus sidecars (precision de 1,0000 en test limpio con n=84 y 0,9911 en test de estres con n=112). La licencia es dual, heredada de los modelos upstream Apache y MIT, bajo el nombre `qntology-dual-upstream-apache-mit`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (segun tag del repositorio); detalles no disponibles |
-| Parametros totales | 4.205.131.776 (~4,2B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Hibrida: transformer con capas DeltaNet (SSM) y atencion; modos de difusion por bloques (`block-diffusion`, `hybrid-diffusion`) y decodificacion especulativa propia |
+| Parametros totales | 3.497.342.976 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no listadas en la informacion disponible) |
+| Tipos de cuantizacion | GGUF Q8_0, piramidal (`pyramid:zoro-safe`, Q6K en FFN intermedio y Q8_0 en bordes/atencion/down), ternario experimental (`pyramid:zoro-bonsai-hybrid`, 1,58 bits en FFN DeltaNet con sidecar BF16), NVFP8 y NVFP4 (GPTQ BlockHessian, solo NVIDIA) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (original) y GGUF (publicado) |
+| Licencia | `qntology-dual-upstream-apache-mit` (dual, upstream Apache y MIT) |
+| Formato de pesos | safetensors (sidecars), GGUF (modelo principal), BF16 para sidecar bonsai |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se etiqueta como `qwen3_5` en los tags del repositorio, lo que sugiere una variante o derivado de la familia Qwen 3.5. No se dispone de informacion sobre el tipo exacto de transformer (dense frente a MoE), el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el mecanismo de atencion empleado (atencion completa, atencion lineal o hibrida). Tampoco se especifica si incorpora modulos de decodificacion especulativa o atencion con ventana deslizante.
+La model card describe una arquitectura hibrida con capas DeltaNet (modelo de espacio de estados) intercaladas con atencion, sobre una base etiquetada como `qwen3.5`. El paquete incorpora modos de difusion por bloques y decodificacion especulativa propia, con un esquema de "punteros" (`jev`) y decisiones tipadas orientadas a agentes. Los pesos se codifican en una sola pasada desde los shards BF16 de `trillionlabs/Zoro-1@766c5522cf`, manteniendo en GGUF los tensores `token_embd.weight`, las normas y los tensores SSM pequenos (694.363.648 B). Las variantes NVFP8 y NVFP4 se calibran con `imatrix` fuera de muestra y GPTQ con Cholesky `BlockHessian` (bloques de hasta 256).
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, las fases de alineamiento (SFT, RLHF, DPO) ni sobre posibles modos de razonamiento extendido. Al tratarse de una republicacion de pesos por parte de un tercero, la card no documenta el proceso de entrenamiento del modelo original. Se recomienda consultar la publicacion original de Zoro-1 (no enlazada en la informacion disponible) para obtener estos datos.
+El componente multimodal se construye por destilacion sintetica: un stem FISHER en CPU para sub-bandas de 0 a 50 kHz (384 dimensiones, u8+scale), un bridge de atencion cruzada de 2560 dimensiones con representaciones MRL de 768 y 256 dimensiones, y una cabeza de punteros AV calibrada con escala 0,08. El codificador de vision es un ViT de 24 capas con operaciones nativas en GPU (LayerNorm Chan-Welford, RoPE 2D fusionado, GELU con bias). No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, condicionada por la arquitectura del modelo base.
-- Razonamiento y conocimiento general, presumiblemente en linea con modelos densos de ~4B parametros, aunque no hay evaluacion publicada en esta publicacion.
-- Generacion de codigo y matematicas: capacidad esperable por el linaje Qwen, pero sin datos verificables en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto con modos de difusion por bloques y decodificacion especulativa interna.
+- Razonamiento de multiples pasos y flujos de agente con decisiones tipadas (`typed-decisions`).
+- Tool calling y function calling, con etiquetas propias del formato de agente.
+- Vision: codificador ViT de 24 capas integrado en el paquete.
+- Audio: inferencia sobre senales acusticas y de vibracion de 0 a 50 kHz mediante sidecars FISHER y bridge AV.
+- Punteros calibrados (`jev_av_head`) para localizacion y clasificacion sobre las modalidades anteriores.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de pensamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones GGUF permiten ejecutar el modelo de ~4,2B parametros en GPUs con 8-12 GB de VRAM (por ejemplo, RTX 3060, 4060 Ti) usando llama.cpp u Ollama, con latencias interactivas para generacion de texto.
-- Prototipado de asistentes conversacionales en local: util para desarrolladores que necesitan un modelo ligero sin dependencia de API, aunque la ausencia de model card obliga a validar calidad y comportamiento antes de usarlo.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse en hardware propio, los datos no salen del equipo, lo que encaja en escenarios de procesamiento de documentos sensibles.
-- Evaluacion comparativa de cuantizaciones: el repositorio agrupa varias variantes GGUF, lo que permite medir la degradacion de calidad entre Q8_0, Q6_K, Q4_K_M y cuantizaciones menores sobre la misma tarea.
-- Integracion en pipelines con llama.cpp o servidores compatibles con la API de OpenAI: el tag `endpoints_compatible` sugiere su uso con los endpoints de Hugging Face, y el formato GGUF es compatible con servidores locales tipo llama-server.
-- Fines educativos y de investigacion sobre cuantizacion: util para estudiar el impacto del redondeo de pesos en modelos de ~4B parametros, siempre que se documenten las limitaciones de la publicacion.
+- Monitorizacion industrial de maquinaria: el stem FISHER y la cabeza de punteros permiten clasificar sub-bandas acusticas de 0 a 50 kHz y localizar anomalias de vibracion, con metricas de validacion reportadas de precision 1,0000 en test limpio y 0,9911 en estres.
+- Inspeccion visual en linea de produccion: el ViT de 24 capas integrado procesa imagenes y el bridge AV combina la senal visual con la acustica para detectar defectos correlacionados.
+- Agente de mantenimiento predictivo: el modelo puede encadenar tool calling con las cabezas de punteros para emitir decisiones tipadas (alerta, revision, parada) dentro de un bucle autonomo, como documenta el caso `blueprint-sandbox`.
+- Despliegue en hardware de consumo: con la variante bonsai (3,73 GB) y 3.108 MB de VRAM en ROCm, cabe en GPUs de gama media como la RX 6600, lo que habilita prototipos de agentes locales.
+- Asistente tecnico con contexto multimodal: combinacion de texto, vision y audio en un unico runtime (`zoro-gravity`) para consultas sobre equipos o entornos fisicos.
+- Clasificacion y verificacion con calibracion: la cabeza `jev_head` con doble verificacion (46/46 top-1 y umbral >= 0,95) sirve para tareas de gate o filtrado en pipelines automatizados.
+- Inferencia de bajo consumo en portatil: la variante NVFP4 ocupa 3.109,05 MiB de pesos y se verifico en una RTX 3050 Laptop con CUDA 13.3, aunque la generacion greedy se omite por presupuesto de VRAM en 4 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Test limpio AV (n=84) | acc 1,0000; rev_agree 0,9881; ece 0,0011; auroc 0,9554 | Sidecars AV, ronda 1 |
+| Test de estres AV (n=112) | acc 0,9911; rev_agree 0,9821; ece 0,0084; P1-CF 0,9286; BOUNDARY-P4-CF 1,0000; auroc 0,9299 | Sidecars AV, ronda 2 |
+| GPU E2E ROCm | 16/16 `used_mm=true`; 2270,51 ms de media | Prueba end-to-end |
+| GPU E2E Vulkan | 8/8 `used_mm=true`; 6422,11 ms de media | Prueba end-to-end |
+| Q8_0 RX 6600 ROCm | Gate 3 46/46 (`max_dp` 0,00294); writer NLL 0,30779; 115,4 ms/token; especulativo 14/14 (24,0 ms/token) | `zoro-q8.gguf` |
+| Bonsai RX 6600 ROCm | Gate 3 46/46 (`max_dp` 0,0050); 33,1 ms/token (3,5x vs Q8); especulativo 13/13 (33,0 ms/token); writer NLL 0,37613 (207/2798 flips); VRAM 3108 MB | `zoro-bonsai.gguf` |
+| RTX 3050 NLL (421 tokens) | Q8 3,27592; pyramid 3,27638 (+0,00046); nvfp8 3,28133 (+0,00542); nvfp4 3,27352 (-0,00239) | Teacher forcing, CUDA 13.3, `sm_86` |
+| RTX 3050 top-1 match vs Q8 | pyramid 416/421 (98,81%); nvfp8 410/421 (97,39%); nvfp4 399/421 (94,77%) | Teacher forcing |
+| RTX 3050 JevHead Gate 3 | pyramid 6/6 (`max_dp` 0,01079, 51,62 s); nvfp8 6/6 (0,03607); nvfp4 6/6 (0,07753, 53,86 s) | Verificacion de cabeza |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~4,2B parametros):
-  - FP16/BF16: ~8,4 GB de pesos mas overhead de contexto y cache KV.
-  - Q8_0: ~4,5 GB.
-  - Q6_K: ~3,5 GB.
-  - Q4_K_M: ~2,6 GB.
-  - Q3_K: ~2,0 GB.
-  - Q2_K: ~1,6 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, A10G, L4 para despliegues en cloud. Para FP16 completo, A100 40 GB o H100 no son necesarios; basta una GPU de 12-16 GB.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas para cuantizaciones Q4 y Q5; con 6 GB para Q3_K y Q2_K.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI que acepten GGUF. vLLM y TGI no son la via natural para GGUF, aunque vLLM soporta algunos formatos GGUF con limitaciones.
-- Latencia y throughput: no disponibles. Como referencia orientativa para ~4B parametros en Q4_K_M sobre una RTX 4090, cabria esperar decenas de tokens por segundo, pero no hay medicion publicada en esta informacion.
+- VRAM estimada para inferencia: Q8_0 ocupa 4.482.356.480 B (4,48 GB) en disco; pyramid 4.253.799.904 B; bonsai 3.730.329.312 B mas sidecar BF16 de 203.922.608 B; NVFP8 694.363.648 B + 3.569.725.448 B; NVFP4 694.363.648 B + 3.260.071.096 B.
+- VRAM medida en ROCm para bonsai: 3.108 MB, sin fugas (`-0 MB`).
+- GPU verificadas: RX 6600 con ROCm (Q8, pyramid, bonsai); RTX 3050 Laptop con CUDA 13.3 (`sm_86`) para teacher forcing, ViT y cabezas (la generacion greedy se omite por presupuesto de VRAM en 4 GB).
+- GPUs NVIDIA recomendadas por tier: `ada`/`hopper` para NVFP8, `blackwell` para NVFP4. El camino CUDA usa kernels fusionados para M = 1..8, tile16 en F32 para 8 < M <= 16 y GEMM BF16 en Tensor Cores para prefills M > 16.
+- Cabe en GPU de consumo: si, con las variantes pyramid y bonsai en GPUs de 4 GB o mas; la generacion greedy completa no se verifico en 4 GB.
+- Opciones de despliegue: runtime propio `Qntology/zoro-gravity` (ROCm, Vulkan y CUDA via `candle-rocm-vulkan`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 115,4 ms/token en Q8_0 y 33,1 ms/token en bonsai sobre RX 6600; decodificacion especulativa de 24,0 ms/token (Q8) y 33,0 ms/token (bonsai).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Zoro-1-GGUF (Qntology) | ~4,2B | no disponible | no disponible | GGUF, safetensors | Hugging Face, 116 descargas |
-| Qwen2.5-3B-Instruct | 3,1B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Amplia, con card completa |
-| Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Amplia, con card completa |
-| Llama-3.2-3B-Instruct | 3,2B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Amplia, con card completa |
+| Qntology/zoro-1-gguf | 3.497.342.976 | no disponible | qntology-dual-upstream-apache-mit | GGUF + safetensors en HF | Hibrido DeltaNet, multimodal audio-vision, tiers NVFP8/NVFP4 |
+| trillionlabs/Zoro-1 | no disponible | no disponible | no disponible | HF (modelo base) | Base BF16 de la que derivan las cuantizaciones |
+| google/embeddinggemma-2 | no disponible | no disponible | no disponible | HF (modelo base referenciado) | Listado como base_model en la model card |
+| jiangab/FISHER-small-0723 | no disponible | no disponible | no disponible | HF (modelo base referenciado) | Origen del stem FISHER para audio |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento de Zoro-1 que permitan una comparacion cuantitativa. La ventaja de las alternativas citadas es la documentacion completa (licencia, idiomas, benchmarks) y el soporte oficial del desarrollador.
+No se dispone de datos de benchmarks comparables con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no se documentan licencia, idiomas, contexto, datos de entrenamiento ni evaluaciones; esto impide un uso responsable en produccion sin validacion previa.
-- Licencia no declarada: no puede asumirse permiso de uso comercial. Es imprescindible localizar la licencia del modelo base original antes de cualquier despliegue.
-- Publicacion de terceros: Qntology no es necesariamente el desarrollador del modelo; la conversion a GGUF puede introducir diferencias respecto a los pesos originales, y no hay garantia de fidelidad de la cuantizacion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala; sin benchmarks no puede acotarse su magnitud.
-- Sesgos: no documentados; al desconocerse la composicion del dataset de entrenamiento, no pueden evaluarse sesgos de genero, idioma o dominio.
-- Limitaciones de contexto e idioma: desconocidas; la ausencia de declaracion de idiomas impide confirmar un buen rendimiento en castellano.
-- Trazabilidad: no se enlaza el modelo base ni el paper o blog de origen, lo que dificulta la auditoria.
-- Uso en produccion: no recomendado sin una evaluacion propia de calidad, latencia y seguridad, y sin aclarar la licencia.
+- La model card no documenta sesgos conocidos ni evaluaciones de sesgo; no disponible.
+- Riesgo de alucinacion no cuantificado para generacion de texto; las metricas publicadas se centran en cabezas AV y teacher forcing, no en calidad generativa abierta.
+- Longitud de contexto e idiomas soportados no disponibles: no se puede garantizar el comportamiento en conversaciones largas ni en castellano.
+- La generacion greedy no se verifico en GPUs de 4 GB (`greedy_vram_skip`); el despliegue en hardware muy ajustado requiere usar variantes comprimidas y aceptar perdida de fidelidad (NLL de bonsai 0,37613 frente a 0,30779 de Q8).
+- La variante bonsai es experimental (1,58 bits en FFN DeltaNet) y presenta 207/2798 flips respecto a la referencia Q8.
+- Los tiers NVFP8 y NVFP4 son opt-in y requieren GPUs NVIDIA de generacion Ada, Hopper o Blackwell; no funcionan en ROCm ni Vulkan.
+- La licencia es dual heredada de los upstream Apache y MIT, pero el identificador `license: other` obliga a revisar el fichero LICENSE antes de uso comercial.
+- El paquete depende del runtime propietario `zoro-gravity`; no hay soporte documentado para ecosistemas estandar como llama.cpp u Ollama.
+- El repositorio tiene 39,8 GB y 0 likes con 2127 descargas: madurez y adopcion comunitaria limitadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Qntology/zoro-1-gguf
-- Modelo base original: no disponible en la informacion proporcionada
-- Paper, blog o repositorio del desarrollador original: no disponible
-- Demos: no disponibles
+- Modelo base: https://huggingface.co/trillionlabs/Zoro-1
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Modelo base: https://huggingface.co/jiangab/FISHER-small-0723
+- Paquete de sidecars: https://huggingface.co/Qntology/zoro-1-av-distill
+- Runtime y libreria de destilacion: https://github.com/Qntology/zoro-gravity
+- Caso de estudio industrial: https://github.com/Qntology/blueprint-sandbox

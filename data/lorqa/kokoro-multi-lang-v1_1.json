@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "Lorqa/kokoro-multi-lang-v1_1",
+  "slug": "lorqa-kokoro-multi-lang-v1_1",
+  "author": "Lorqa",
+  "url": "https://huggingface.co/Lorqa/kokoro-multi-lang-v1_1",
+  "created_at": "2026-12-04T10:28:39.000Z",
+  "updated_at": "2026-12-04T10:28:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "sherpa-onnx",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "text-to-speech",
+    "zh",
+    "en",
+    "base_model:hexgrad/Kokoro-82M-v1.1-zh",
+    "base_model:quantized:hexgrad/Kokoro-82M-v1.1-zh",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 379352196,
+  "storage_human": "379 MB",
+  "context_length": null,
+  "base_model": "hexgrad/Kokoro-82M-v1.1-zh",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to pass an array within a query string? - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/6243051/how-to-pass-an-array-within-a-query-string",
+      "snippet": "Is there a standard way of passing an array through a query string? To be clear, I have a query string with multiple values, one of …Read more"
+    }
+  ]
+}

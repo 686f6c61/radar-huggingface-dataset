@@ -5,7 +5,7 @@
   "author": "iaac-maai",
   "url": "https://huggingface.co/iaac-maai/team5-melbourne-price-prediction",
   "created_at": "2026-10-28T10:26:01.000Z",
-  "updated_at": "2026-11-11T15:12:30.000Z",
+  "updated_at": "2026-11-28T13:15:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -20,6 +20,7 @@
     "gradient-boosting",
     "melbourne",
     "ai-methods-1",
+    "iaac-maai",
     "license:mit",
     "region:us"
   ],
@@ -39,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iaac-maai/2627-t1-aim1-g05-melbourne-house-price-regressor",
+  "renamed_at": "2026-12-04T08:11:42.142Z",
   "benchmarks": [],
   "sources": []
 }

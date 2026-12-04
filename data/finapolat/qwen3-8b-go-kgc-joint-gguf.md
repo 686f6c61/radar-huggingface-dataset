@@ -2,49 +2,52 @@
 
 ## Resumen
 
-GO-KGC (Grounded Ontology-based Knowledge Graph Construction) es un modelo de lenguaje especializado en la extracción de grafos de conocimiento a partir de texto libre, con la particularidad de que toda entidad, relación y literal extraído debe estar anclado (grounded) a un fragmento del texto de origen y tipado según una ontología proporcionada. Esta variante "joint" realiza en una sola pasada tanto la extracción de tripletas como el enlazado de entidades (entity linking) contra una base de conocimiento. El modelo se distribuye como cuantizaciones GGUF del checkpoint fine-tuneado `FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1`, que a su vez parte de Qwen3-8B.
+GO-KGC (Grounded Ontology-based Knowledge Graph Construction) es un modelo de lenguaje especializado en la extracción de grafos de conocimiento a partir de texto libre, con anclaje explícito a la ontología que se le proporciona. Lo desarrolla FinaPolat y parte de la base Qwen3-8B, sobre la que se ha realizado un ajuste fino supervisado con prompts propios del pipeline GO-KGC. La variante que nos ocupa, `Qwen3-8B-GO-KGC-joint`, realiza en una sola pasada tanto la extracción de tripletas como el enlazado de entidades (entity linking) contra una base de conocimiento.
 
-El desarrollo corre a cargo de FinaPolat y está orientado a un caso de uso muy concreto: pipelines de construcción de grafos de conocimiento que necesitan salidas estructuradas, verificables y conformes a una ontología, en lugar de texto generativo abierto. La conversión a GGUF con importance matrix calculada sobre los propios prompts de entrenamiento (extracción y enlazado) busca preservar la precisión de los pesos más relevantes para esa tarea, lo que la hace adecuada para despliegue local con Ollama o llama.cpp.
+El modelo resuelve un problema clásico en pipelines de IE: garantizar que cada entidad, relación y literal del grafo quede anclado a un fragmento literal del texto fuente (anchor), tipado con la clase más específica de la ontología y enlazado a una entidad canónica de una KB. Frente a soluciones basadas en reglas o en modelos genéricos con prompts largos, GO-KGC ofrece un modelo ya instruido para tareas de coreference resolution, canonicalización de relaciones y predicción jerárquica de tipos.
 
-Con 8.190.735.360 parámetros totales, licencia no especificada en la información disponible y un repositorio de 20,5 GB, el modelo está pensado para ejecutarse en máquinas de consumo mediante cuantización Q4_K_M (5,0 GB). No se han publicado datos de benchmarks ni de idiomas soportados en la información disponible.
+Esta ficha cubre la versión GGUF publicada para Ollama y llama.cpp, con tres cuantizaciones (Q8_0, Q6_K y Q4_K_M) generadas con importance matrix calculada sobre los propios prompts de entrenamiento. El modelo base tiene 8.190.735.360 parámetros, licencia CC BY-NC-SA 4.0 y está pensado para ejecutarse en local con contexto de 10.240 tokens y decodificación greedy con el modo thinking desactivado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, según modelo base) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 10.240 tokens (configuración de `params` del repo para Ollama) |
-| Tipos de cuantizacion | Q8_0 (8,7 GB), Q6_K (6,7 GB), Q4_K_M (5,0 GB); K-quants generados con importance matrix (`*.imatrix`) |
+| Arquitectura | Transformer decoder-only denso (base Qwen3-8B), ajustado para extracción de grafos de conocimiento |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 10.240 tokens (configurada en el repo GGUF) |
+| Tipos de cuantización | Q8_0, Q6_K, Q4_K_M (K-quants con importance matrix) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | GGUF (también existe el modelo base en safetensors en el repo original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen3-8B, un transformer decoder-only de aproximadamente 8.190 millones de parámetros. Sobre esa base se aplicó un ajuste supervisado (SFT) específico para la tarea GO-KGC, entrenado con los prompts propios del sistema: instrucciones de extracción de tripletas con anclaje al texto y de enlazado de entidades contra una base de conocimiento, usando la plantilla de chat de Qwen3 con el modo "thinking" desactivado. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo hereda la arquitectura de Qwen3-8B, un transformer decoder-only denso con atención causal estándar. Sobre esa base, FinaPolat ha realizado un ajuste fino supervisado específico para la tarea GO-KGC, entrenando con los prompts exactos que genera `go_kgc/prompts.py`: un mensaje de sistema fijo de rol (asistente experto en extracción ontológica) y un mensaje de usuario que contiene instrucciones detalladas de anclaje, coreferencia, canonicalización de relaciones, tipado jerárquico y grounding, seguido del texto de entrada, la ontología y la marca `Output:`.
 
-La innovación técnica destacable no está en la arquitectura, sino en el pipeline de cuantización: las versiones Q6_K y Q4_K_M se generaron con una importance matrix calculada sobre los prompts y respuestas de entrenamiento del propio GO-KGC (extracción y enlazado), de modo que los pesos implicados en esa tarea conservan mayor precisión que en una cuantización K-quant estándar. El repositorio incluye la plantilla de chat y parámetros de decodificación greedy (temperatura 0, sin penalización por repetición) y una ventana de contexto de 10.240 tokens.
+El entrenamiento cubre dos tareas en un único modelo "joint": extracción de tripletas con anclaje y enlazado de entidades contra una lista de candidatos. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La innovación técnica más destacable no está en la arquitectura, sino en el pipeline de cuantización: los K-quants se han generado con una importance matrix calculada sobre los propios prompts y respuestas de entrenamiento, de modo que los pesos implicados en esas rutas conservan mayor precisión que en una cuantización estándar.
 
 ## Capacidades
 
-- Extracción de grafos de conocimiento a partir de texto libre, con tripletas sujeto-relación-objeto.
-- Anclaje (grounding) de cada entidad, relación y literal a un fragmento del texto de origen.
-- Tipado de sujetos y objetos con el tipo más específico disponible en una ontología proporcionada.
-- Enlazado de entidades (entity linking) contra una base de conocimiento, integrado en la misma pasada que la extracción (modelo "joint").
-- Generación de texto conversacional heredada de Qwen3-8B (el pipeline declarado es `text-generation` y el tag `conversational` está presente).
-- No se dispone de información sobre soporte de tool calling, capacidades de agente multi-paso, matemáticas, código, visión o audio en la información proporcionada.
+- Extracción de grafos de conocimiento a partir de texto libre, con tripletas (sujeto, relación, objeto) ancladas a fragmentos literales del texto fuente.
+- Anclaje explícito (grounding): cada entidad, relación y literal se vincula a un `anchor_text` que reproduce exactamente la superficie original.
+- Resolución de coreferencia y aliasing: resuelve pronombres, alias y abreviaturas contra su antecedente cuando el texto lo soporta.
+- Canonicalización de relaciones: mapea expresiones verbales, nominales, adjetivales o preposicionales a relaciones canónicas de la ontología, respetando la dirección fijada por la ontología.
+- Predicción jerárquica de tipos: asigna a sujeto y objeto la clase más específica de la ontología que el texto soporte, sin sobreespecializar.
+- Enlazado de entidades (entity linking) contra una base de conocimiento, en la misma pasada que la extracción.
+- Extracción de literales: fechas, números y otros valores literales con normalización canónica.
+- Conversacional y compatible con endpoints (tags `conversational` y `endpoints_compatible`).
+- No soporta tool calling, agentes multi-paso, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Construcción de grafos de conocimiento desde corpus documentales: el modelo recibe un documento y una ontología y devuelve tripletas tipadas y ancladas al texto, lo que permite auditar cada afirmación contra su fragmento de origen. Es adecuado porque el anclaje es un requisito del propio entrenamiento.
-- Enriquecimiento de bases de conocimiento existentes: la variante joint enlaza entidades nuevas con entradas ya existentes en una KB, reduciendo duplicados y facilitando la reconciliación de entidades en pipelines de integración de datos.
-- Extracción de información estructurada en dominios regulados (farmacéutico, legal, financiero): la conformidad estricta con una ontología y el anclaje al texto facilitan la trazabilidad y la revisión humana de cada tripleta generada.
-- Despliegue local en estaciones de trabajo: con Q4_K_M (5,0 GB) cabe en GPUs de consumo y permite procesar documentos sensibles sin enviar datos a servicios externos, usando Ollama o llama.cpp.
-- Preprocesado para sistemas RAG sobre grafos: las tripletas extraídas pueden alimentar un graph store y servir de base para recuperación estructurada y razonamiento sobre relaciones.
-- Prototipado e investigación en extracción de información: al ser un fine-tune sobre Qwen3-8B con prompts públicos en el repo, sirve como línea base reproducible para comparar estrategias de extracción y enlazado.
-- Integración en pipelines de curación de datos: la decodificación greedy configurada (temperatura 0) produce salidas deterministas, lo que simplifica la validación automática y la detección de regresiones.
+- Construcción de grafos de conocimiento a partir de corpus documentales: el modelo recibe un texto y una ontología y devuelve tripletas ancladas y tipadas, listas para cargarse en una base de datos de grafos. Adecuado por su entrenamiento específico en anclaje y tipado jerárquico.
+- Enriquecimiento de bases de conocimiento existentes: la variante joint enlaza cada entidad extraída con candidatos de una KB, lo que permite poblar o actualizar KBs sin un paso separado de linking.
+- Extracción de información estructurada en dominios regulados (legal, financiero, sanitario): al exigir anclaje literal y tipos válidos de la ontología, facilita la trazabilidad y la auditoría de cada tripleta.
+- Populate de ontologías corporativas: dado un esquema OWL/RDF propio, el modelo mapea los textos internos a las clases y relaciones de ese esquema sin necesidad de reentrenar.
+- Despliegue local en máquinas con poca memoria: la cuantización Q4_K_M ocupa 5,0 GB y es la opción por defecto de las apps del proyecto, lo que permite ejecutarlo en portátiles con GPU consumer.
+- Investigación en IE y KGC: sirve como baseline reproducible para comparar pipelines de extracción ontológica, con prompts públicos y cuantizaciones documentadas.
+- Procesamiento por lotes en pipelines de CI/CD de datos: con decodificación greedy (temperature 0) y contexto de 10.240 tokens, la salida es determinista y adecuada para procesos automatizados de ingesta documental.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9-10 GB con Q8_0, 7-8 GB con Q6_K y 5,5-6,5 GB con Q4_K_M (incluyendo overhead de contexto y KV cache a 10.240 tokens).
-- GPU recomendadas: A100 o H100 para despliegues con concurrencia y contexto completo; RTX 4090 o RTX 3090 para uso individual con Q8_0; GPUs con 8 GB o más para Q4_K_M.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB y con Q6_K/Q8_0 en tarjetas de 12-16 GB o superiores.
-- Opciones de despliegue: Ollama (`ollama pull hf.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf:Q8_0`), llama.cpp y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia tipo TGI/vLLM, aunque no se detalla.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 5,0 GB para Q4_K_M, 6,7 GB para Q6_K y 8,7 GB para Q8_0, más el espacio de contexto (hasta 10.240 tokens).
+- GPU recomendadas: RTX 4090, RTX 3090, A100, H100 para mayor throughput; cualquier GPU con al menos 8 GB de VRAM puede ejecutar Q4_K_M.
+- Cabe en GPU consumer: sí, con Q4_K_M en tarjetas de 8 GB o más; Q6_K y Q8_0 requieren 10-12 GB.
+- Opciones de despliegue: Ollama (`ollama pull hf.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf:Q4_K_M`), llama.cpp (`llama-server -hf ... -c 10240 --jinja --reasoning-format none`) y las apps del repositorio GO-KGC (CLI, web UI y demo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B-GO-KGC-joint (este) | 8,19 B | 10.240 tokens | Extraccion + entity linking con ontologia | no disponible | GGUF |
-| Qwen3-8B (base) | 8,19 B | no disponible en esta ficha | Generacion general | no disponible | safetensors, GGUF |
-| FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1 | 8,19 B | no disponible | Extraccion + entity linking con ontologia | no disponible | safetensors |
+| FinaPolat/Qwen3-8B-GO-KGC-joint | 8,19 B | 10.240 | Extracción KGC + entity linking | CC BY-NC-SA 4.0 | GGUF en HF, Ollama |
+| FinaPolat/Qwen3-8B-GO-KGC (modelo base) | 8,19 B | no disponible | Extracción KGC (sin linking) | CC BY-NC-SA 4.0 | Safetensors en HF |
+| Qwen3-8B (modelo original) | 8,19 B | no disponible en esta ficha | Generación de texto general | Apache 2.0 | HF, Ollama, vLLM |
+| Modelos KGC genéricos basados en LLM | variable | variable | Extracción KGC con prompts | variable | variable |
 
-No se dispone de información sobre otros modelos especializados en construcción de grafos de conocimiento comparables en parámetros, contexto o rendimiento.
+La comparativa con modelos genéricos de extracción de grafos no está disponible en la información proporcionada; los dos primeros son las referencias directas más cercanas.
 
 ## Limitaciones y advertencias
 
-- El modelo está fine-tuneado para los prompts propios de GO-KGC; usarlo con otras plantillas o instrucciones genéricas puede degradar gravemente la calidad de las salidas.
-- Requiere proporcionar una ontología y, en la variante joint, una base de conocimiento para el enlazado; sin ellas no puede cumplir su función principal.
-- La decodificación recomendada es greedy (temperatura 0, sin penalización por repetición); otros parámetros de muestreo pueden romper el formato estructurado esperado.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Verificar antes de cualquier despliegue en producción.
-- Idiomas soportados no disponibles: no hay garantía documentada de comportamiento multilingüe más allá de lo heredado de Qwen3.
-- Riesgo de alucinación en entidades o relaciones no presentes en el texto, aunque el anclaje debería permitir detectarlas mediante validación automática contra los offsets del texto.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión, recall o F1 en extracción y enlazado que permita comparar con alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación comunitaria ni reportes de uso en producción.
-- El contexto efectivo está limitado a 10.240 tokens en la configuración del repo, inferior a la ventana nativa de Qwen3-8B.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y obliga a compartir las obras derivadas bajo la misma licencia. No apta para productos comerciales sin licencia adicional.
+- El modelo espera los prompts exactos del pipeline GO-KGC (sistema fijo + instrucciones de extracción o linking). Usarlo con otros prompts degrada la calidad de forma notable.
+- Requiere el chat template de Qwen3 con thinking desactivado (`enable_thinking: false`) y decodificación greedy; el modo thinking puede romper el formato de salida esperado.
+- Riesgo de alucinación en entidades o relaciones no presentes en el texto: aunque el entrenamiento exige anclaje literal, el modelo puede generar tripletas no soportadas, por lo que se recomienda validación posterior.
+- Idiomas soportados no especificados: el ajuste fino se ha realizado sobre prompts en inglés y no hay garantía de calidad en castellano u otros idiomas.
+- Contexto limitado a 10.240 tokens; textos más largos deben trocearse, lo que puede fragmentar coreferencias entre segmentos.
+- No dispone de tool calling, agentes multi-paso ni capacidades multimodales.
+- El tamaño del repo (40,9 GB) incluye todas las cuantizaciones e importance matrix; conviene descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf
-- Modelo base (SFT joint): https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-sft-joint-epoch1
+- Repositorio Hugging Face (GGUF): https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC-joint-gguf
+- Modelo base (safetensors): https://huggingface.co/FinaPolat/Qwen3-8B-GO-KGC
+- Repositorio GitHub del proyecto: https://github.com/FinaPolat/GO-KGC
+- Documentación de apps: https://github.com/FinaPolat/GO-KGC/blob/main/docs/apps.md
+- Documentación de llama.cpp: https://github.com/FinaPolat/GO-KGC/blob/main/docs/llamacpp.md
 - Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggml-org/llama.cpp

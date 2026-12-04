@@ -43,31 +43,5 @@
   "renamed_to": "richardr1126/Kokoro-82M-OpenReader",
   "renamed_at": "2026-11-11T07:18:49.156Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChatGPT Plan | Plus",
-      "url": "https://chatgpt.com/plans/plus/",
-      "snippet": "How is ChatGPT Plus different from the Free plan? Plus includes stronger reasoning, expanded access to ChatGPT Work and …"
-    },
-    {
-      "title": "Forfait ChatGPT | Plus",
-      "url": "https://chatgpt.com/fr-FR/plans/plus/",
-      "snippet": "Découvrez comment ChatGPT Pro vous offre un accès complet à nos outils les plus performants, avec un raisonnement de niveau …"
-    },
-    {
-      "title": "Introducing ChatGPT Plus - OpenAI",
-      "url": "https://openai.com/index/chatgpt-plus/",
-      "snippet": "Feb 1, 2023 · We’re launching a pilot subscription plan for ChatGPT, a conversational AI that can chat with you, answer follow-up …"
-    },
-    {
-      "title": "Nouveau : ChatGPT Plus - OpenAI",
-      "url": "https://openai.com/fr-FR/index/chatgpt-plus/",
-      "snippet": "Feb 1, 2023 · ChatGPT Plus est disponible pour nos utilisateurs aux États-Unis et dans le reste du monde. Nous ne comptons pas …"
-    },
-    {
-      "title": "On a testé ChatGPT Plus : que vaut la version payante de l'IA - 01net",
-      "url": "https://www.01net.com/actualites/teste-chatgpt-plus-vaut-version-payante.html",
-      "snippet": "Jun 8, 2025 · Début plus de deux ans, OpenAI propose une version payante de son intelligence artificielle générative, ChatGPT …"
-    }
-  ]
+  "sources": []
 }

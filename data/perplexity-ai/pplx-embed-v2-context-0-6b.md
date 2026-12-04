@@ -2,96 +2,92 @@
 
 ## Resumen
 
-`pplx-embed-v2-context-0.6b` es un modelo de embeddings contextuales multimodales (texto, imagen y documentos visuales) desarrollado por Perplexity AI. Forma parte de la familia `pplx-embed-v2-context`, y se presenta como una versión destilada y ligera (595 millones de parámetros) del modelo `pplx-embed-v2-context-9b`, con el que comparte espacio de embeddings a través del prefijo MRL de 1024 dimensiones. Esto permite indexar documentos con un modelo y consultarlos con otro, lo que facilita arquitecturas de recuperación asimétricas.
+pplx-embed-v2-context-0.6b es un modelo de embeddings contextuales multimodales (texto e imagen) desarrollado por Perplexity AI. Forma parte de la familia pplx-embed-v2 y está afinado a partir de perplexity-ai/pplx-embed-v2-late-0.6b. Su propósito es la recuperación de información (retrieval) sobre documentos textuales, imágenes y documentos visuales, generando embeddings que comparten espacio vectorial con el modelo mayor pplx-embed-v2-context-9b a través de un prefijo MRL de 1024 dimensiones, lo que permite indexar documentos con un modelo y consultar con otro.
 
-El modelo resuelve el problema del retrieval en pipelines RAG que mezclan texto e imágenes: en lugar de embeber fragmentos aislados, en modo contextual embebe cada chunk de un documento viendo el contexto circundante, lo que mejora la calidad de recuperación en documentos largos y en páginas visuales. Además, soporta chunking contextual de imágenes, dividiendo cada página en bandas horizontales que se indexan de forma independiente en índices ANN densos estándar.
+El modelo opera en dos modos: contextual, donde cada fragmento (chunk) se embebe teniendo en cuenta el contexto del documento completo, y no contextual, donde los textos se embeben de forma aislada. Además, soporta chunking contextual para imágenes, dividiendo cada página en bandas horizontales que se pueden recuperar mediante índices ANN densos estándar.
 
-Es relevante ahora porque combina tres tendencias: embeddings contextuales (frente a embeddings de chunk aislado), multimodalidad nativa para documentos visuales, y una huella de 0,6B parámetros que lo hace desplegable en hardware modesto. La arquitectura se etiqueta como `pplx_contextual_qwen3_5`, derivada de Qwen3.5, con atención lineal rápida opcional mediante `flash-linear-attention` y `causal-conv1d`.
+Con 595.370.176 parámetros y una arquitectura que combina atención lineal (flash-linear-attention) con mecanismos de atención estándar, el modelo está pensado para pipelines de RAG y búsqueda multimodal en producción. Su licencia MIT y su tamaño contenido lo hacen desplegable en hardware de consumo, lo que resulta relevante para equipos que necesitan recuperación multimodal sin depender de infraestructura de gran escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `pplx_contextual_qwen3_5` (transformer derivado de Qwen3.5, con atención lineal opcional) |
-| Parametros totales | 595.370.176 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con atención lineal (flash-linear-attention) y atención estándar; codificador multimodal texto-imagen con MRoPE de tres ejes |
+| Parámetros totales | 595.370.176 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | salida nativa int8 sin normalizar; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | multilingüe |
-| Licencia | no disponible |
+| Tipos de cuantización | Salida nativa en int8 sin normalizar; soporte de bfloat16 en carga (dtype=torch.bfloat16) |
+| Idiomas soportados | Multilingüe |
+| Licencia | MIT |
 | Formato de pesos | safetensors (repo de 2,4 GB) |
-| Dimensión de embedding | 1024 (prefijo MRL compartido con el modelo de 9B) |
-| Pipeline | feature-extraction / sentence-similarity |
-| Requisitos de librería | `transformers>=5.4.0`, `torch`, `numpy`, `safetensors`, `tqdm`, Pillow, torchvision |
-| Carga | requiere `trust_remote_code=True` (custom_code) |
+| Dimensión de embedding | 1024 |
+| Pipeline | feature-extraction |
+| Librería | transformers (>=5.4.0), requiere trust_remote_code=True |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura `pplx_contextual_qwen3_5`, una variante de la familia Qwen3.5 adaptada para embeddings contextuales. Procesa documentos como secuencias de chunks no solapados y genera un embedding de 1024 dimensiones por chunk, condicionado por el contexto del documento completo. Para imágenes, realiza un único forward contextual por página y divide los tokens visuales fusionados en bandas horizontales de filas completas, preservando el MRoPE de tres ejes y los wrappers de imagen; los tokens separadores entre bandas usan como posición espacial el punto medio de las filas adyacentes y el centro horizontal de la imagen. Solo se agrupan (pool) los tokens visuales, excluyendo prefijos, wrappers y separadores.
+El modelo es un codificador multimodal que procesa texto e imágenes en un espacio de embedding compartido de 1024 dimensiones. Para texto, emplea atención lineal mediante flash-linear-attention y causal-conv1d (ruta rápida opcional), lo que reduce el coste computacional en secuencias largas. Para imágenes, utiliza un esquema de MRoPE de tres ejes que preserva la posición espacial de los tokens visuales, con wrappers de imagen y tokens separadores cuya posición espacial se calcula a partir del punto medio de las filas adyacentes y el centro horizontal de la imagen. Solo se agrupan (pool) los tokens visuales, excluyendo prefijos, wrappers y separadores.
 
-El modelo es un fine-tune de `perplexity-ai/pplx-embed-v2-late-0.6b` (relación `finetune`). La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se usó RLHF o DPO; remite al informe técnico (arXiv:2610.38854) para esos datos. Una innovación operativa destacable es la separación estricta entre codificación de consultas (`encode_queries`) y de documentos (`encode`), con prefijos distintos entrenados de forma separada: usar `encode` para consultas degrada silenciosamente la calidad de recuperación. Además, el modelo produce embeddings int8 sin normalizar de forma nativa, por lo que debe compararse con similitud coseno o activar `normalize_embeddings=True` y usar producto escalar. Se ofrece una ruta rápida de atención lineal instalando `flash-linear-attention` y `causal-conv1d`.
+El entrenamiento se detalla en el informe técnico arXiv:2610.38854. El modelo se afina desde pplx-embed-v2-late-0.6b y se entrena con prefijos separados para consultas y documentos, lo que obliga a usar `encode_queries` para consultas y `encode` para chunks de documento. Soporta modo contextual (chunks no solapados con contexto del documento) y no contextual. La salida es int8 sin normalizar de forma nativa, por lo que se recomienda similitud coseno o normalización L2 explícita. El número de tokens de entrenamiento y la composición del dataset no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Embeddings de texto contextuales: cada chunk se embebe viendo el contexto del documento completo, con chunks no solapados.
-- Embeddings de texto no contextuales: modo aislado pasando cada chunk como lista de un solo elemento.
-- Embeddings de imágenes y documentos visuales: páginas completas codificadas en un forward contextual y divididas en bandas horizontales configurables (`chunks`, por defecto 8).
-- Chunking contextual de imágenes indexable en índices ANN densos estándar, con puntuación por chunk y máximo por página.
-- Recuperación multimodal texto-imagen: consultas de texto contra embeddings de páginas visuales.
-- Compatibilidad de espacio de embeddings con `pplx-embed-v2-context-9b` mediante el prefijo MRL de 1024 dimensiones (indexar con un modelo y consultar con otro).
-- Multilingüe según la etiqueta `language: multilingual`.
-- Salida nativa int8 sin normalizar, con opción de normalización L2.
-- API de codificación con control de `batch_size`, `device`, `convert_to_numpy` y barra de progreso.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento: es un modelo de embeddings, no generativo.
+- Generación de embeddings de texto en modo contextual y no contextual.
+- Embeddings de imágenes y documentos visuales con chunking en bandas horizontales (parámetro `chunks`, por defecto 8).
+- Recuperación multimodal: consultas de texto contra documentos de texto, imágenes o páginas visuales.
+- Chunking contextual para imágenes: cada página produce una matriz `(actual_chunks, 1024)` recuperable con índices ANN densos.
+- Espacio de embedding compartido con pplx-embed-v2-context-9b mediante prefijo MRL de 1024 dimensiones (interoperabilidad de indexación y consulta entre modelos).
+- Soporte multilingüe.
+- Salida nativa en int8 cuantizado sin normalizar, con opción de normalización L2.
+- No soporta tool calling ni generación de texto: es un modelo de extracción de features, no un LLM generativo.
 
 ## Casos de uso
 
-- RAG sobre documentación técnica mixta: indexar manuales con texto e imágenes de diagramas usando `encode` en modo contextual y consultar con `encode_queries`; la ventana contextual mejora la recuperación de fragmentos que dependen de secciones anteriores.
-- Búsqueda en documentos financieros escaneados: embeber cada página como imagen con `encode_images(chunks=8)` y recuperar páginas relevantes ante consultas como cifras de ingresos, usando el máximo de similitud por banda.
-- Migración progresiva de índices: indexar un corpus grande con el modelo de 9B y servir consultas con el de 0,6B (o al revés) gracias al espacio compartido MRL de 1024 dimensiones, reduciendo coste de inferencia en el lado de consulta.
-- Deduplicación y clustering semántico de chunks: usar el modo no contextual para generar un embedding por chunk y agrupar por similitud coseno en pipelines de limpieza de corpus.
-- Búsqueda multimodal en bases de conocimiento internas: combinar texto e imágenes de presentaciones o PDFs en un mismo índice ANN y consultar con lenguaje natural.
-- Sistemas de soporte con recuperación de contexto largo: dividir tickets o hilos de conversación en chunks no solapados y embeberlos contextualmente para recuperar el fragmento exacto que responde a una incidencia.
-- Enrutamiento semántico de consultas: generar embeddings de consulta con `encode_queries` y compararlos contra catálogos de intenciones o FAQs para clasificación de tickets en producción.
+- RAG sobre documentación técnica: indexar fragmentos de manuales con `encode` en modo contextual para que cada chunk capture el contexto del documento, y consultar con `encode_queries`, mejorando la precisión frente a embeddings aislados.
+- Búsqueda en documentos escaneados: usar `encode_images` para embeber páginas como bandas horizontales y recuperar la página o sección relevante mediante la puntuación máxima por chunk.
+- Atención al cliente con base de conocimiento multimodal: combinar texto e imágenes de producto en un mismo índice ANN de 1024 dimensiones para responder consultas con recuperación unificada.
+- Indexación a gran escala con modelo pequeño y consulta con modelo grande: indexar con pplx-embed-v2-context-0.6b (menor coste) y consultar con pplx-embed-v2-context-9b gracias al espacio compartido MRL.
+- Búsqueda semántica multilingüe: desplegar el modelo para recuperación cross-lingüe en catálogos o wikis internas gracias a su soporte multilingüe.
+- Detección de duplicados y deduplicación de corpus: generar embeddings contextuales de fragmentos y comparar por similitud coseno para identificar contenido repetido en repositorios de documentos.
+- Moderación y clasificación de contenido visual: embeber imágenes y comparar contra consultas textuales para filtrar o etiquetar contenido en pipelines de revisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe técnico (arXiv:2610.38854) para resultados de evaluación y detalles de entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible. El informe técnico arXiv:2610.38854 contiene los resultados de evaluación, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 595M parámetros; en bf16 ocupa aproximadamente 1,2 GB de pesos, y en int8 alrededor de 0,6 GB. El repo completo pesa 2,4 GB, por lo que el pico de memoria incluye buffers y activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para texto; para imágenes con `max_pixels=1800000` y lotes grandes se recomienda 8-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4).
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más para texto; para procesamiento de imágenes por lotes conviene 8 GB o más.
-- Opciones de despliegue: `transformers>=5.4.0` con `trust_remote_code=True`; ruta rápida de atención lineal con `flash-linear-attention` y `causal-conv1d`; `attn_implementation="sdpa"` para atención estándar. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 595 M de parámetros; en bfloat16 ocupa aproximadamente 1,2 GB de pesos, más overhead de activaciones. En la práctica, cabe en GPUs con 4-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna con soporte bfloat16; RTX 4090, A100 o H100 para mayor throughput en lotes grandes. Para lotes pequeños, una RTX 3060 de 12 GB o similar es suficiente.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4-6 GB de VRAM en bfloat16.
+- Opciones de despliegue: transformers (>=5.4.0) con `trust_remote_code=True`; se recomienda instalar flash-linear-attention y causal-conv1d para la ruta de atención lineal rápida. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Dimensión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `perplexity-ai/pplx-embed-v2-context-0.6b` | 595M | no disponible | texto + imagen | 1024 (MRL) | no disponible | Hugging Face, 491 descargas |
-| `perplexity-ai/pplx-embed-v2-context-9b` | no disponible (9B por nombre) | no disponible | texto + imagen | 1024 (prefijo MRL) | no disponible | Hugging Face |
-| `perplexity-ai/pplx-embed-v2-late-0.6b` (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Dimensión | Contexto | Licencia | Modalidad |
+|---|---|---|---|---|---|
+| pplx-embed-v2-context-0.6b | 595 M | 1024 | no disponible | MIT | Texto e imagen |
+| pplx-embed-v2-context-9b | no disponible | 1024 (prefijo MRL) | no disponible | no disponible | Texto e imagen |
+| pplx-embed-v2-late-0.6b | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los tres modelos comparten familia y espacio de embeddings; el de 0,6B es la variante ligera del de 9B y un fine-tune del `late-0.6b`. No se dispone de datos de benchmarks ni de otros modelos comparables externos en la información proporcionada.
+El modelo comparte espacio de embedding con pplx-embed-v2-context-9b, su variante de mayor tamaño, lo que permite combinarlos en un mismo índice. No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está indicada en la información disponible; verificar términos antes de uso comercial.
-- El modelo produce embeddings int8 sin normalizar: comparar siempre con similitud coseno o normalizar explícitamente; usar producto escalar sin normalizar da resultados incorrectos.
-- Codificar consultas con `encode` en lugar de `encode_queries` degrada la calidad de recuperación de forma silenciosa, sin error visible.
-- Los chunks en modo contextual deben ser no solapados; el solapamiento no está soportado.
-- La API de texto no trunca entradas: los documentos que excedan la longitud configurada deben dividirse o truncarse manualmente antes de codificar.
-- La longitud de contexto no está documentada, lo que dificulta dimensionar los chunks en producción.
-- Requiere `trust_remote_code=True` y `transformers>=5.4.0`, lo que implica ejecutar código personalizado del repositorio y limita la portabilidad a otros runners.
-- Riesgo de alucinación no aplicable directamente (modelo de embeddings, no generativo), pero la recuperación puede devolver chunks semánticamente cercanos irrelevantes si el índice no está bien calibrado.
-- Sesgos conocidos no documentados; al ser multilingüe sin lista explícita de idiomas, el rendimiento por idioma puede variar.
-- El chunking de imágenes está limitado al número de filas fusionadas de la imagen, por lo que `chunks` solicitado puede no alcanzarse.
+- Los chunks en modo contextual deben ser no solapados; el solapamiento puede degradar la calidad de recuperación.
+- Es obligatorio usar `encode_queries` para consultas y `encode` para documentos: codificar consultas con `encode` degrada silenciosamente la calidad de recuperación.
+- La salida es int8 sin normalizar de forma nativa; comparar con similitud coseno o normalizar explícitamente con `normalize_embeddings=True`.
+- La API de texto no trunca entradas: los documentos que excedan la longitud de entrada configurada deben dividirse o truncarse manualmente.
+- El número real de chunks de imagen está limitado por el número de filas de imagen fusionadas, que puede ser menor que el valor solicitado en `chunks`.
+- Riesgo de sesgos y alucinaciones: no se documentan sesgos conocidos en la información disponible; al ser un modelo de embeddings, no genera texto, pero puede heredar sesgos de los datos de entrenamiento en la similitud semántica.
+- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias (flash-linear-attention, causal-conv1d) y sus licencias respectivas.
+- Requiere `trust_remote_code=True` por el código personalizado, lo que implica ejecutar código del repositorio; auditar antes de desplegar en producción.
+- Limitaciones de contexto e idioma: la longitud de contexto no está disponible y el soporte multilingüe no detalla qué idiomas cubre con qué calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-0.6b
-- Modelo de 9B con espacio compartido: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-9b
+- Hugging Face: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-0.6b
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
+- Modelo mayor con espacio compartido: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-9b
 - Informe técnico: https://arxiv.org/abs/2610.38854

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Qwen3.5-4B-ARA-heretic-GGUF es una distribucion en formato GGUF del modelo richardyoung/Qwen3.5-4B-ARA-heretic, publicada por el usuario mradermacher, conocido en el ecosistema por generar cuantizaciones estaticas de modelos abiertos. El modelo base deriva de la familia Qwen3.5 de Alibaba (variante de 4B), sobre la que se ha aplicado una tecnica de "abliteration" o "heretic" orientada a eliminar los mecanismos de rechazo del modelo original, dando lugar a una variante descensurada y sin filtros de seguridad conversacionales. El repositorio incluye unicamente pesos cuantizados estaticos (sin versiones imatrix, que se publican en un repositorio separado).
+Qwen3.5-4B-ARA-heretic-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo richardyoung/Qwen3.5-4B-ARA-heretic, un derivado del Qwen3.5-4B de Alibaba al que se le ha aplicado una tecnica de eliminacion de rechazos (abliteration o decensoring). El trabajo de cuantizacion lo firma mradermacher, que publica versiones estaticas listas para su uso con llama.cpp y herramientas compatibles. El modelo base conserva la arquitectura del Qwen3.5-4B original, con 4.205.751.296 parametros segun los pesos en safetensors, pero modifica el comportamiento de rechazo para reducir las negativas ante peticiones que el modelo original bloquearia.
 
-El modelo cuenta con 4.205.751.296 parametros totales segun los datos de safetensors del modelo base, lo que lo situa en la categoria de modelos pequenos y desplegables en hardware de consumo. La licencia declarada es Apache 2.0, aunque la model card incluye ademas la etiqueta openrail++ y enlaza a la licencia del Qwen3.5-4B original. El idioma declarado es exclusivamente ingles.
+La relevancia de esta publicacion radica en que ofrece un modelo de 4B con supresion de rechazos en un formato ligero y ejecutable en hardware de consumo, lo que lo hace atractivo para investigacion en seguridad de IA, red-teaming y evaluacion de alineamiento. El autor del modelo base, Richard J. Young, lo distribuye bajo acceso condicionado con un formulario de solicitud orientado a investigacion, mientras que la licencia declarada es Apache 2.0 heredada del Qwen3.5-4B original. La cuantizacion de mradermacher elimina esa barrera de acceso condicionado al redistribuir los pesos en GGUF.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo de la generacion Qwen3.5 (posterior a Qwen3), un proceso de abliteration documentado como reproducible, y una bateria completa de cuantizaciones GGUF listas para llama.cpp y derivados. Su publico objetivo son desarrolladores que necesitan un modelo pequeno, sin restricciones de contenido y ejecutable en local, con la advertencia de que la eliminacion de salvaguardas tiene implicaciones eticas y legales importantes.
+El repositorio incluye un abanico amplio de cuantizaciones, desde Q2_K de 2,0 GB hasta f16 de 8,5 GB, ademas de suplementos multimodales mmproj en Q8_0 y f16, lo que sugiere que el modelo base incorpora capacidad de vision. La fecha de creacion del repositorio es el 6 de noviembre de 2026 y la ultima actualizacion el 27 de noviembre de 2026, con unas 2108 descargas acumuladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-4B; arquitectura transformer, sin confirmar detalles) |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B; detalles de capas y atencion no disponibles) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (no es MoE, segun el conteo de parametros) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (la model card tambien etiqueta openrail++) |
-| Formato de pesos | GGUF (transformers como libreria declarada) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. El conteo de parametros (4.205.751.296) corresponde a un transformer denso de aproximadamente 4B parametros, coherente con la nomenclatura Qwen3.5-4B. No se confirma si incorpora mecanismos de atencion lineal, decodificacion especulativa u otras innovaciones de la familia Qwen3.5.
+El modelo base es un Qwen3.5-4B, un transformer denso de aproximadamente 4,2 mil millones de parametros. Sobre ese modelo se aplico un proceso de abliteration o decensoring, una tecnica que identifica y modifica las direcciones de activacion asociadas al comportamiento de rechazo para reducir la probabilidad de que el modelo se niegue a responder. El resultado se etiqueta como heretic, uncensored, decensored y abliterated. El autor del modelo base declara que el proceso es reproducible y lo enmarca en investigacion de seguridad de IA.
 
-El proceso de entrenamiento del modelo base original no esta documentado en esta ficha. Lo que si se documenta es el post-procesado: el modelo ha sido sometido a una tecnica de abliteration (etiquetada como "heretic", "uncensored", "decensored", "abliterated" y "reproducible"), que tipicamente consiste en identificar y neutralizar las direcciones de activacion asociadas a la negativa a responder, preservando el resto de capacidades. El autor del modelo base (richardyoung) declara el proceso como reproducible, aunque no se detallan los pasos exactos ni los datos utilizados en esta informacion.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original Qwen3.5-4B, ya que la model card proporcionada no incluye esos datos. Tampoco se documentan innovaciones tecnicas especificas del proceso de abliteration mas alla de su caracter reproducible. La presencia de archivos mmproj en el repositorio indica que el modelo base incorpora un proyector multimodal, lo que apunta a capacidad de vision, aunque no se detalla la arquitectura de ese componente.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat (tag "conversational").
-- Respuestas sin rechazo a peticiones que el modelo original filtraria, fruto del proceso de abliteration.
-- Soporte multimodal: el repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica que el modelo base incorpora capacidad de vision y que puede procesar imagenes en llama.cpp.
-- Capacidades de razonamiento, codigo y matematicas: no confirmadas explicitamente en la informacion disponible, aunque plausibles por herencia de la familia Qwen3.5.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Generacion de texto conversacional en ingles, con el comportamiento de rechazo reducido respecto al modelo original.
+- Capacidad multimodal probable (vision) segun la presencia de suplementos mmproj, aunque no se documenta el alcance exacto.
+- Razonamiento y respuesta a instrucciones heredados del Qwen3.5-4B base.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma declarada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentacion con modelos descensurados en local: el modelo permite investigar el comportamiento de un LLM sin capas de rechazo en un entorno controlado, util para estudiar sesgos, alineacion y robustez de filtros de seguridad en el ambito academico.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles o violentos, donde un modelo con filtros convencionales bloquearia partes del texto. El tamano de 4B permite iterar rapidamente en un portatil.
-- Prototipado de asistentes conversacionales en ingles: gracias a su formato conversacional y a la cuantizacion Q4_K_M (2,8 GB), puede desplegarse en un portatil con GPU modesta para validar flujos de dialogo antes de pasar a modelos mayores.
-- Procesamiento de imagenes con modelos pequenos: los ficheros mmproj permiten usar el modelo como VLM ligero en llama.cpp para tareas de descripcion de imagenes o extraccion de informacion visual, con la ventaja de su bajo consumo de VRAM.
-- Evaluacion comparativa de tecnicas de abliteration: al ser un modelo "reproducible" y con cuantizaciones publicas, sirve como referencia para medir el impacto de la abliteration en benchmarks frente al Qwen3.5-4B original.
-- Despliegue en entornos con recursos muy limitados: la cuantizacion Q2_K (2,0 GB) permite ejecutar el modelo en dispositivos con 4 GB de RAM o VRAM, util para demos en Raspberry Pi o telefonos de gama alta mediante llama.cpp.
-- Generacion de datos sinteticos para fine-tuning: puede emplearse para producir corpus de texto en ingles sin las restricciones de contenido del modelo base, siempre que el uso final cumpla la legalidad aplicable.
+- Investigacion en seguridad de IA: el modelo permite estudiar como se comporta un modelo con rechazos eliminados frente a peticiones sensibles, comparandolo con el Qwen3.5-4B original para analizar el efecto de la abliteration en las respuestas.
+- Red-teaming y evaluacion de alineamiento: util para construir conjuntos de pruebas adversarias y medir la robustez de filtros y salvaguardas en pipelines propios.
+- Experimentacion personal en hardware de consumo: las cuantizaciones Q4_K_S y Q4_K_M (2,7 y 2,8 GB) caben en GPUs de gama media y permiten ejecutar el modelo localmente con llama.cpp u Ollama.
+- Docencia y cursos sobre modelos de lenguaje: sirve para ilustrar tecnicas de cuantizacion, formatos GGUF y diferencias entre modelos alineados y no alineados.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno basicos, aunque la longitud de contexto no esta documentada y conviene validarla antes de usarlo en produccion.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantizacion mas dos mmproj, lo que facilita estudios de degradacion de calidad frente a tamano, usando la grafica de perplejidad referenciada en la model card.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,5 GB (Q2_K) y 9 GB (f16) segun cuantizacion; Q4_K_M requiere aproximadamente 3,5-4 GB incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060) para cuantizaciones Q4; RTX 4090 o A100 no son necesarias y estarian sobredimensionadas para este modelo.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con memoria compartida para cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; la model card menciona "endpoints_compatible" y la libreria transformers para el formato original.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano, se espera un throughput alto en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 2,0 GB (Q2_K) hasta 8,5 GB (f16); las variantes recomendadas Q4_K_S y Q4_K_M requieren en torno a 2,7-2,8 GB de pesos mas overhead de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y GPUs de datacenter como A100 o H100 para las variantes de mayor precision; cualquier GPU con 4 GB o mas puede ejecutar las cuantizaciones Q4.
+- Cabe en GPU de consumo: si, practicamente en todas las GPU modernas con 4 GB o mas de VRAM, e incluso en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los suplementos mmproj permiten inferencia multimodal en runtimes que los soporten.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-ARA-heretic-GGUF (este) | 4,2B | no disponible | Apache 2.0 | GGUF | Abliterated, vision via mmproj, solo ingles |
-| richardyoung/Qwen3.5-4B-ARA-heretic | 4,2B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar del que deriva este |
-| Qwen3.5-4B (original) | ~4B | no disponible | Apache 2.0 | safetensors | Version con filtros de seguridad, multilingue |
-| mradermacher/Qwen3.5-4B-ARA-heretic-i1-GGUF | 4,2B | no disponible | Apache 2.0 | GGUF (imatrix) | Misma base con cuantizaciones ponderadas |
+| Qwen3.5-4B-ARA-heretic-GGUF (este) | 4,2B | no disponible | Apache 2.0 | GGUF | Rechazos eliminados, multimodal probable |
+| richardyoung/Qwen3.5-4B-ARA-heretic | 4,2B | no disponible | Apache 2.0 | safetensors | Modelo base con acceso condicionado |
+| Qwen/Qwen3.5-4B | 4,2B | no disponible | Apache 2.0 | safetensors | Modelo original alineado, con rechazos |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada; los unicos modelos documentados son la cadena de derivacion del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: las salvaguardas de seguridad han sido eliminadas deliberadamente, por lo que puede generar contenido danino, ilegal o eticamente cuestionable sin rechazo. No debe desplegarse en aplicaciones de cara al publico sin filtros externos.
-- Riesgo elevado de alucinacion: al ser un modelo de 4B, su capacidad de razonamiento y factualidad es limitada en comparacion con modelos mayores; la abliteration puede agravar este comportamiento al reducir la cautela en las respuestas.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
-- Contexto: no se ha publicado la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
-- Licencia: aunque se declara Apache 2.0, la model card incluye la etiqueta openrail++ y enlaza a la licencia del Qwen3.5-4B original; conviene verificar la compatibilidad antes de uso comercial, especialmente por la clausula de uso aceptable de OpenRAIL.
-- Origen de los datos: la model card no documenta el dataset de entrenamiento ni el proceso exacto de abliteration, lo que dificulta auditar sesgos o comportamiento.
-- Sin likes ni validacion de la comunidad: el repositorio tiene 0 likes y 1.203 descargas en el momento de la consulta, lo que sugiere poca validacion independiente.
-- Uso responsable: la eliminacion de filtros puede entrar en conflicto con las politicas de plataformas de despliegue (Hugging Face, proveedores cloud) y con la legislacion de la UE sobre IA.
+- La eliminacion de rechazos puede producir respuestas daninas, sesgadas o inapropiadas; el modelo no debe desplegarse en produccion sin salvaguardas externas.
+- Riesgo elevado de alucinacion, comun en modelos de 4B y agravado por la perdida de calidad en cuantizaciones bajas como Q2_K o Q3_K_S.
+- El modelo solo declara soporte de ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base se distribuye con acceso condicionado y un formulario que restringe el uso a investigacion; la redistribucion en GGUF puede entrar en conflicto con esas condiciones, por lo que conviene revisar los terminos antes de un uso comercial.
+- La longitud de contexto no esta documentada; validar el comportamiento en ventanas largas antes de usarlo en aplicaciones que dependan de contexto extenso.
+- Las cuantizaciones de menor tamano (Q2_K, Q3_K_S, Q3_K_M) degradan notablemente la calidad; la propia model card marca Q3_K_M como de calidad inferior.
+- No se confirma soporte de tool calling ni de agentes, por lo que no debe asumirse para pipelines automatizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-4B-ARA-heretic-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-4B-ARA-heretic-GGUF
 - Modelo base: https://huggingface.co/richardyoung/Qwen3.5-4B-ARA-heretic
-- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3.5-4B-ARA-heretic-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.5-4B-ARA-heretic-GGUF
-- Licencia del Qwen3.5-4B original: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Licencia del modelo original: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen3.5-4B-ARA-heretic-i1-GGUF
+- Pagina de descargas del autor de las cuantizaciones: https://hf.tst.eu/model#Qwen3.5-4B-ARA-heretic-GGUF
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- CV del autor del modelo base: https://cv.deepneuro.ai
+- Perfil del autor del modelo base: https://huggingface.co/richardyoung
+- Grafica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

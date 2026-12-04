@@ -46,13 +46,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 26,
+  "likes": 37,
   "downloads_30d": 0,
-  "trending_score": 26,
+  "trending_score": 37,
   "parameters": 25233142046,
   "parameters_human": "25.23B",
-  "storage_bytes": 413168298094,
-  "storage_human": "413.2 GB",
+  "storage_bytes": 223228329778,
+  "storage_human": "223.2 GB",
   "context_length": 262144,
   "base_model": "google/medgemma-2-26B-A4B-it",
   "formats": [

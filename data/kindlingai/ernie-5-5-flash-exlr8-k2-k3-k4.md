@@ -2,94 +2,92 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview exlr8 (K2/K3/K4, mul1) es una cuantizacion multi-ancho del modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicada por el usuario `kindlingai` en Hugging Face. No se trata de un modelo nuevo, sino de una redistribucion de los pesos del modelo de Baidu en el formato de trellis `exlr8`, con los expertos enrutados y compartidos almacenados simultaneamente en tres anchos (K2, K3 y K4) para permitir seleccionar el nivel de fidelidad en tiempo de carga mediante un manifiesto.
+ERNIE-5.5-Flash-Preview exlr8 (K2/K3/K4, mul1) es una cuantizacion multi-anchura del modelo `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicada por el usuario kindlingai. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribucion de los pesos del modelo base de Baidu en el formato propietario "trellis" denominado exlr8, pensado para servir el modelo con un consumo de memoria drasticamente menor que el checkpoint BF16 original. El repositorio ocupa 326,4 GB e incluye tres anchuras de cuantizacion (K2, K3 y K4) seleccionables en tiempo de carga mediante manifiestos.
 
-El modelo subyacente es un transformer hibrido de atencion con MoE latente de 43 capas: una capa densa (L0) con MLP de tamano intermedio 14.336 y 42 capas MoE (L1-L42) con 512 expertos enrutados por capa, enrutamiento top-10 y un experto compartido adicional. Los expertos operan en un espacio latente de 2.048 dimensiones, mientras que el modelo completo tiene un `hidden_size` de 4.096.
+El modelo base es un transformer hibrido de atencion mas MoE latente (`Ernie5_5_MoeForCausalLM`) con 43 capas, 512 expertos enrutados por capa con routing top-10 y un experto compartido por capa. Solo los pesos de los expertos estan cuantizados; atencion, router, proyecciones latentes, embeddings y LM head se conservan verbatim en BF16/F32. La relevancia de esta publicacion reside en que permite desplegar un MoE de gran tamano en infraestructura mas modesta, a cambio de depender de un formato y un cargador no estandar (libreria `trellis` / `exlr8`).
 
-La relevancia de esta ficha es doble: por un lado documenta el modelo ERNIE-5.5-Flash-Preview de Baidu (arquitectura MoE de grano fino, licencia Apache 2.0, enfocado a generacion de texto en ingles y chino); por otro, describe una cuantizacion exlr8 con auditoria matematica exhaustiva de los 21.546 slots de expertos, incluyendo errores de Frobenius y Hessianos regularizados por ancho. El repositorio ocupa 16,3 GB y no registra descargas ni likes en el momento de la consulta.
+La licencia es Apache 2.0, heredada del modelo base. Los idiomas declarados son ingles y chino. No se han publicado resultados de benchmarks de calidad en la informacion disponible; la model card se centra exclusivamente en la fidelidad numerica de la cuantizacion respecto a los pesos BF16 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido de atencion con MoE latente (`Ernie5_5_MoeForCausalLM`); 43 capas (L0 densa + L1-L42 MoE) |
+| Arquitectura | Transformer hibrido de atencion + MoE latente (`Ernie5_5_MoeForCausalLM`), 43 capas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 512 expertos enrutados top-10 + 1 compartido por capa) |
+| Parametros activos | no disponible (MoE con 512 expertos enrutados, top-10, mas 1 experto compartido por capa) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | exlr8 trellis con codebook `mul1` (`0x83DCD12D`), anchos K2/K3/K4; requiere redondeo FP8 E4M3 de los valores decodificados |
+| Tipos de cuantizacion | Trellis exlr8 en tres anchuras (K2, K3, K4) con codebook `mul1` y redondeo FP8 E4M3; pesos no experto en BF16/F32 |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (trellis `mul1` para expertos + BF16/F32 para pesos no-expertos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (trellis `mul1` + BF16/F32 denso), manifiestos JSON `exlr8-v4-manifest` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ERNIE-5.5-Flash-Preview emplea una arquitectura de 43 capas con atencion hibrida y MoE latente. La capa L0 contiene un MLP denso con tamano intermedio de 14.336; las capas L1 a L42 son capas MoE con 512 expertos enrutados (top-10) mas un experto compartido. Los expertos enrutados operan en un espacio latente de `moe_latent_size = 2048` (proyecciones gate/up de 2048 a 2048 y down de 2048 a 2048, con 16 unidades de 128 canales y 16 bloques ocultos laterales), mientras que el experto compartido opera en el espacio completo de `hidden_size = 4096` (gate/up de 4096 a 2048 y down de 2048 a 4096, con 32 bloques ocultos). Los signos de capa se almacenan en `signs.in`/`signs.out` como enteros de 8 bits.
+El modelo base emplea 43 capas: una capa densa inicial (L0) con MLP de tamano intermedio 14.336, seguida de 42 capas MoE (L1-L42). Cada capa MoE contiene 512 expertos enrutados con routing top-10 y un experto compartido. Los expertos enrutados operan en un espacio latente de 2.048 dimensiones (`moe_latent_size = 2048`), mientras que el experto compartido opera en el espacio completo de `hidden_size = 4096`. La model card menciona ademas tensores de "hyper-connection" y proyecciones latentes (`fc1_latent_proj`, `fc2_latent_proj`, `latent_norm`), aunque no detalla su funcion. El checkpoint upstream fija `num_nextn_predict_layers: 0`, por lo que no se incluyen capas MTP.
 
-La cuantizacion exlr8 se aplico con `exlr8enc` (commit `87f05617cc97746633c568b6cc6c1895638d709c`), usando el codebook `mul1`, rotacion de Hadamard por bloques de 128, shrinkage hessiano `tau = 8000` en las capas L5-L42 y calibracion `ernie55-calib-v1`. Los pesos no-expertos (atencion, hyper-connection, router, proyecciones latentes, MLP denso de L0, normalizaciones, embeddings y LM head) se conservan verbatim en BF16/F32 bajo `dense/`. Las capas MTP no se incluyen: el `config.json` ascendente fija `num_nextn_predict_layers: 0` y los tensores `model.mtp.*` se omiten (siguen disponibles en el checkpoint BF16 original). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF/DPO en la informacion proporcionada.
+Esta publicacion no entrena el modelo: cuantiza los 21.546 slots de experto (42 capas x 513 expertos) con la herramienta `exlr8enc`, usando rotacion Hadamard por bloques de 128, shrinkage hessiano `tau = 8000` en L5-L42 y calibracion `ernie55-calib-v1`. Cada pieza fue decodificada a FP32 y auditada contra la referencia BF16: 0 fallos duros, 0 inversiones de monotonia (K4 < K3 < K2) y error hessiano regularizado recomputado con p50 de 1,24e-09 y maximo global de 1,34e-06. El error relativo de Frobenius medio en expertos enrutados es 0,2862 (K2), 0,1448 (K3) y 0,0735 (K4), lo que da una idea cuantitativa de la perdida de fidelidad segun anchura.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino (unico par de idiomas declarado).
-- Razonamiento y conversacion multi-turno como modelo de causal LM (`text-generation`).
-- Soporte de enrutamiento MoE con top-10 sobre 512 expertos por capa, lo que permite activar solo una fraccion de los parametros por token.
-- Capacidad de seleccion de ancho de cuantizacion en tiempo de carga (K2, K3 o K4) mediante manifiesto, lo que permite intercambiar fidelidad por tamano.
-- Compatibilidad con tensor parallelism de grados 1 a 4 gracias a los indices pre-sliced (`index-slices/tp{1,2,3,4}/k{2,3,4}/rank{r}.safetensors`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto autoregresiva en ingles y chino.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, no verificadas con benchmarks en esta publicacion.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multimodales (vision, audio): no documentadas; la model card solo declara `text-generation`.
+- Modo "thinking": no documentado.
+- Seleccion de anchura de cuantizacion en tiempo de carga (K2, K3 o K4) mediante manifiesto, lo que permite intercambiar calidad por memoria y velocidad sin cambiar de repositorio.
+- Compatibilidad con tensor parallelism de grados 1 a 4 mediante indices pre-cortados (`index-slices/tp{1,2,3,4}`).
 
 ## Casos de uso
 
-- Despliegue de inferencia de texto en ingles y chino con presupuesto de VRAM ajustado: seleccionando el ancho K2 se reduce el tamano de los expertos a costa de mayor error de Frobenius (p50 de 0,2862 en expertos enrutados), adecuado para entornos de prototipado.
-- Servicio de generacion de texto con mayor fidelidad: usando K4 (error de Frobenius p50 de 0,0735 en expertos enrutados) se obtiene una representacion mas cercana al BF16 original, apropiada para tareas que requieran calidad cercana al modelo base.
-- Evaluacion comparativa de metodos de cuantizacion: los tres anchos coexisten en el mismo repositorio, lo que permite medir el impacto de K2/K3/K4 sobre la misma arquitectura sin cambiar de checkpoint.
-- Despliegue multi-GPU con tensor parallelism: los indices pre-sliced para TP 1-4 permiten repartir el modelo entre varias GPU sin recomputar los cortes.
-- Investigacion sobre MoE latente: el layout documentado (512 expertos enrutados en espacio latente de 2.048 dimensiones mas 1 compartido en 4.096) sirve como caso de estudio para analisis de enrutamiento y especializacion de expertos.
-- Audicion de integridad de pesos: el repositorio incluye `hashes/SHA256SUMS` y checksums `xxhash64` por unidad, lo que facilita pipelines de verificacion en produccion.
-- Fine-tuning o destilacion sobre el modelo base: al conservarse los pesos no-expertos en BF16/F32, se puede reutilizar la parte densa y sustituir la representacion de expertos segun necesidad.
+- Despliegue de un MoE de gran tamano en infraestructura limitada: las anchuras K2/K3 reducen el espacio de pesos de expertos respecto al BF16, permitiendo servir el modelo en nodos con menos VRAM a costa de mayor error de reconstruccion.
+- Servicio de generacion de texto en ingles y chino: el modelo cubre ambos idiomas declarados, adecuado para asistentes bilingues o traduccion asistida.
+- Inferencia con tensor parallelism en 2 o 4 GPUs: los indices pre-cortados por rango simplifican el reparto de expertos entre GPUs en despliegues multi-GPU.
+- Experimentacion en investigacion sobre cuantizacion: la auditoria detallada por anchura y las metricas de error permiten estudiar el compromiso calidad/memoria de forma reproducible.
+- Pipelines de evaluacion comparativa de cuantizaciones: al conservar los pesos densos en BF16 exacto, se puede aislar el efecto de la cuantizacion de expertos sobre la calidad final.
+- Fine-tuning o destilado sobre pesos cuantizados: no recomendado directamente, pero util como referencia para estudiar la degradacion de un MoE cuantizado frente a su version BF16.
+- Generacion de codigo y texto tecnico: si el modelo base rinde bien en estas tareas, la version K4 preserva mejor la fidelidad (error de Frobenius 0,0735) y es la opcion preferente para tareas sensibles a la precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de fidelidad de pesos (error de Frobenius relativo y error hessiano regularizado) por ancho de cuantizacion, que se reproducen a continuacion como referencia tecnica, no como benchmark de tarea:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion:
 
-| Grupo de expertos | Ancho | Error Frobenius relativo (min / p50 / p95 / max) | Error hessiano regularizado (p50 / p95 / max) |
+| Grupo de expertos | Anchura | Error relativo de Frobenius (p50) | Error hessiano regularizado (p50) |
 |---|---:|---|---|
-| Enrutados (21.504) | K2 | 0,2361 / 0,2862 / 0,3283 / 0,3652 | 0,03793 / 0,04918 / 0,05987 |
-| Enrutados (21.504) | K3 | 0,1171 / 0,1448 / 0,1660 / 0,1848 | 0,00950 / 0,01239 / 0,01517 |
-| Enrutados (21.504) | K4 | 0,0592 / 0,0735 / 0,0843 / 0,0939 | 0,00244 / 0,00318 / 0,00390 |
-| Compartidos (42) | K2 | 0,2854 / 0,2933 / 0,3192 / 0,3219 | 0,01616 / 0,02504 / 0,02582 |
-| Compartidos (42) | K3 | 0,1442 / 0,1484 / 0,1616 / 0,1628 | 0,00405 / 0,00627 / 0,00649 |
-| Compartidos (42) | K4 | 0,0732 / 0,0754 / 0,0820 / 0,0826 | 0,00104 / 0,00161 / 0,00167 |
-
-La auditoria reporta 21.546/21.546 piezas verificadas, 0 fallos duros, 0 inversiones de monotonicidad (K4 < K3 < K2) y un error maximo global entre Hessiano almacenado y recomputado de 1,34e-06.
+| Enrutados (21.504) | K2 | 0,2862 | 0,03793 |
+| Enrutados (21.504) | K3 | 0,1448 | 0,00950 |
+| Enrutados (21.504) | K4 | 0,0735 | 0,00244 |
+| Compartidos (42) | K2 | 0,2933 | 0,01616 |
+| Compartidos (42) | K3 | 0,1484 | 0,00405 |
+| Compartidos (42) | K4 | 0,0754 | 0,00104 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 16,3 GB en disco, pero el peso en VRAM depende del ancho seleccionado (K2/K3/K4) y de si se cargan los tres anchos o solo uno mediante el manifiesto.
-- GPU recomendadas: no disponible en la informacion proporcionada. La presencia de indices pre-sliced para TP 1-4 sugiere despliegues multi-GPU, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el formato exlr8 requiere un loader que decodifique los estados trellis con el codebook `mul1` (`0x83DCD12D`) y aplique redondeo FP8 E4M3 antes de la transformada de Hadamard y los vectores laterales. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; la libreria declarada es `trellis`.
+- VRAM estimada: no disponible de forma exacta. El repositorio completo ocupa 326,4 GB e incluye las tres anchuras; el consumo en inferencia depende de la anchura cargada (K2 < K3 < K4) y del grado de tensor parallelism.
+- GPU recomendadas: no especificadas. Por el tamano del modelo base (MoE de 43 capas con 512 expertos), se requiere infraestructura de centro de datos (A100, H100, H200 o similar) o varias GPUs consumer de gran VRAM en TP.
+- Cabe en GPU consumer: no confirmado; probablemente solo con la anchura K2 y tensor parallelism alto, sujeto a verificacion.
+- Opciones de despliegue: la libreria `trellis` con el cargador `exlr8` es obligatoria; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| kindlingai/ernie-5.5-flash-exlr8-k2-k3-k4 | no disponible (MoE 512 expertos top-10) | no disponible | Apache 2.0 | safetensors exlr8 (K2/K3/K4) | Hugging Face, 0 descargas |
-| baidu/ERNIE-5.5-Flash-Preview-BF16 | no disponible (misma arquitectura) | no disponible | Apache 2.0 | safetensors BF16 | Hugging Face (modelo base) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| kindlingai/ernie-5.5-flash-exlr8-k2-k3-k4 | no disponible (MoE, 43 capas, 512 expertos) | no disponible | trellis exlr8 + BF16 denso | Apache 2.0 | Cuantizacion multi-anchura; requiere cargador propio |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | no disponible (mismo modelo base) | no disponible | safetensors BF16 | Apache 2.0 | Checkpoint original; mayor precision y tamano |
+| Otras cuantizaciones del mismo modelo base (GGUF, AWQ, GPTQ) | no disponible | no disponible | GGUF/AWQ/GPTQ | segun autor | No identificadas en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no se declaran otros idiomas.
-- La cuantizacion introduce error no despreciable: incluso en K4 el error de Frobenius p50 es de 0,0735 en expertos enrutados, lo que puede degradar la calidad respecto al BF16 original.
-- Requiere un loader especifico (formato exlr8 con codebook `mul1` y redondeo FP8 E4M3); no es un checkpoint compatible con cargadores genericos de safetensors.
-- Las capas MTP no estan incluidas en esta release, por lo que no se puede usar decodificacion especulativa basada en MTP con estos pesos.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones de factualidad.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar el `LICENSE` del repositorio y las condiciones del modelo ascendente.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-11-25), por lo que no hay evidencia de uso en produccion ni validacion comunitaria.
-- El autor `kindlingai` no es el desarrollador original del modelo (Baidu); la fidelidad de la cuantizacion depende de la auditoria reportada por el propio autor.
+- Dependencia de un formato no estandar: los pesos requieren la libreria `trellis` y el cargador `exlr8` con el codebook `mul1` (`0x83DCD12D`) y redondeo FP8 E4M3; no son compatibles con herramientas convencionales de inferencia.
+- Perdida de fidelidad no trivial: incluso en K4 el error relativo de Frobenius medio es de 0,0735 en expertos enrutados; en K2 asciende a 0,2862. El impacto real en calidad no esta medido con benchmarks.
+- Sin benchmarks de calidad publicados: no se puede afirmar el rendimiento en MMLU, HumanEval u otras tareas sin evaluacion propia.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
+- Riesgo de alucinacion: inherente al modelo base; no evaluado en esta cuantizacion.
+- Sesgos: no documentados en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Baidu y de la herramienta `exlr8`.
+- Ausencia de capas MTP (`num_nextn_predict_layers: 0`): no se puede usar decodificacion especulativa basada en MTP con este checkpoint.
+- El autor del repositorio es un tercero (kindlingai), no Baidu; la responsabilidad de la cuantizacion y su auditoria recae en dicho autor.
 
 ## Enlaces
 

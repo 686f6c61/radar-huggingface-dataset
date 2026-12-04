@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Cydonian-Gutenberg-22B-bf16-i1-GGUF",
+  "slug": "mradermacher-cydonian-gutenberg-22b-bf16-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Cydonian-Gutenberg-22B-bf16-i1-GGUF",
+  "created_at": "2026-12-04T07:37:27.000Z",
+  "updated_at": "2026-12-04T08:01:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22247282688,
+  "parameters_human": "22.25B",
+  "storage_bytes": 31018887648,
+  "storage_human": "31.0 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -29,8 +29,8 @@
     "text-generation",
     "en",
     "dataset:mertkayacs/tholos-trajectories",
-    "base_model:mertkayacs/Tholos-2B",
-    "base_model:quantized:mertkayacs/Tholos-2B",
+    "base_model:eschatialabs/Tholos-2B",
+    "base_model:quantized:eschatialabs/Tholos-2B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "eschatialabs/Tholos-2B-GGUF",
+  "renamed_at": "2026-12-04T09:20:02.391Z",
   "benchmarks": [],
   "sources": []
 }

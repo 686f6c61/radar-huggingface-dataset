@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Wan_GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo de generación de vídeo Wan, publicado por el creador de contenido Furkan Gözükara (MonsterMMORPG) bajo su proyecto SECourses. No se trata de un modelo de lenguaje ni de un transformer autoregresivo de texto, sino de un modelo de difusión para texto-a-vídeo (text-to-video) cuyo pipeline se distribuye a través de la librería `diffusers`. El repositorio acumula más de 74.000 descargas y un tamaño total de 4,3 TB, lo que refleja la inclusión de múltiples variantes cuantizadas y archivos auxiliares.
+Wan_GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo de generación de vídeo Wan, publicado por el usuario MonsterMMORPG (Dr. Furkan Gözükara) en Hugging Face. No se trata de un modelo de lenguaje, sino de una recopilación de conversiones a GGUF de los pesos del modelo Wan, orientada a facilitar su ejecución en entornos con recursos limitados mediante herramientas de cuantización. El repositorio se distribuye bajo la librería diffusers y contiene también pesos en safetensors y ONNX.
 
-El dato de "parámetros totales" reportado por la plataforma (11.901.408.320, es decir, unos 11,9 mil millones) corresponde a los tensores almacenados en los archivos safetensors del repositorio, y debe interpretarse con cautela: en modelos de difusión de vídeo este recuento suele agregar varios componentes (UNet/DiT, VAE, text encoder), no un único transformer monolítico. La model card no aporta especificaciones formales de arquitectura, contexto ni licencia, y está dominada por material promocional del autor (enlaces a YouTube, Patreon, Discord y tutoriales).
+El dato de parámetros totales reportado por safetensors asciende a 11.901.408.320 (aproximadamente 11,9 mil millones), lo que sitúa al modelo en la categoría de los modelos de difusión de vídeo de gran tamano. El repositorio es especialmente voluminoso: 4.328,3 GB, lo que refleja la inclusión de múltiples variantes de cuantización y formatos del mismo modelo base.
 
-La relevancia de este repositorio es práctica: ofrece versiones GGUF de Wan pensadas para ejecución en hardware de consumo mediante herramientas de cuantización, lo que facilita el despliegue local de generación de vídeo sin depender de GPUs de datacenter. Al no existir una model card técnica, esta ficha se limita a lo verificable en los metadatos y advierte explícitamente de los datos no disponibles.
+La relevancia de este repositorio radica en que permite a desarrolladores e investigadores ejecutar un modelo de generación de vídeo de alta calidad en hardware de consumo mediante cuantizaciones GGUF, reduciendo los requisitos de VRAM respecto a los pesos originales en precisión completa. La model card, no obstante, está dominada por contenido promocional del autor (enlaces a tutoriales, redes sociales y canales de YouTube) y no documenta de forma técnica el modelo en sí.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | modelo de difusión para texto-a-vídeo (pipeline `diffusers`); detalles internos no disponibles |
-| Parámetros totales | 11.901.408.320 (según safetensors del repo; agregado de componentes, no verificado como transformer único) |
-| Parámetros activos | no aplica (no es MoE según la información disponible) |
+| Arquitectura | no disponible (modelo de difusión para generación de vídeo, según la librería diffusers) |
+| Parámetros totales | 11.901.408.320 (según safetensors) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (variantes concretas de bits no especificadas en la información disponible) |
+| Tipos de cuantización | GGUF (variantes no detalladas en la información disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors, GGUF, ONNX |
-| Tamaño del repositorio | 4304,3 GB |
-| Librería | diffusers |
-| Descargas / likes | 74.819 / 47 |
-| Fecha de creación / actualización | 2025-04-29 / 2026-11-17 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Wan. Por los tags (`diffusers`, `onnx`, `safetensors`, `gguf`) y por el nombre del repositorio, se trata de pesos de un modelo de difusión para generación de vídeo, distribuidos en varias representaciones: safetensors para uso con `diffusers`, ONNX para inferencia en entornos compatibles y GGUF para ejecución con runtimes de cuantización. El recuento de 11,9 mil millones de parámetros probablemente agrega los distintos submodelos del pipeline (denoiser, VAE y codificador de texto), pero esto no está confirmado en la model card.
+La información disponible no detalla la arquitectura interna del modelo base Wan. Por la librería declarada (diffusers) y por el nombre del repositorio, se trata de un modelo de difusión orientado a la generación de vídeo, no de un transformer autorregresivo de lenguaje. El repositorio no incluye información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que estos conceptos no aplican de forma directa a un modelo de difusión de vídeo.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens o frames procesados, la composición del dataset, ni sobre etapas de ajuste (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de compresión temporal. Cualquier afirmación al respecto sería especulativa y se omite.
+La contribución técnica del repositorio es la conversión de los pesos originales a formato GGUF, lo que permite su carga mediante herramientas de cuantización y su ejecución en GPUs con menor VRAM. No se documentan innovaciones de arquitectura propias del autor del repositorio, que actúa como conversor y distribuidor de los pesos.
 
 ## Capacidades
 
-- Generación de vídeo a partir de descripciones textuales, según la naturaleza del pipeline `diffusers` referenciado.
-- Distribución en múltiples formatos (safetensors, ONNX, GGUF), lo que permite distintos backends de inferencia.
-- Ejecución local mediante cuantización GGUF, orientada a reducir requisitos de VRAM frente a los pesos completos.
-- No hay evidencia en la información disponible de soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo "thinking".
-- No hay evidencia de capacidades multilingües documentadas ni de procesamiento de audio.
-- No se documentan capacidades de edición de vídeo, image-to-video ni control adicional más allá de lo que implique el pipeline base.
+- Generación de vídeo a partir de texto (text-to-video), según la naturaleza del modelo base Wan.
+- Generación de vídeo a partir de imagen (image-to-video), previsiblemente soportada por la familia Wan, aunque no confirmada en la información disponible.
+- Ejecución en hardware de consumo gracias a las cuantizaciones GGUF.
+- Compatibilidad con pipelines de diffusers y con herramientas de inferencia que aceptan GGUF.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No se documentan modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Generación de clips cortos para prototipado creativo: el modelo permite producir vídeo a partir de prompts de texto en un entorno local con `diffusers`, útil para equipos que necesitan iterar sobre conceptos visuales sin depender de APIs externas.
-- Pruebas de concepto en estudios de animación: las variantes GGUF permiten ejecutar el pipeline en estaciones de trabajo con GPU de consumo, facilitando la validación temprana de ideas antes de escalar a producción.
-- Investigación en modelos de difusión de vídeo: el repositorio reúne pesos en safetensors, ONNX y GGUF, lo que sirve para comparar el impacto de la cuantización en la calidad del vídeo generado.
-- Docencia y formación técnica: al estar vinculado a tutoriales del autor, es un recurso para aprender a desplegar pipelines de vídeo con `diffusers` y runtimes GGUF.
-- Integración en flujos de ComfyUI: el ecosistema del autor y los formatos publicados encajan con nodos de generación de vídeo en ComfyUI, permitiendo construir pipelines visuales.
-- Benchmarking de cuantización: comparar la fidelidad visual y el coste computacional entre los pesos completos y las variantes GGUF en un mismo prompt.
+- Generación de clips de vídeo para prototipado creativo: el modelo permite producir vídeos cortos a partir de descripciones textuales, útil para equipos de diseño que necesitan iterar rápidamente sobre conceptos visuales sin depender de estudios de animación.
+- Pruebas de concepto en investigación de difusión de vídeo: los investigadores pueden cargar las cuantizaciones GGUF para experimentar con el modelo en GPUs de gama media, comparando la calidad frente a los pesos en precisión completa.
+- Integración en pipelines de ComfyUI o SwarmUI: el formato GGUF facilita la carga del modelo en flujos de trabajo nodales ampliamente usados por la comunidad, según los tutoriales enlazados en la model card.
+- Creación de contenido para redes sociales: generación de vídeos breves para campañas o publicaciones, aprovechando la reducción de requisitos de hardware para ejecutar el modelo en estaciones de trabajo locales.
+- Educación y formación: demostraciones prácticas de generación de vídeo con IA en cursos y talleres, donde la cuantización GGUF permite ejecutar el modelo en equipos de estudiantes con GPUs de consumo.
+- Evaluación comparativa de cuantizaciones: el repositorio reúne múltiples variantes, lo que permite medir el impacto de la cuantización en la calidad del vídeo generado y en el rendimiento de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +51,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 11,9 mil millones de parámetros agregados, los pesos completos en fp16 requerirían del orden de 24 GB solo para almacenar los tensores, antes de activaciones y buffers del pipeline de difusión; las variantes GGUF reducen esa cifra de forma proporcional al nivel de cuantización, pero no se especifican los bits por variante.
-- GPU recomendadas: no documentadas. Por el tamaño, cabría esperar GPUs de 24 GB o más (RTX 4090, A100 40 GB, H100) para los pesos completos, y GPUs de consumo con 8-16 GB para variantes GGUF agresivas, aunque esto no está confirmado en la información disponible.
-- Despliegue: `diffusers` para safetensors; runtimes compatibles con GGUF (por ejemplo llama.cpp u otros motores de cuantización, sin confirmación oficial); ONNX Runtime para los archivos ONNX.
+- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 11,9 mil millones de parámetros, los pesos en precisión completa requerirían del orden de 24 GB o más, mientras que las cuantizaciones GGUF reducen esta cifra de forma significativa (la cifra exacta depende de la variante).
+- GPU recomendadas: no disponible en la información proporcionada; por el tamano del modelo, se requieren GPUs con VRAM suficiente para la variante elegida.
+- Compatibilidad con GPU de consumo: plausible con las cuantizaciones GGUF de menor precisión, aunque no se confirma en la documentación disponible.
+- Opciones de despliegue: pipelines de diffusers, herramientas compatibles con GGUF y entornos como ComfyUI o SwarmUI, según los enlaces de la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / duración | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Wan_GGUF (este repo) | 11,9 mil millones (agregado) | no disponible | no disponible | Hugging Face, 74.819 descargas |
-| Modelo base Wan (upstream) | no disponible en esta información | no disponible | no disponible | no disponible |
-| Otras alternativas de texto-a-vídeo open source | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene especificaciones técnicas: no hay información sobre arquitectura, entrenamiento, licencia ni idiomas, lo que impide evaluar el modelo con rigor.
-- La licencia no está declarada, por lo que el uso comercial queda en un limbo legal hasta consultar el repositorio upstream del modelo Wan original.
-- El recuento de parámetros es un agregado de safetensors y no debe interpretarse como el tamaño de un único transformer.
-- El repositorio ocupa 4,3 TB, lo que implica costes de almacenamiento y descarga considerables; conviene descargar solo las variantes necesarias.
-- Al ser una republicación de pesos de terceros, la calidad y fidelidad respecto al modelo original no están garantizadas ni documentadas.
-- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusión: no hay evaluación publicada en la información disponible.
-- No se documentan limitaciones de contexto, idioma ni duración de vídeo.
-- La model card está dominada por contenido promocional y enlaces externos; no debe tratarse como documentación técnica fiable.
+- La model card no contiene documentación técnica del modelo: está centrada en promoción de tutoriales, enlaces a redes sociales y canales del autor, lo que dificulta la evaluación rigurosa.
+- La licencia no está especificada, por lo que no se puede confirmar el uso comercial ni las restricciones de redistribución.
+- El repositorio ocupa 4.328,3 GB, lo que implica requisitos de almacenamiento muy elevados para su descarga completa.
+- Al ser cuantizaciones GGUF, es previsible cierta pérdida de calidad respecto a los pesos originales, aunque no se documenta su magnitud.
+- No se dispone de información sobre sesgos, riesgo de alucinación visual o limitaciones idiomáticas.
+- La fecha de actualización del repositorio (2026-12-04) es posterior a la fecha actual, lo que puede indicar un error en los metadatos o una fecha programada; conviene verificarla antes de confiar en ella.
+- No se confirma la procedencia exacta de los pesos base ni la versión de Wan convertida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MonsterMMORPG/Wan_GGUF
-- Canal de YouTube del autor: https://www.youtube.com/@SECourses
+- Repositorio en Hugging Face: https://huggingface.co/MonsterMMORPG/Wan_GGUF
+- Guía de errores de compilación de CUDA y C++ en Windows: https://furkangozukara.com/apps/cuda-and-c-tools-compiling-errors-windows-fix-guide-for-ai-apps/
+- Instalador automático de SwarmUI y descargador de modelos: https://furkangozukara.com/apps/swarmui-auto-installer-ultimate-image-and-video-model-downloader/
+- Canal de YouTube SECourses: https://www.youtube.com/@SECourses
 - Patreon: https://www.patreon.com/c/SECourses
 - Discord: https://discord.com/servers/software-engineering-courses-secourses-772774097734074388
 - GitHub del autor: https://github.com/FurkanGozukara/Stable-Diffusion
@@ -92,3 +84,4 @@ No se dispone de datos suficientes para establecer una comparativa rigurosa con 
 - Twitter: https://twitter.com/GozukaraFurkan
 - Linktree: https://linktr.ee/FurkanGozukara
 - Google Scholar: https://scholar.google.com/citations?user=_2_KAUsAAAAJ&hl=en
+- Mastodon: https://mastodon.social/@furkangozukara

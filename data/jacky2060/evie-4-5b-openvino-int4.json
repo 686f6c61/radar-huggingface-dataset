@@ -5,7 +5,7 @@
   "author": "jacky2060",
   "url": "https://huggingface.co/jacky2060/EVIE-4.5B-openvino-int4",
   "created_at": "2026-11-20T08:37:25.000Z",
-  "updated_at": "2026-11-20T14:44:05.000Z",
+  "updated_at": "2026-12-03T19:39:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "visual-document-retrieval",

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Swift-Qwen3.8-27b-i1-GGUF es la version cuantizada en formato GGUF del modelo Swift-Qwen3.8-27b, un ajuste fino mediante LoRA del modelo base ukisai/Swift-Qwen3.8-27b. El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de cuantizaciones GGUF, que ofrece tanto cuantizaciones estaticas como cuantizaciones con imatrix (etiquetadas i1) para este modelo de 27.320.697.856 parametros.
+Swift-Qwen3.8-27b-i1-GGUF es la versión cuantizada en formato GGUF del modelo Swift-Qwen3.8-27b, un ajuste fino mediante LoRA del modelo base Qwen3 de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones). La cuantización la ha realizado mradermacher, un conocido publicador de cuantizaciones GGUF, aplicando el método i1 (imatrix) para preservar la calidad en cada nivel de compresión. El modelo original lo desarrolla el usuario ukisai y está orientado a razonamiento eficiente en tokens ("efficient-thinking" y "token-efficient"), es decir, reducir el número de tokens de razonamiento generados sin sacrificar demasiado rendimiento.
 
-El modelo se presenta con las etiquetas "efficient-thinking", "reasoning" y "token-efficient", lo que sugiere que su proposito es ofrecer capacidades de razonamiento con un consumo reducido de tokens de pensamiento. El repositorio incluye un amplio conjunto de cuantizaciones que van desde i1-Q2_K (11,0 GB) hasta i1-Q6_K (22,5 GB), ademas de un archivo imatrix para generar cuantizaciones propias.
+El modelo se distribuye bajo la licencia swift-open-license-1.0 (etiquetada como "other" en Hugging Face) y está pensado para despliegue local mediante llama.cpp y herramientas compatibles con GGUF. La model card menciona que se trata de un modelo de visión, con archivos mmproj disponibles en el repositorio estático del mismo autor. La información pública disponible es limitada: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de aproximadamente 27.000 millones de parametros en hardware de consumo mediante llama.cpp y formatos GGUF, con opciones de cuantizacion que equilibran tamano, velocidad y calidad. La licencia es swift-open-license-1.0, una licencia personalizada que conviene revisar antes de cualquier uso comercial.
+La relevancia actual del modelo radica en su enfoque en eficiencia de razonamiento: los modelos de la familia Qwen3 con modo de pensamiento pueden consumir muchos tokens en cadenas de razonamiento; este ajuste busca mantener capacidad de razonamiento con menor coste computacional y de latencia, algo crítico en despliegues de producción. La disponibilidad de cuantizaciones desde 11 GB hasta 22,5 GB facilita su uso en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_8; detalles no publicados en la informacion disponible) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen3), ajuste fino mediante LoRA; no se especifica si es densa o MoE |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (ademas de imatrix y cuantizaciones estaticas en el repo hermano) |
-| Idiomas soportados | ingles (etiqueta language: en) |
-| Licencia | swift-open-license-1.0 (license: other) |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | i1 (imatrix): Q2_K, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; también se ofrecen cuantizaciones estáticas en el repositorio Swift-Qwen3.8-27b-GGUF |
+| Idiomas soportados | inglés (según la model card); no se detallan otros idiomas |
+| Licencia | swift-open-license-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo mas alla de la etiqueta qwen3_8, que sugiere una base de la familia Qwen3 con aproximadamente 27.000 millones de parametros. El modelo es un ajuste fino mediante LoRA (etiqueta lora) sobre ukisai/Swift-Qwen3.8-27b, orientado a un razonamiento eficiente en tokens (efficient-thinking, token-efficient). No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo base es Qwen3, un transformer decoder-only de aproximadamente 27,3 mil millones de parámetros. Sobre él se aplicó un ajuste fino con LoRA (Low-Rank Adaptation), según las etiquetas de la model card, orientado a razonamiento eficiente en tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO en el ajuste. Tampoco se especifica si la arquitectura base es densa o de mezcla de expertos (MoE); el tamaño de 27,3 mil millones de parámetros sugiere una variante densa de la familia Qwen3, pero no se confirma.
 
-El trabajo de mradermacher consiste en la cuantizacion del modelo original a formato GGUF, incluyendo cuantizaciones con matriz de importancia (imatrix) que mejoran la calidad respecto a cuantizaciones estaticas de tamano similar. El repositorio incluye el archivo imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Las cuantizaciones i1 se describen como "weighted/imatrix quants" del modelo base.
+La innovación destacable es el enfoque en eficiencia de tokens durante el razonamiento: el modelo está etiquetado como "efficient-thinking" y "token-efficient", lo que indica que el ajuste LoRA busca reducir la longitud de las cadenas de razonamiento (etiquetas think) manteniendo la calidad de las respuestas. La cuantización i1 con imatrix, realizada por mradermacher, emplea una matriz de importancia para minimizar la pérdida de calidad en cuantizaciones agresivas.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta conversational).
-- Razonamiento con modo de pensamiento eficiente en tokens (efficient-thinking, reasoning, token-efficient).
-- Ajuste fino tipo LoRA sobre el modelo base, lo que sugiere especializacion en el estilo de razonamiento del modelo original.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles.
-- Capacidades especiales (vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional y razonamiento multi-paso, con modo de pensamiento (etiquetas think) optimizado para eficiencia de tokens.
+- Procesamiento de visión: la model card indica que es un modelo de visión, con archivos mmproj en el repositorio estático.
+- Razonamiento matemático y lógico (heredado del modelo base Qwen3, aunque no se aportan benchmarks específicos).
+- Generación de código y asistencia en programación (capacidad esperable de la familia Qwen3, no verificada con datos en la información disponible).
+- Capacidades multilingües: la model card solo declara inglés; el modelo base Qwen3 soporta múltiples idiomas, pero no se confirma para este ajuste.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el modo de razonamiento eficiente es compatible con flujos agénticos.
 
 ## Casos de uso
 
-- Razonamiento con coste controlado de tokens: el modelo esta etiquetado como token-efficient, por lo que resulta adecuado para pipelines donde el coste por token de pensamiento es critico, como clasificacion compleja o resolucion de problemas con presupuesto limitado.
-- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (16,9 GB) e i1-Q4_K_S (15,9 GB) permiten ejecutar un modelo de 27.000 millones de parametros en GPUs con 24 GB de VRAM, como la RTX 4090, usando llama.cpp.
-- Asistente conversacional local: la etiqueta conversational y el formato GGUF facilitan su integracion en aplicaciones de escritorio o servidores locales con Ollama o llama.cpp, sin dependencia de la nube.
-- Generacion de codigo y tareas tecnicas: aunque no se documentan benchmarks, un modelo de 27.000 millones de parametros con capacidades de razonamiento puede emplearse en asistencia de programacion; conviene validar su rendimiento real antes de producción.
-- Experimentacion e investigacion: el archivo imatrix y el rango completo de cuantizaciones permiten estudiar el impacto de la cuantizacion en la calidad del razonamiento, comparando i1-Q2_K frente a i1-Q6_K.
-- Sustitucion de modelos mayores en entornos con restricciones de memoria: con cuantizaciones de 11-13 GB (i1-Q2_K, i1-Q3_K_S, i1-IQ3_S) se puede desplegar en GPUs de 16 GB o en configuraciones con offload parcial a CPU.
-- Fine-tuning posterior y destilacion: al estar disponible el modelo base y sus pesos, puede servir como punto de partida para ajustes adicionales o para generar datos sinteticos.
+- Asistente de razonamiento local en hardware de consumo: con cuantizaciones Q4_K_M de 16,9 GB, el modelo puede ejecutarse en GPUs de 24 GB (RTX 3090/4090) mediante llama.cpp, ofreciendo razonamiento multi-paso sin depender de la nube.
+- Automatización de atención al cliente con contexto conversacional: el ajuste LoRA y el formato GGUF permiten desplegar un chatbot multi-turno en servidores modestos, aunque la longitud de contexto no está documentada y debe validarse empíricamente.
+- Análisis de documentos con componentes visuales: al ser un modelo de visión, puede emplearse para extraer información de capturas, diagramas o formularios, usando los archivos mmproj del repositorio estático.
+- Generación de código asistida en entornos con restricciones de privacidad: el despliegue local con llama.cpp u Ollama permite integrar el modelo en IDE o pipelines internos sin enviar código a servicios externos.
+- Razonamiento eficiente en producción con coste controlado: el enfoque token-efficient reduce el número de tokens generados en cadenas de pensamiento, lo que disminuye latencia y coste en servicios de inferencia con alto volumen.
+- Prototipado e investigación de técnicas de razonamiento: al ser un ajuste LoRA público sobre Qwen3, sirve como base para estudiar el equilibrio entre longitud de razonamiento y precisión en tareas de matemáticas y lógica.
+- Despliegue en estaciones de trabajo con GPU única: las cuantizaciones IQ3_M (12,9 GB) o IQ4_XS (15,4 GB) caben en GPUs de 16 GB, permitiendo experimentación con visión y texto en un solo equipo.
 
 ## Benchmarks y rendimiento
 
@@ -54,54 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (tamano del archivo, sin contar overhead de contexto):
-  - i1-Q2_K: 11,0 GB
-  - i1-Q3_K_S: 12,4 GB
-  - i1-IQ3_S: 12,7 GB
-  - i1-IQ3_M: 12,9 GB
-  - i1-Q3_K_M: 13,6 GB
-  - i1-Q3_K_L: 14,7 GB
-  - i1-IQ4_XS: 15,4 GB
-  - i1-Q4_K_S: 15,9 GB
-  - i1-Q4_K_M: 16,9 GB
-  - i1-Q5_K_M: 19,6 GB
-  - i1-Q6_K: 22,5 GB
-- GPU recomendadas: para cuantizaciones Q4/Q5, GPUs de 24 GB (RTX 4090, A10G, L4 con offload); para Q6_K, 24 GB justos o GPUs de 32 GB o mas (A100 40 GB, H100). Para cuantizaciones Q2/Q3, GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB).
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones hasta i1-Q6_K; en GPUs de 16 GB con cuantizaciones Q2/Q3.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que se recomienda llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según tamaño de cuantización):
+  - i1-Q2_K: 11,0 GB.
+  - i1-IQ3_M: 12,9 GB.
+  - i1-IQ4_XS: 15,4 GB.
+  - i1-Q4_K_M: 16,9 GB (recomendada por el autor como equilibrio velocidad/calidad).
+  - i1-Q5_K_M: 19,6 GB.
+  - i1-Q6_K: 22,5 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas; A100/H100 para despliegues de mayor concurrencia o cuantizaciones altas con contexto largo.
+- Cabe en GPU de consumo: sí, desde GPUs de 12-16 GB con cuantizaciones IQ3/IQ4; en 24 GB caben Q4_K_M, Q5_K_M y Q6_K con margen para contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio declara compatibilidad con endpoints ("endpoints_compatible"). Para el modelo base en safetensors, transformers con aceleración CUDA.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen3.8-27b-i1-GGUF (este) | 27,3 B | no disponible | GGUF | swift-open-license-1.0 | Cuantizaciones i1 con imatrix, rango Q2_K a Q6_K |
-| Swift-Qwen3.8-27b (modelo base) | 27,3 B | no disponible | safetensors | swift-open-license-1.0 | Pesos originales sin cuantizar |
-| Swift-Qwen3.8-27b-GGUF (cuantizaciones estaticas) | 27,3 B | no disponible | GGUF | swift-open-license-1.0 | Mismo modelo, cuantizaciones sin imatrix |
+| Swift-Qwen3.8-27b-i1-GGUF | 27,3 mil millones | no disponible | swift-open-license-1.0 | GGUF (i1) | Ajuste LoRA de Qwen3 orientado a razonamiento eficiente; visión |
+| Qwen3-32B (original) | 32,8 mil millones | 32.768 tokens (extensible) | Apache 2.0 | safetensors, GGUF | Modelo denso de referencia de la familia, con modo de pensamiento |
+| Qwen3-30B-A3B (MoE) | 30,5 mil millones totales, 3,3 mil millones activos | 32.768 tokens (extensible) | Apache 2.0 | safetensors, GGUF | Alternativa MoE con menor coste de inferencia por token |
 
-No se dispone de datos de benchmarks ni de modelos comparables de otros autores en la informacion proporcionada.
+La comparación con Qwen3-32B y Qwen3-30B-A3B se basa en la familia base declarada; no se dispone de datos de rendimiento comparativo para este ajuste concreto. La licencia swift-open-license-1.0 es más restrictiva que Apache 2.0, lo que puede limitar el uso comercial frente a las alternativas originales.
 
 ## Limitaciones y advertencias
 
-- La licencia swift-open-license-1.0 es una licencia personalizada; es imprescindible revisar sus terminos (enlace en el modelo base) antes de cualquier uso comercial.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su calidad en razonamiento, codigo o matematicas.
-- Las cuantizaciones de baja precision (i1-Q2_K, i1-Q3_K_S) pueden degradar notablemente la calidad del razonamiento; el propio autor recomienda IQ3_XXS o IQ3_XS frente a Q3_K* y Q2_K.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan medidas especificas de mitigacion.
-- No se documentan sesgos conocidos ni datos de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
-- El modelo es un ajuste LoRA sobre un modelo base de terceros; su comportamiento depende en gran medida de la calidad de dicho modelo base.
-- La longitud de contexto no esta disponible, lo que impide planificar casos de uso con ventanas largas.
-- El repositorio ocupa 218,6 GB en total; conviene descargar solo la cuantizacion necesaria.
+- La información pública es escasa: no se documentan longitud de contexto, dataset de entrenamiento, idiomas adicionales ni resultados de benchmarks, lo que dificulta evaluar su calidad real frente al modelo base.
+- Riesgo de alucinación inherente a los modelos generativos de esta escala; el ajuste LoRA no elimina este comportamiento y no hay evaluaciones publicadas que lo cuantifiquen.
+- Idiomas: la model card solo declara inglés; el rendimiento en castellano no está verificado y podría ser inferior al del modelo base Qwen3.
+- Licencia swift-open-license-1.0: debe revisarse el texto completo antes de uso comercial; no es una licencia permisiva estándar como Apache 2.0 y puede imponer restricciones adicionales.
+- Las cuantizaciones de baja precisión (Q2_K, IQ2, IQ1) degradan notablemente la calidad; el autor recomienda IQ3 o superior.
+- El modelo está etiquetado como de visión, pero los archivos mmproj están en el repositorio estático; debe verificarse su disponibilidad y compatibilidad con el runtime elegido.
+- No se confirma soporte de tool calling ni de flujos agénticos; validar antes de integrarlo en pipelines de producción.
+- El repositorio ocupa 218,6 GB en total; la descarga de todas las cuantizaciones es inviable en la mayoría de entornos, por lo que conviene descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mradermacher/Swift-Qwen3.8-27b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Swift-Qwen3.8-27b-i1-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Licencia: https://huggingface.co/ukisai/Swift-Qwen3.8-27b/blob/main/LICENSE
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Swift-Qwen3.8-27b-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Swift-Qwen3.8-27b-i1-GGUF
+- Licencia del modelo base: https://huggingface.co/ukisai/Swift-Qwen3.8-27b/blob/main/LICENSE
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Swift-Qwen3.8-27b-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Swift-Qwen3.8-27b-i1-GGUF
 - README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Guía sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests

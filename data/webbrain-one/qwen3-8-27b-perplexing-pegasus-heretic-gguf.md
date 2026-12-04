@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF es la distribucion en formato GGUF de un modelo derivado de la familia Qwen3.8, publicada por el usuario webbrain-one. Se trata de una cuantizacion con importance matrix (`imatrix`) del checkpoint BF16 `webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic`, que a su vez es una version "abliterated" (orientada a eliminar rechazos) del modelo `AveLabs/Qwen3.8-27B-Perplexing-Pegasus`, construido sobre `Qwen/Qwen3.8-27B` y `perplexity-ai/pplx-decider-v1-27b`.
+Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF es una distribucion en formato GGUF del modelo webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic, un derivado multimodal de AveLabs/Qwen3.8-27B-Perplexing-Pegasus (a su vez construido sobre Qwen/Qwen3.8-27B y perplexity-ai/pplx-decider-v1-27b). El autor, webbrain-one, publica cuantizaciones con matriz de importancia (imatrix) calculada directamente sobre el checkpoint BF16 abliterado, junto con un proyector de vision F16 (mmproj) para habilitar entrada image-text-to-text en llama.cpp.
 
-El modelo cuenta con 27.320.697.856 parametros totales (27,3 mil millones) y es multimodal de tipo image-text-to-text, con un proyector de vision separado (`mmproj` en F16). Incorpora pesos de Multi-Token Prediction (MTP) en la capa `blk.64`, que el autor preserva explicitamente en `Q8_0` durante la cuantizacion para no degradar la decodificacion especulativa.
+El modelo tiene 27.320.697.856 parametros totales (27,3 B) y ha sido sometido a un proceso de abliteration/Heretic (ARA) que elimina las respuestas de rechazo: la model card reporta 0/8 negativas en sondas con thinking desactivado y 6/104 rechazos del clasificador en el Trial 7 de Heretic, frente a 102/104 del modelo original, con una divergencia KL de 0,0618. Ademas incorpora pesos de Multi-Token Prediction (MTP, capa blk.64) que se preservan explicitamente en Q8_0 en las cuantizaciones de baja precision.
 
-Su relevancia radica en ofrecer una via de despliegue local en `llama.cpp` (y derivados como LM Studio u Ollama) de un modelo de 27B con vision, contexto amplio y comportamiento sin censura, bajo licencia Apache-2.0. El repo ocupa 185,3 GB e incluye desde BF16 dividido hasta cuantizaciones IQ3_XXS.
+La relevancia actual radica en que ofrece un modelo de 27 B con vision, decodificacion especulativa via MTP y comportamiento sin censura, ejecutable en GPUs de consumo de 24 GB con Q4_K_M (15,84 GB), y con una licencia Apache-2.0 que permite uso comercial. El repo GGUF ocupa 185,3 GB e incluye desde BF16 partido hasta IQ3_XXS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.8) con Multi-Token Prediction (MTP, capa `blk.64`); proyector de vision separado |
+| Arquitectura | Transformer denso multimodal (image-text-to-text) con capa de Multi-Token Prediction (MTP, blk.64); familia Qwen3.8 |
 | Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de uso documentado (`-c 32768`); maximo nativo no disponible |
-| Tipos de cuantizacion | BF16 (split), Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ4_XS, IQ3_XXS; proyector de vision F16 |
+| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de llama-server con `-c 32768`; no se especifica el maximo nativo) |
+| Tipos de cuantizacion | BF16 (split), Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ4_XS, IQ3_XXS; MTP en Q8_0; proyector vision F16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con `mmproj` F16 para vision |
+| Formato de pesos | GGUF (llama.cpp), safetensors en el modelo base BF16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su pertenencia a la familia Qwen3.8 (transformer denso de 27B) y de la presencia de pesos de Multi-Token Prediction en la capa `blk.64`, una tecnica de decodificacion especulativa que permite proponer varios tokens por paso. El modelo es multimodal: el pipeline declarado es image-text-to-text y se distribuye un proyector de vision independiente en F16 (`mmproj-...-F16.gguf`, 0,86 GB) que debe cargarse con `--mmproj`.
+La informacion disponible no detalla la arquitectura interna mas alla de su naturaleza transformer multimodal de la familia Qwen3.8, con un proyector de vision separado (mmproj) y una capa adicional de Multi-Token Prediction en blk.64 que actua como cabecera de decodificacion especulativa. El modelo base AveLabs/Qwen3.8-27B-Perplexing-Pegasus combina Qwen/Qwen3.8-27B con perplexity-ai/pplx-decider-v1-27b, lo que sugiere un entrenamiento orientado a "typed decisions" (decisiones tipadas de un solo token), tal como refleja el tag `typed-decisions` y las pruebas de concordancia del 100,0% frente al Pegasus original en 30 sondas.
 
-El linaje es encadenado: `Qwen/Qwen3.8-27B` y `perplexity-ai/pplx-decider-v1-27b` dan lugar a `AveLabs/Qwen3.8-27B-Perplexing-Pegasus`, sobre el que se aplica un proceso de "abliteration" (Heretic, variante ARA) para eliminar comportamientos de rechazo. La model card reporta metricas de verificacion del checkpoint BF16: 0 de 8 sondas de rechazo rechazadas con `enable_thinking=False`, 100,0% de concordancia en decisiones tipadas frente al Pegasus original (30 sondas), distancia de variacion total media de 0,0192 y, en el septimo ensayo Heretic, 6 de 104 rechazos del clasificador (frente a 102 de 104) con divergencia KL de 0,0618. No se detalla el volumen de tokens de entrenamiento ni la composicion del dataset original.
-
-La cuantizacion emplea una importance matrix calculada directamente sobre el checkpoint BF16 abliterated, con un corpus de calibracion multidominio (conocimiento general, razonamiento, codigo, formato de chat multimodal y prompts de decision tipada de `pplx-decider`).
+Sobre ese checkpoint se aplico un proceso de abliteration etiquetado como Heretic (ARA). La model card reporta para el BF16 base: 0/8 sondas de rechazo rechazadas con thinking desactivado, distancia de variacion total media de 0,0192 y, en el Trial 7 de Heretic, 6/104 rechazos del clasificador (frente a 102/104) con KL de 0,0618. La imatrix se calculo sobre el checkpoint abliterado con un corpus multi-dominio que cubre conocimiento general, razonamiento, codigo, formateo de chat multimodal y prompts de decision tipada de pplx-decider. No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision F16.
-- Modo de razonamiento controlable: soporta `<think>` y el parametro `enable_thinking` en la plantilla de chat.
-- Decisiones tipadas de un solo token (typed-decisions), heredadas de `pplx-decider`.
-- Decodificacion especulativa mediante Multi-Token Prediction (MTP) preservada en las cuantizaciones.
-- Generacion de codigo (el corpus de calibracion incluye codigo, aunque no se publican benchmarks).
-- Comportamiento "uncensored"/abliterated: baja tasa de rechazos ante peticiones.
-- Capacidades multilingues limitadas al ingles segun la metadata.
+- Generacion de texto y razonamiento en ingles, con modo de razonamiento controlable mediante etiquetas think y el parametro `enable_thinking`.
+- Entrada multimodal image-text-to-text mediante el proyector `mmproj-F16.gguf` (vision).
+- Decisiones tipadas de un solo token (typed decisions) heredadas de pplx-decider, utiles para clasificacion y enrutamiento.
+- Decodificacion especulativa mediante Multi-Token Prediction (MTP) preservado en Q8_0.
+- Comportamiento sin censura (abliterated/uncensored): baja tasa de rechazos segun las sondas reportadas.
+- Compatibilidad con endpoints (`endpoints_compatible`) y uso conversacional multi-turno.
+- Soporte de plantilla Jinja (`--jinja`) en llama-server.
+- No se documentan capacidades de tool calling, function calling ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local con vision: desplegado en `llama-server` con `--mmproj`, permite mantener dialogos multi-turno sobre imagenes y texto con hasta 32.768 tokens de contexto en el ejemplo documentado.
-- Analisis de documentos escaneados o capturas: el modelo puede recibir una imagen y responder preguntas sobre su contenido, util para extraccion de informacion en entornos sin conexion.
-- Generacion de codigo en local: con la cuantizacion Q4_K_M (15,84 GB) cabe en GPUs de 24 GB y permite autocompletado y refactorizacion sin enviar codigo a la nube.
-- Clasificacion y enrutamiento con typed-decisions: el formato de decision de un solo token de `pplx-decider` sirve para construir clasificadores ligeros o routers de agentes con latencia baja.
-- Investigacion sobre alineacion y abliteration: el modelo es util como objeto de estudio para medir efectos de la eliminacion de rechazos, con metricas de KL y sondas de rechazo documentadas.
-- Despliegue en hardware heterogeneo: las cuantizaciones IQ3_XXS (11,09 GB) y Q3_K_M (13,00 GB) permiten offload parcial a CPU o GPUs de gama media con 12-16 GB de VRAM.
-- Prototipado de agentes multimodales: la plantilla Jinja (`--jinja`) y la compatibilidad con endpoints permiten integrarlo en frameworks de agentes que necesiten entrada de imagen y texto.
+- Asistente conversacional local sin restricciones: el modelo puede mantener dialogos multi-turno en ingles con hasta 32.768 tokens de contexto y desactivar el modo de razonamiento para respuestas directas, adecuado para entornos donde se requiere baja tasa de rechazo.
+- Analisis de documentos e imagenes: gracias al proyector de vision F16 y al pipeline image-text-to-text, puede procesar capturas, diagramas o PDFs renderizados junto con texto en un flujo unico dentro de llama.cpp.
+- Clasificacion y enrutamiento de prompts: las typed decisions de un solo token permiten usarlo como clasificador ligero (categoria, intencion, etiqueta) con una concordancia reportada del 100,0% frente al Pegasus original.
+- Automatizacion de navegador y agentes: el ecosistema WebBrain del autor lo orienta a agentes que chatean con paginas y PDFs y ejecutan tareas de navegador en local; el contexto largo y la vision encajan con la extraccion de contenido de paginas.
+- Despliegue en estaciones de trabajo con una sola GPU de 24 GB: con Q4_K_M (15,84 GB) cabe en RTX 4090 o similares, permitiendo prototipado e inferencia local sin infraestructura cloud.
+- Generacion de codigo y razonamiento tecnico: el corpus de calibracion incluye codigo y la familia Qwen3.8 esta orientada a tareas de programacion; util para autocompletado y explicacion de fragmentos en pipelines internos.
+- Experimentacion en investigacion sobre abliteration: al publicarse BF16, AutoRound INT4, NVFP4 y GGUF con metricas de rechazo y KL, sirve como referencia reproducible para estudiar el efecto de la abliteration en modelos de 27 B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas internas de verificacion del proceso de abliteration y cuantizacion:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card solo incluye verificaciones internas del proceso de abliteration:
 
-| Metrica | Resultado |
+| Verificacion | Resultado |
 |---|---|
-| Sondas de rechazo rechazadas (`enable_thinking=False`) | 0 / 8 |
-| Concordancia typed-decision vs Pegasus original (30 sondas) | 100,0% |
+| Sondas de rechazo rechazadas (enable_thinking=False) | 0 / 8 |
+| Concordancia de typed decisions vs Pegasus original (30 sondas) | 100,0% |
 | Distancia de variacion total media | 0,0192 |
-| Rechazos del clasificador Heretic (ensayo 7) | 6 / 104 (antes 102 / 104) |
-| Divergencia KL (ensayo 7) | 0,0618 |
+| Heretic Trial 7: rechazos del clasificador / divergencia KL | 6/104 (desde 102/104) / 0,0618 |
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ3_XXS ~11,1 GB; Q3_K_M ~13,0 GB; IQ4_XS ~14,7 GB; Q4_K_M ~15,8 GB (recomendado por el autor para 24 GB de VRAM); Q5_K_M ~18,3 GB; Q6_K ~20,9 GB; Q8_0 ~27,1 GB; BF16 ~50,9 GB (dos fragmentos).
-- Sumar ~0,86 GB del proyector de vision F16 si se usa entrada de imagen.
-- GPUs recomendadas: el autor cita H100/B200/RTX PRO 6000 para BF16; para GGUF, RTX 4090 (24 GB) con Q4_K_M o Q5_K_M, y GPUs de 12-16 GB con IQ3_XXS o Q3_K_M.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M y en GPUs de 12 GB con cuantizaciones IQ3.
-- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-cli`), LM Studio, Ollama; el autor menciona tambien variantes AutoRound INT4 y NVFP4 para vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto y vision):
+  - IQ3_XXS: 11,09 GB de pesos; viable en GPU de 12-16 GB con contexto moderado.
+  - IQ4_XS: 14,69 GB; viable en 16-24 GB.
+  - Q3_K_M: 13,00 GB; viable en 16 GB.
+  - Q4_K_M: 15,84 GB; recomendado por el autor como opcion por defecto para 24 GB de VRAM.
+  - Q5_K_M: 18,29 GB; requiere 24 GB.
+  - Q6_K: 20,89 GB; requiere 24 GB con margen ajustado.
+  - Q8_0: 27,05 GB; requiere 32 GB o mas (o offload parcial).
+  - BF16: 50,9 GB en dos ficheros (41,82 + 9,08 GB); orientado a H100/B200/RTX PRO 6000.
+  - Proyector de vision: 0,86 GB adicionales en F16.
+- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) para Q4_K_M-Q6_K; A100 40/80 GB, H100, B200 y RTX PRO 6000 para BF16; Intel Arc Pro B70 (32 GB XPU) para la variante AutoRound INT4; Blackwell (sm_100/sm_120) para NVFP4.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB con IQ3/IQ4), y en GPUs de 12 GB solo con IQ3_XXS y contexto reducido.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), LM Studio, Ollama, y vLLM para las variantes AutoRound INT4 y NVFP4. El ejemplo oficial usa `llama-server -hf ... --mmproj-url ... -ngl 99 -c 32768 --jinja`.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El uso de MTP en Q8_0 sugiere aceleracion por decodificacion especulativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF | 27,3 B | 32.768 en ejemplo documentado | Si (`mmproj` F16) | Apache-2.0 | Abliterated, MTP, GGUF imatrix |
-| AveLabs/Qwen3.8-27B-Perplexing-Pegasus | no disponible | no disponible | Si (heredada) | no disponible | Modelo base sin abliteration |
-| webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic (BF16) | 27,3 B | no disponible | Si | Apache-2.0 | Checkpoint de referencia en safetensors |
-| Qwen/Qwen3.8-27B | 27,3 B (inferido) | no disponible | no disponible | no disponible | Modelo original de Qwen |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF | 27,3 B | 32.768 (uso documentado) | Si (mmproj F16) | Apache-2.0 | GGUF, BF16, INT4, NVFP4 | Abliterated, MTP, typed decisions |
+| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | no disponible | no disponible | safetensors | Modelo original sin abliteration |
+| AveLabs/Qwen3.8-27B-Perplexing-Pegasus | 27,3 B | no disponible | no disponible | no disponible | safetensors | Base con pplx-decider; rechazos 102/104 en Trial 7 |
+| perplexity-ai/pplx-decider-v1-27b | 27 B | no disponible | no disponible | no disponible | safetensors | Especializado en typed decisions |
+
+No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas variantes; la comparativa se limita a parametros, licencia y disponibilidad de formatos.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de rechazos implica que puede generar contenido inapropiado, ofensivo o inseguro; requiere filtros externos en produccion.
-- Idiomas: la metadata declara unicamente ingles; el rendimiento en castellano no esta verificado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni benchmarks estandar.
-- La cuantizacion a bits bajos (IQ3_XXS, Q3_K_M) puede degradar calidad; el autor preserva `blk.64` en Q8_0 pero no documenta perdida de perplexity por cuantizacion.
-- El contexto documentado (32.768) es el del ejemplo de despliegue, no necesariamente el maximo nativo del modelo.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario es responsable del cumplimiento normativo, tal como indica el autor.
-- Repo de 185,3 GB: requiere espacio en disco considerable incluso para descargar una sola cuantizacion.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
+- Solo soporta ingles segun el campo `language`; el rendimiento en castellano no esta garantizado ni documentado.
+- La abliteration reduce los rechazos, lo que implica un mayor riesgo de generar contenido danino, sesgado o inapropiado; requiere filtros y politicas de uso en produccion.
+- Riesgo de alucinacion propio de un modelo de 27 B sin benchmarks publicados que lo acoten; no hay evaluaciones de veracidad en la informacion disponible.
+- La longitud de contexto de 32.768 tokens aparece solo como valor de ejemplo en llama-server; no se confirma el maximo nativo del modelo.
+- La preservacion del MTP en Q8_0 aumenta el tamano de las cuantizaciones de baja precision (IQ3_XXS 11,09 GB frente a lo esperable); conviene verificar el soporte de MTP en la version de llama.cpp utilizada.
+- El uso de vision requiere descargar y cargar el mmproj F16 por separado; sin el, el modelo funciona solo como texto.
+- Licencia Apache-2.0 permite uso comercial, pero el autor declara que el usuario es responsable del despliegue seguro y conforme a la normativa aplicable; se incluyen LICENSE y NOTICE.
+- El repo ocupa 185,3 GB; la descarga completa no es practica para la mayoria de entornos, conviene bajar solo la cuantizacion necesaria.
+- No se documentan capacidades de tool calling ni function calling, lo que limita su uso en pipelines de agentes que dependan de esas interfaces.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF
-- Checkpoint BF16: https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic
+- Modelo GGUF en Hugging Face: https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF
+- Modelo base BF16: https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic
 - Variante AutoRound INT4: https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic-AutoRound-INT4
 - Variante NVFP4: https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic-NVFP4
-- Modelo base AveLabs: https://huggingface.co/AveLabs/Qwen3.8-27B-Perplexing-Pegasus
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo AveLabs de origen: https://huggingface.co/AveLabs/Qwen3.8-27B-Perplexing-Pegasus
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Modelo pplx-decider: https://huggingface.co/perplexity-ai/pplx-decider-v1-27b
+- WebBrain (proyecto del autor): https://webbrain.one/
+- Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain

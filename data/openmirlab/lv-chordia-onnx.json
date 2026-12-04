@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "openmirlab/lv-chordia-onnx",
+  "slug": "openmirlab-lv-chordia-onnx",
+  "author": "openmirlab",
+  "url": "https://huggingface.co/openmirlab/lv-chordia-onnx",
+  "created_at": "2026-12-04T06:12:59.000Z",
+  "updated_at": "2026-12-04T06:38:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "audio",
+    "music",
+    "chord-recognition",
+    "lv-chordia",
+    "browser",
+    "audio-classification",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13227648,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

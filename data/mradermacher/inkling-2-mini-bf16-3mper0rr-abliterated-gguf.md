@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF es una distribucion de cuantizaciones GGUF estaticas generadas por mradermacher a partir del modelo base Inkling-2-mini-BF16-3MPER0RR-Abliterated, publicado por el usuario 3MPER0RR. Se trata, por tanto, de un artefacto de conversion y no de un modelo entrenado desde cero por el autor del repositorio: el valor anadido esta en ofrecer los pesos en formato GGUF listos para inferencia en llama.cpp y herramientas compatibles, cubriendo un espectro amplio de niveles de cuantizacion.
+Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF es una recuantización en formato GGUF del modelo base Inkling-2-mini-BF16-3MPER0RR-Abliterated, publicada por el usuario mradermacher. Se trata de un transformer con arquitectura de bucle (looped transformer) y mezcla de expertos (MoE), con aproximadamente 26.070 millones de parámetros totales según los pesos en safetensors del repositorio. El modelo base procede del usuario 3MPER0RR y la variante "Abliterated" sugiere un ajuste orientado a eliminar restricciones de rechazo o alineamiento, aunque la model card no detalla ese proceso.
 
-El modelo subyacente cuenta con 26.070.385.152 parametros (aproximadamente 26,1 mil millones), segun los datos reales de safetensors asociados al repositorio, y el tamano total del repo es de 27,9 GB. El nombre sugiere una variante "mini" de una familia denominada Inkling, presumiblemente orientada a conversacion, aunque no se dispone de documentacion tecnica oficial sobre arquitectura, datos de entrenamiento ni contexto maximo.
+La relevancia de esta ficha radica en que ofrece los pesos en múltiples cuantizaciones estáticas (desde Q2_K hasta Q8_0) listas para usar con llama.cpp y herramientas compatibles, además de un suplemento multimodal (mmproj) que indica capacidades de visión. El repositorio ocupa 190,5 GB e incluye tanto los ficheros GGUF como los pesos originales en BF16 y float32, lo que facilita la inspección y el despliegue en distintos entornos.
 
-La relevancia practica de este repositorio es limitada pero concreta: permite ejecutar un modelo de ~26B en hardware de consumo o en servidores sin GPU de gama alta mediante cuantizaciones de 2 a 8 bits, a costa de una perdida de calidad que crece en los niveles mas agresivos. Al no haber descargas ni likes registrados y carecer de model card detallada, debe tratarse como un artefacto experimental que requiere validacion propia antes de cualquier uso en produccion.
+La licencia es Apache 2.0, lo que permite uso comercial, y el modelo declara compatibilidad con endpoints. No obstante, la información pública es escasa: no se especifican la longitud de contexto, los idiomas soportados (más allá del inglés en los tags), los datos de entrenamiento ni resultados de benchmarks, por lo que muchos apartados de esta ficha quedan marcados como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.070.385.152 (~26,1B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con bucles (looped transformer) y mezcla de expertos (MoE) |
+| Parámetros totales | 26.070.385.152 (~26,07 mil millones) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); origen en BF16 |
-| Tamano del repo | 27,9 GB |
-| Version de quantize | 2 |
-| Tipo de conversion | hf |
-| Tensor de salida cuantizado | si (output_tensor_quantised: 1) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; además mmproj en Q8_0 y f16 |
+| Idiomas soportados | inglés (según el tag `language: en`); no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado), BF16 y float32 (originales en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base: la model card del repositorio de cuantizacion no incluye descripcion de capas, tipo de atencion, uso de MoE o estrategias de decodificacion. El unico dato estructural fiable es el recuento de parametros (26.070.385.152) obtenido de los tensores en safetensors del modelo original, lo que situa al modelo en la franja de los 26B densos o, alternativamente, en un MoE con un total de 26B y activos desconocidos.
+La arquitectura declarada combina un transformer con bucles (looped transformer) y mezcla de expertos (MoE). Un looped transformer reutiliza bloques de capas varias veces, lo que permite aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros; la componente MoE, por su parte, activa solo un subconjunto de expertos por token, lo que reduce el coste computacional en inferencia respecto a un modelo denso del mismo tamaño. No obstante, la model card no especifica el número de expertos, el número de parámetros activos ni la topología exacta del enrutamiento.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni sobre tecnicas de alineacion como RLHF, DPO o similares. El sufijo "Abliterated" en el nombre del modelo base es una convencion habitual en la comunidad para indicar que se han aplicado tecnicas de "abliteration" (modificacion de pesos para reducir rechazos y restricciones de contenido); sin embargo, el repositorio no documenta el procedimiento aplicado ni su alcance, por lo que esta interpretacion debe considerarse una hipotesis basada en la nomenclatura, no un hecho confirmado.
-
-El proceso de cuantizacion si esta parcialmente documentado en los metadatos: se uso la version 2 del pipeline de quantize, conversion de tipo "hf" y cuantizacion del tensor de salida. Se ofrecen doce variantes, desde x-f16 (practicamente sin perdida) hasta Q2_K e IQ4_XS (cuantizaciones agresivas con perdida notable de fidelidad).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El sufijo "Abliterated" indica que el modelo base ha sido sometido a algún tipo de ajuste para eliminar comportamientos de rechazo, pero el proceso concreto no está documentado en la información proporcionada. Esta publicación es únicamente una conversión y cuantización del checkpoint original, no un entrenamiento nuevo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional presente es "conversational", lo que indica un ajuste orientado a dialogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el formato GGUF generado puede servirse a traves de infraestructuras de inferencia compatibles con la API de endpoints.
-- Ejecucion local en llama.cpp y derivados: al estar en GGUF, es compatible con llama.cpp, Ollama, LM Studio y servidores basados en llama-cpp-python.
-- Razonamiento y codigo: no disponible; no hay evidencia documentada de capacidades especificas mas alla de la conversacion.
-- Tool calling / function calling: no disponible.
+- Generación de texto conversacional: los tags incluyen `conversational`, lo que indica que el modelo está orientado a diálogo multi-turno.
+- Capacidades multimodales: la presencia de ficheros `mmproj` (proyección multimodal) en Q8_0 y f16 sugiere soporte de entrada de imágenes, aunque no se detalla el alcance.
+- Razonamiento y código: no confirmado explícitamente en la información disponible; la model card no lista tareas específicas.
+- Tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingües: el tag de idioma solo declara inglés; no se confirman otros idiomas.
+- Modo de razonamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Despliegue de chat local en estaciones de trabajo: con las variantes Q4_K_M o Q5_K_M, un modelo de ~26B puede ejecutarse en una GPU de consumo con 24 GB de VRAM o en configuraciones CPU+GPU con RAM suficiente, permitiendo un asistente conversacional privado sin dependencia de la nube.
-- Prototipado de aplicaciones conversacionales: la variante x-f16 o Q8_0 sirve para validar el comportamiento del modelo base antes de invertir en infraestructura, ya que preserva casi toda la fidelidad numerica del BF16 original.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye doce niveles distintos, lo que permite medir empiricamente la degradacion de calidad (perplejidad, coherencia en dialogos) entre Q2_K y Q8_0 sobre el mismo modelo, un caso de uso metodologico habitual en investigacion de eficiencia.
-- Experimentacion con modelos "abliterated": para equipos que investigan el efecto de la ablacion de pesos sobre el comportamiento de rechazo, esta distribucion facilita ejecutar el modelo en hardware modesto y comparar respuestas antes y despues de la modificacion.
-- Servicio de inferencia en CPU para entornos sin GPU: las cuantizaciones Q3_K_S y Q2_K reducen el peso a un rango manejable para servidores solo-CPU, adecuado para tareas de generacion de texto de baja latencia critica.
-- Base para fine-tuning ligero o evaluacion de seguridad: al disponer de pesos en GGUF y de un origen BF16 referenciado, se puede usar como punto de partida para auditorias de sesgo y contenido antes de integrarlo en productos.
+- Asistente conversacional local: al estar disponible en GGUF con cuantizaciones desde Q2_K (11 GB) hasta Q8_0 (27,9 GB), puede desplegarse en estaciones de trabajo con GPU de consumo para mantener conversaciones multi-turno sin depender de la nube.
+- Procesamiento de documentos con imágenes: el suplemento `mmproj` permite potencialmente tareas de descripción de imágenes o extracción de información visual combinada con texto, útil en digitalización de documentos.
+- Prototipado e investigación sobre arquitecturas MoE con bucles: al incluir pesos en BF16 y float32 además de GGUF, sirve para estudiar el comportamiento de un looped transformer MoE en entornos de investigación.
+- Despliegue en entornos con restricciones de memoria: las variantes Q3_K_S (12,7 GB) y IQ4_XS (14,9 GB) permiten ejecutar el modelo en GPUs de 16 GB, ampliando el acceso a hardware modesto.
+- Generación de texto creativo y role-play: el ajuste "Abliterated" sugiere menor tendencia al rechazo, lo que puede encajar en aplicaciones de escritura creativa o simulación de personajes, siempre con las cautelas éticas correspondientes.
+- Integración en pipelines de CI/CD o herramientas de desarrollo: la compatibilidad declarada con endpoints y el formato GGUF facilitan su incorporación en servidores de inferencia como llama.cpp u Ollama para tareas de generación de texto automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el peso de cada cuantizacion para ~26,1B parametros): x-f16 en torno a 52 GB; Q8_0 en torno a 28 GB; Q6_K en torno a 22 GB; Q5_K_M en torno a 19 GB; Q4_K_M en torno a 16 GB; Q3_K_M en torno a 13 GB; Q2_K en torno a 10 GB. Estas cifras son estimaciones por regla general de bits por parametro y deben verificarse con el tamano real de cada fichero del repo (27,9 GB en total para todas las variantes).
-- GPU recomendadas: para Q8_0 o x-f16, A100 80 GB o H100 80 GB; para Q5_K_M y Q4_K_M, RTX 4090 (24 GB), RTX 3090 (24 GB) o A6000 (48 GB); para Q3_K_M y Q2_K, GPU de 12-16 GB como RTX 4070 Ti o RTX 4080, o incluso RTX 3060 de 12 GB en configuraciones con offload parcial.
-- Cabe en GPU de consumo: si, en las variantes Q4_K_M y superiores con 24 GB de VRAM, y en Q3_K_M o Q2_K con 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; el tag "endpoints_compatible" apunta a despliegues via API.
-- Latencia y throughput: no disponibles; dependen del hardware, del nivel de cuantizacion y de la longitud de contexto, que tampoco se conoce.
+- VRAM estimada para inferencia: desde ~11 GB (Q2_K) hasta ~28 GB (Q8_0), pasando por ~16-18 GB (Q4_K_S / Q4_K_M) y ~24 GB (Q6_K).
+- GPU recomendadas: para Q8_0 se requiere una GPU de 32 GB o superior (A100 40 GB, H100, RTX A6000); para Q4_K_M basta una RTX 4090 (24 GB) o RTX 3090; para Q2_K/Q3_K_S puede caber en una RTX 4080 (16 GB).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4 o inferiores; en GPUs de 16 GB con Q2_K o Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio también incluye pesos BF16/float32 para transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base (familia Inkling) ni de benchmarks que permitan situarlo frente a alternativas de tamano comparable como Llama 3.1 8B, Mistral Small 24B o Qwen2.5 32B. La comparacion por parametros y contexto no puede realizarse sin datos de arquitectura y ventana de contexto.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-mini-BF16-3MPER0RR-Abliterated | ~26,07 B (MoE, looped) | no disponible | Apache 2.0 | GGUF, BF16, float32 | Esta ficha |
+| Modelos MoE de ~20-30 B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de alternativas directas en la información proporcionada |
+
+No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría; los datos de parámetros activos, contexto y rendimiento de alternativas no están confirmados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni ficha de licencia, ni idiomas declarados, ni contexto maximo; cualquier uso en produccion exige una evaluacion propia previa.
-- Licencia no disponible: sin licencia explicita no se puede asumir permiso para uso comercial; el modelo base y sus derivados deben tratarse como de uso incierto hasta confirmacion.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala y no cuantificado para este modelo concreto; no hay evaluaciones de fidelidad factual.
-- Degradacion por cuantizacion: las variantes Q2_K y Q3_K_S pueden degradar notablemente la coherencia y el razonamiento; para tareas sensibles se recomienda Q5_K_M o superior.
-- Origen "Abliterated": la modificacion de pesos para reducir rechazos puede aumentar la probabilidad de generar contenido danino o inapropiado, y no hay documentacion del metodo ni de sus efectos colaterales.
-- Cero adopcion verificable: 0 descargas y 0 likes en el momento de la consulta; no existe evidencia de la comunidad sobre su calidad o estabilidad.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Fecha de creacion futura en los metadatos (2026-11-26): conviene verificar la integridad y procedencia de los ficheros antes de confiar en ellos.
+- Sesgos conocidos: no documentados en la model card; al ser un ajuste "Abliterated", puede presentar una menor alineación de seguridad y mayor propensión a generar contenido sensible.
+- Riesgo de alucinación: no cuantificado; sin benchmarks ni evaluaciones publicadas, no es posible estimar su fiabilidad factual.
+- Limitaciones de contexto e idioma: la longitud de contexto no está especificada y el único idioma declarado es el inglés; el rendimiento en castellano es incierto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el proceso de "abliteration" pueden conllevar implicaciones éticas y legales que conviene revisar antes de producción.
+- Caveats para producción: la información pública es muy escasa (sin benchmarks, sin detalles de entrenamiento, sin parámetros activos), lo que dificulta evaluar su idoneidad; además, el repositorio es una recuantización de terceros, no la publicación oficial del autor original.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF
-- Modelo base referenciado: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF
+- Modelo base: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Inkling-2-mini-BF16-3MPER0RR-Abliterated-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF
+- README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

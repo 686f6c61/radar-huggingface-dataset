@@ -5,7 +5,7 @@
   "author": "linkf-64",
   "url": "https://huggingface.co/linkf-64/sentinel",
   "created_at": "2026-12-02T22:03:03.000Z",
-  "updated_at": "2026-12-04T00:18:12.000Z",
+  "updated_at": "2026-12-04T05:26:57.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "linkf-64/Project-Sentinel",
+  "renamed_at": "2026-12-04T08:55:10.551Z",
   "benchmarks": [],
   "sources": []
 }

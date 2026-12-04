@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-LV-GGUF es una adaptación local al letón del modelo base thinkingmachines/Inkling-2-Mini, un transformer con mezcla de expertos (MoE) de 26.070.385.152 parámetros totales. La ficha la publica el usuario svensziglevics en Hugging Face y distribuye los pesos en formato GGUF cuantizado Q4_K_M, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp u Ollama. El objetivo declarado es dotar al modelo base de capacidad nativa de razonamiento en letón, incluyendo una cadena de pensamiento (`<|content_thinking|>`) en ese idioma, algo que el modelo original no ofrecía de forma fiable.
+Inkling-2-Mini-LV es una adaptación especializada en letón del modelo base thinkingmachines/Inkling-2-Mini, un transformer con arquitectura MoE "looped" (con bucles recurrentes en capas) de 26.070.385.152 parámetros totales y entre 3.400 y 5.400 millones de parámetros activos por token. La adaptación, publicada por el usuario svensziglevics, se centra en pulir la gramática letona, eliminar calcos del inglés y forzar que el razonamiento interno (etiquetas think) se emita en letón en lugar de inglés. Este repositorio contiene únicamente los pesos cuantizados en formato GGUF para su uso con llama.cpp y Ollama.
 
-La adaptación se construyó con QLoRA de 4 bits sobre los 128 expertos enrutados y las proyecciones de atención (405 millones de parámetros entrenables con r=16 y rsLoRA), seguida de una segunda etapa de GRPO en política con anclaje KL SDFT. El resultado exportado es el checkpoint de la etapa 2, que según la model card mejora de forma sustancial las métricas en letón respecto al modelo base (por ejemplo, belebele lvs_Latn pasa del 0,0 % al 86,7 % en una sonda de 15 ítems). Es relevante ahora porque cubre un hueco poco atendido: modelos abiertos con razonamiento y conversación de calidad en una lengua de bajos recursos como el letón, y lo hace con licencia Apache 2.0 y pesos GGUF listos para desplegar en local.
+El modelo resuelve un problema concreto: el modelo base, pese a su capacidad multilingüe, tiende a producir trazas de razonamiento en inglés incluso cuando se le pide responder en letón, lo que degrada la coherencia lingüística y rompe flujos conversacionales. La adaptación LV v2.2 corrige esto con un ajuste fino supervisado (probablemente con LoRA, dado que existe un repositorio de adaptadores separado) sobre un dataset propio de letón. Los resultados reportados por el autor muestran una mejora del 7,9 % al 100 % en "pureza de pensamiento en letón" y del 41,2 % al 100 % en tasa de finalización del bloque de razonamiento a 320 tokens.
 
-El repositorio ocupa 18,1 GB y contiene los pesos cuantizados junto con un Modelfile para Ollama. La información pública disponible es escasa: no hay datos de pipeline, no se detalla la longitud de contexto nativa del modelo base y las cifras de benchmarks proceden de sondas pequeñas (6 a 15 ítems), por lo que deben interpretarse como indicios y no como evaluaciones robustas.
+Es relevante ahora porque demuestra un patrón replicable: adaptar un MoE grande (26B) a un idioma de bajos recursos mediante ajuste fino ligero y publicar cuantizaciones GGUF que caben en estaciones de trabajo de 16-32 GB de RAM. El repo ocupa 123,7 GB e incluye las cuantizaciones Q3_K_M, Q4_K_M, Q8_0 y un proyector multimodal BF16.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) "looped-transformer" según la model card; detalles internos no disponibles |
-| Parametros totales | 26.070.385.152 |
-| Parametros activos | Aproximadamente 3,4–5,4 mil millones según la model card (no confirmado de forma independiente) |
-| Longitud de contexto | No disponible de forma nativa; el ejemplo de llama.cpp usa `-c 32768` |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada en este repositorio) |
-| Idiomas soportados | Letón (lv) e inglés (en) |
+| Arquitectura | Transformer MoE "looped" (con bucles recurrentes), derivado de thinkingmachines/Inkling-2-Mini |
+| Parámetros totales | 26.070.385.152 (26,07 B) |
+| Parámetros activos | ~3,4-5,4 B por token (MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q3_K_M, Q4_K_M, Q8_0, BF16 (proyector multimodal mmproj) |
+| Idiomas soportados | lv (letón), en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base se distribuye en safetensors) |
+| Formato de pesos | GGUF (safetensors en el repo base y en el repo full-size) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos descrito en la model card como "looped-transformer MoE" de 26,4 mil millones de parámetros totales y entre 3,4 y 5,4 mil millones activos. La adaptación no modifica la arquitectura: se aplica QLoRA de 4 bits con Unsloth sobre las proyecciones de atención y los 128 expertos enrutados, con rango 16, rsLoRA y 405 millones de parámetros entrenables, preservando las compuertas de mensaje en 16 bits. Los datos de adaptación provienen del dataset `svensziglevics/inkling-lv-dataset`, que mezcla el corpus de traducción `TildeAI/TildeOpen-MT-Euro-mix`, destilación de instrucciones de TildeOpen-30B, QA sobre Wikipedia en letón, razonamiento en letón y chat coloquial, con una porción de replay en inglés y código (FineTome).
+El modelo hereda la arquitectura del Inkling-2-Mini de Thinking Machines: un transformer de mezcla de expertos (MoE) con bucles recurrentes que reutilizan bloques de capas varias veces, lo que permite aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Con 26,07 B totales y solo ~3,4-5,4 B activos, el coste computacional por token se mantiene bajo, aunque el peso en memoria es el de un modelo de 26B.
 
-El entrenamiento se realizó en dos etapas: una SFT con `train_on_responses_only` para enseñar el formato nativo de pensamiento en letón (`<|content_thinking|>`), y una segunda etapa de GRPO en política con anclaje KL SDFT para estabilizar y afinar el razonamiento. La model card advierte que la cadena de pensamiento en letón es más verbosa que en inglés (aproximadamente 300–600 tokens), por lo que recomienda `max_new_tokens >= 768` cuando se activa el modo razonamiento, o bien `reasoning_effort="none"` para respuestas directas.
+El ajuste fino de la variante LV se realizó sobre un dataset propio (svensziglevics/inkling-lv-dataset) orientado a gramática, estilo conciso y razonamiento en letón. No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO; la model card solo menciona "grammatically polished, concise Latvian-thinking adaptation". Se publican adaptadores LoRA por separado, lo que sugiere que el ajuste se hizo con PEFT. La innovación destacable es el control del idioma del bloque de razonamiento (etiquetas think), forzado al letón mediante el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional en letón e inglés, con registro coloquial y formal.
-- Razonamiento con cadena de pensamiento nativa en letón mediante el canal `<|content_thinking|>` y salida final en `<|content_text|>`.
-- Respuesta directa sin razonamiento cuando se desactiva el modo thinking (`reasoning_effort="none"`).
-- Comprensión lectora y QA en letón, incluyendo conocimiento sobre cultura y geografía letonas.
-- Razonamiento de sentido común en letón (evaluado con copa-lv).
-- Capacidad de código y respuesta en inglés preservada mediante replay de datos en inglés.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el repositorio).
-- Soporte de ejecución local mediante llama.cpp y Ollama.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generación de texto conversacional en letón e inglés con gramática pulida y estilo conciso.
+- Razonamiento interno (thinking mode) emitido en letón, con etiquetas think propias del modelo base (`<|content_thinking|>`, `<|content_text|>`).
+- Comprensión lectora multilingüe (evaluado en belebele lvs_Latn con 92 % de acierto).
+- Razonamiento causal en letón (evaluado en copa-lv con 92 %).
+- Capacidad de código y respuesta en inglés mantenida (sanity check de 10 ítems al 100 %).
+- Soporte multimodal opcional mediante el proyector BF16 mmproj (visión), aunque no se detallan las capacidades visuales concretas.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en letón para atención al cliente: el modelo mantiene diálogos multi-turno en lengua letona con registro coloquial, adecuado para entornos locales donde los modelos multilingües grandes rinden peor en esta lengua.
-- Razonamiento y explicación educativa en letón: gracias a la cadena de pensamiento nativa, puede desglosar problemas paso a paso para estudiantes letonohablantes, con la precaución de reservar al menos 768 tokens de generación.
-- QA sobre contenido enciclopédico letón: el ajuste incluye datos de Wikipedia en letón, por lo que es útil para responder preguntas sobre historia, geografía y cultura de Letonia (por ejemplo, los cuatro distritos culturales históricos).
-- Despliegue local en estaciones de trabajo sin GPU de datacenter: al estar en GGUF Q4_K_M, puede ejecutarse con llama.cpp u Ollama en equipos de gama alta de consumo, útil para prototipos y demos offline.
-- Traducción y adaptación de contenido entre letón e inglés: la mezcla de datos de traducción Tilde sugiere utilidad para tareas de traducción asistida, aunque no se han publicado métricas específicas de traducción.
-- Generación de texto y código en inglés como uso secundario: el replay en inglés y código mantiene una sanity check del 100 % en una sonda de 10 ítems, lo que permite usarlo en tareas bilingües básicas.
-- Investigación sobre adaptación de lenguas de bajos recursos: el repositorio documenta el pipeline completo (LoRA sin regret, QLoRA de 4 bits sobre MoE, GRPO con anclaje KL), lo que lo convierte en referencia reproducible para otros idiomas.
+- Asistentes conversacionales en letón: el modelo mantiene el razonamiento y la respuesta en el mismo idioma, lo que evita mezclas con inglés en conversaciones multi-turno y mejora la percepción de calidad para usuarios letones.
+- Atención al cliente automatizada en letón: con Q4_K_M (16,3 GiB) se puede desplegar en una estación de trabajo con 32 GB de RAM y servir respuestas gramaticalmente correctas sin depender de la nube.
+- Generación de contenido editorial en letón: redacción de artículos, resúmenes y descripciones con estilo conciso, aprovechando la mejora en gramática y eliminación de calcos.
+- Traducción asistida inglés-letón: el modelo mantiene competencia en ambos idiomas y puede usarse para borradores de traducción que luego revise un humano.
+- Educación y tutoría en letón: explicaciones de conceptos con razonamiento visible en letón, útil para materiales didácticos o asistentes de estudio.
+- Procesamiento de documentos letones con componente visual: usando el proyector mmproj BF16 se pueden abordar tareas de OCR o descripción de imágenes con salida en letón (capacidades visuales no detalladas).
+- Despliegue local en entornos con requisitos de privacidad: al ejecutarse con Ollama o llama.cpp en hardware propio, los datos no salen de la infraestructura del usuario.
+- Evaluación comparativa de adaptaciones lingüísticas: sirve como referencia para investigar cómo el ajuste fino ligero afecta al comportamiento de razonamiento de un MoE grande.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados proceden de la model card y se basan en sondas muy pequeñas (6 a 15 ítems), por lo que tienen valor indicativo, no concluyente.
+Resultados reportados por el autor (modelo base vs. adaptación LV v2.2):
 
-| Metrica | Base Inkling-2-Mini | Stage 1 SFT (LoRA) | Stage 2 GRPO+SDFT (exportado) |
-|---|---|---|---|
-| facebook/belebele (lvs_Latn, 15 items) | 0,0 % | 80,0 % | 86,7 % |
-| AiLab-IMCS-UL/copa-lv (15 items) | 33,3 % | 73,3 % | 80,0 % |
-| Pureza de pensamiento en letón (`<\|content_thinking\|>`) | 7,9 % | 100,0 % | 100,0 % (sonda de 6 ítems) |
-| Sanity check inglés/código (10 items) | 100,0 % | 90,0 % | 100,0 % |
+| Métrica | Base Inkling-2-Mini | Latvian LV v2.2 |
+|---|---:|---:|
+| belebele (lvs_Latn, 50 ítems) | 94,0 %* | 92,0 % |
+| copa-lv (50 ítems) | 88,0 %* | 92,0 % |
+| Suite de gramática y calcos en letón (15 ítems) | 73,3 %* | 80,0 % |
+| Pureza de pensamiento en letón (etiquetas think) | 7,9 % | 100,0 % |
+| Tasa de finalización del razonamiento (@ 320 tokens) | 41,2 % | 100,0 % |
+| Precisión en datos sobre Letonia (latvia_facts_50) | 67,7 % | 48,5 % |
+| Sanity check inglés/código (10 ítems) | 100,0 % | 100,0 % |
+
+*El modelo base se evaluó con prefijo `<|message_model|><|content_text|>` porque de lo contrario emitía razonamiento en inglés incluso con effort="none".
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 18,1 GB en Q4_K_M, por lo que se necesita aproximadamente esa cantidad de memoria (o memoria unificada) más overhead de contexto; con contexto de 32 768 tokens el consumo adicional de KV cache puede ser considerable.
-- GPU recomendadas: no hay datos oficiales; por tamaño, una RTX 4090 (24 GB) o una RTX 3090 (24 GB) deberían poder cargar el modelo en Q4_K_M, y para mayor margen de contexto se recomienda A100 40/80 GB o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 24 GB con Q4_K_M y contexto moderado; en tarjetas de 16 GB requeriría cuantizaciones más agresivas no publicadas en este repositorio.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (incluye Modelfile), y en principio cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints alojados.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM/RAM estimada para inferencia:
+  - Q3_K_M: 12,781 GiB (cabe en 16 GB de RAM).
+  - Q4_K_M: 16,278 GiB (recomendado para estación de trabajo, ~32 GB de RAM).
+  - Q8_0: 25,909 GiB (casi sin pérdida, requiere ~32 GB de RAM o más).
+  - Proyector multimodal BF16: 0,598 GiB adicional.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 (24 GB) puede alojar Q4_K_M completo en VRAM; Q8_0 requiere GPU de 32 GB o más (A100 40 GB, H100, RTX 5090 si disponible). Para Q3_K_M basta una GPU de 16 GB o CPU con 16 GB de RAM.
+- Cabe en GPU de consumo: sí, Q3_K_M y Q4_K_M en RTX 4090, RTX 4080 (16 GB, solo Q3_K_M), y en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp, Ollama (con Modelfile incluido), y cualquier runtime compatible con GGUF. No se menciona soporte de vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada, por lo que la comparación se limita a características estructurales.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini-LV (este) | 26,07 B | ~3,4-5,4 B | no disponible | Apache 2.0 | GGUF, safetensors, LoRA | Especializado en letón |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4 B | ~3,4-5,4 B | no disponible | Apache 2.0 (según repo) | safetensors | Multilingüe, razonamiento en inglés |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparación en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-LV (este) | 26,07 B totales, ~3,4–5,4 B activos | No disponible (ejemplo con 32 768) | lv, en | Apache 2.0 | GGUF Q4_K_M |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 B totales, ~3,4–5,4 B activos | No disponible | No detallado | Apache 2.0 (según este repo) | Safetensors |
-| Alternativas de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información suficiente para comparar con modelos de la misma categoría (MoE de ~26B especializados en idiomas bálticos) más allá del modelo base.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados se basan en sondas de 6 a 15 ítems, insuficientes para estimar el rendimiento real; no deben citarse como evidencia sólida.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por el ajuste fino sobre un corpus limitado y por la cadena de pensamiento larga, que puede derivar en razonamientos plausibles pero incorrectos.
-- El alcance idiomático está restringido a letón e inglés; el rendimiento en castellano u otras lenguas no está documentado y probablemente sea deficiente.
-- La cadena de pensamiento en letón consume 300–600 tokens de media; con presupuestos de generación bajos el modelo puede no cerrar el bloque de pensamiento y producir salidas truncadas.
-- Solo se publica una cuantización (Q4_K_M); no hay versiones de mayor precisión ni alternativas para hardware con menos memoria.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de origen (Tilde, Wikipedia, etc.) pueden imponer condiciones adicionales que conviene verificar antes de un despliegue en producción.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validación comunitaria ni auditoría externa.
-- No se documentan sesgos específicos, pero la mezcla de datos (traducción automática, destilación y Wikipedia) puede introducir sesgos de dominio y de estilo.
-- No hay soporte documentado de tool calling ni de flujos agénticos, lo que limita su uso en pipelines automatizados complejos.
+- La precisión en datos sobre Letonia cae del 67,7 % (base) al 48,5 % (LV) en la sonda latvia_facts_50: el ajuste fino mejora la forma pero puede degradar el conocimiento factual. Riesgo de alucinación en preguntas factuales sobre Letonia.
+- El modelo base ya mostraba un 94 % en belebele frente al 92 % de la adaptación: la especialización puede implicar una ligera pérdida en comprensión lectora.
+- Solo se declaran los idiomas lv y en; el rendimiento en otros idiomas no está evaluado y probablemente sea pobre.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en contextos largos.
+- Los benchmarks reportados son de conjuntos pequeños (10-50 ítems) y autoevaluados por el autor; no son comparables con evaluaciones estándar.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos deben verificarse por separado para cumplir sus términos.
+- El tamaño del repo (123,7 GB) y de los pesos Q8_0 (25,9 GiB) exigen hardware considerable; en producción con alto throughput puede no ser competitivo frente a modelos más pequeños.
+- No hay información sobre tool calling, agentes ni seguridad/alineación en la model card.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/svensziglevics/Inkling-2-Mini-LV-GGUF
+- Pesos full-size 16-bit: https://huggingface.co/svensziglevics/Inkling-2-Mini-LV
+- Adaptadores LoRA: https://huggingface.co/svensziglevics/Inkling-2-Mini-LV-LoRA
+- Dataset: https://huggingface.co/datasets/svensziglevics/inkling-lv-dataset
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Adaptador LoRA (etapa 2): https://huggingface.co/svensziglevics/Inkling-2-Mini-LV-LoRA/tree/main/stage2-grpo-lv-think
-- Dataset de adaptación: https://huggingface.co/datasets/svensziglevics/inkling-lv-dataset
-- Corpus de traducción Tilde: https://huggingface.co/datasets/TildeAI/TildeOpen-MT-Euro-mix
-- Modelo de destilación TildeOpen-30B: https://huggingface.co/martinsu/tildeopen-30b-mu-instruct
-- QA de Wikipedia en letón: https://huggingface.co/datasets/martinsu/latvian-wikipedia-qa-gemma3
-- Dataset de razonamiento en letón: https://huggingface.co/datasets/TitleOS/latvian_glaiveai_reasoning-v1_5k_subset
-- Benchmark belebele: https://huggingface.co/datasets/facebook/belebele
-- Benchmark copa-lv: https://huggingface.co/datasets/AiLab-IMCS-UL/copa-lv

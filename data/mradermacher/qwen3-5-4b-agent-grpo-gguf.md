@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`mradermacher/Qwen3.5-4B-agent-grpo-GGUF` es una publicacion de cuantizaciones GGUF estaticas del modelo `sirCamp/Qwen3.5-4B-agent-grpo`, un ajuste fino orientado a agentes y tool calling sobre la familia Qwen3.5-4B. El autor original del ajuste es sirCamp; mradermacher actua unicamente como cuantizador, generando los ficheros GGUF para su uso en llama.cpp y entornos compatibles. La licencia declarada es Apache 2.0, heredada del modelo base Qwen3.5-4B.
+Qwen3.5-4B-agent-grpo-GGUF es la versión cuantizada en formato GGUF del modelo sirCamp/Qwen3.5-4B-agent-grpo, un ajuste fino de Qwen3.5-4B orientado específicamente a tareas de agente, tool calling y function calling. El modelo original parte de la familia Qwen3.5 de Alibaba (4.326.350.848 parámetros totales según safetensors) y ha sido entrenado con aprendizaje por refuerzo mediante GRPO (Group Relative Policy Optimization) para mejorar su comportamiento en entornos agénticos. Esta versión GGUF la publica mradermacher, un conocido cuantizador de la comunidad, y facilita su despliegue en llama.cpp, Ollama y otros runtimes compatibles con GGUF.
 
-El modelo esta especializado en comportamiento agentico: llamada a herramientas, function calling y razonamiento multi-paso, entrenado mediante GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo. Esto lo hace relevante para pipelines de agentes ligeros que necesitan ejecutarse en hardware modesto, ya que el tamano reducido del modelo base (etiquetado como 4B) permite despliegue en GPU de consumo.
+La relevancia de esta ficha radica en que combina dos tendencias actuales: por un lado, el interés por modelos pequeños (4B) con capacidades agénticas sólidas, que caben en hardware de consumo; por otro, el uso de RL (GRPO) para especializar modelos base en tareas de razonamiento multi-paso e invocación de herramientas. El resultado es un modelo de licencia Apache 2.0, con pesos en múltiples cuantizaciones (desde Q2_K de 2,1 GB hasta f16 de 8,8 GB), pensado para integraciones en pipelines de agentes y asistentes con tool calling.
 
-No obstante, hay que senalar una discrepancia importante: la model card del repositorio GGUF no incluye informacion tecnica detallada sobre arquitectura, datos de entrenamiento, benchmarks ni contexto. Ademas, el dato de parametros en safetensors del repositorio (333.514.240, es decir, ~333M) no concuerda con el nombre del modelo (4B), lo que sugiere que el campo de metadatos puede referirse a un componente parcial o estar mal reportado. Esta ficha refleja esa ambiguedad de forma explicita.
+El repositorio incluye además suplementos multimodales (mmproj en Q8_0 y f16), lo que sugiere que el modelo base conserva capacidades de visión heredadas de Qwen3.5-4B, aunque la model card no detalla su funcionamiento. La información disponible sobre arquitectura interna, contexto y datos de entrenamiento es limitada, por lo que varios apartados de esta ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B); detalles no disponibles |
-| Parametros totales | No disponible de forma fiable: el nombre indica 4B, pero safetensors reporta 333.514.240 (~333M); discrepancia sin resolver |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Arquitectura | Transformer (heredada de Qwen3.5-4B; detalles internos no disponibles) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `sirCamp/Qwen3.5-4B-agent-grpo` es un ajuste de Qwen3.5-4B entrenado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que optimiza politicas comparando grupos de respuestas generadas. El objetivo declarado es mejorar el comportamiento agentico: tool calling, function calling y razonamiento multi-paso. Los tags del repositorio (`agent`, `tool-calling`, `function-calling`, `reinforcement-learning`, `grpo`) confirman este enfoque.
+El modelo original sirCamp/Qwen3.5-4B-agent-grpo se construye sobre Qwen3.5-4B, un transformer de 4.326.350.848 parámetros. El ajuste se realiza mediante GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo que compara grupos de respuestas generadas para una misma instrucción y optimiza la política sin necesidad de un modelo crítico separado. Este enfoque se ha popularizado para entrenar razonamiento y comportamiento agéntico en modelos pequeños, y aquí se aplica específicamente a tareas de agente, tool calling y function calling, tal como indican las etiquetas del repositorio.
 
-La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados, ni si hubo fases adicionales de SFT o DPO. Tampoco se especifican innovaciones arquitectonicas propias. El repositorio GGUF es una conversion estatica (convert_type: hf, output_tensor_quantised: 1) sin cuantizaciones ponderadas por imatrix en el momento de la publicacion. La presencia de ficheros `mmproj` sugiere que el modelo base incorpora capacidades multimodales (vision), aunque la model card no lo documenta explicitamente.
+La model card no proporciona detalles sobre el volumen de tokens de entrenamiento, la composición del dataset de RL ni si hubo fases previas de SFT o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La presencia de archivos mmproj sugiere que el modelo base conserva un codificador multimodal (visión), pero no se detalla cómo afecta esto al comportamiento agéntico ni si el ajuste GRPO preserva dichas capacidades. Esta versión GGUF es una cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) generada por mradermacher a partir de los pesos originales; existe además una variante con cuantizaciones ponderadas/imatrix en el repositorio Qwen3.5-4B-agent-grpo-i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Tool calling y function calling, reforzados mediante entrenamiento con RL (GRPO).
-- Comportamiento agentico y razonamiento multi-paso orientado a la ejecucion de tareas.
-- Capacidades multimodales probables: el repositorio incluye ficheros `mmproj` (suplemento multimodal para llama.cpp), lo que indica soporte de entrada de imagenes, aunque no se detalla en la model card.
-- Despliegue en llama.cpp y entornos compatibles con GGUF (Ollama, LM Studio, etc.).
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags).
+- Generación de texto conversacional en inglés, con soporte de diálogo multi-turno (tag conversational).
+- Tool calling y function calling: el ajuste GRPO está orientado a invocar herramientas externas de forma estructurada.
+- Comportamiento agéntico: razonamiento multi-paso y planificación de acciones, según las etiquetas agent y reinforcement-learning.
+- Integración con endpoints compatibles (tag endpoints_compatible), lo que facilita su uso en servidores tipo OpenAI API.
+- Posible soporte multimodal (visión) heredado del modelo base, evidenciado por los archivos mmproj incluidos, aunque no documentado en la model card.
+- Capacidades multilingües limitadas: el repositorio declara únicamente inglés.
+- No se documentan capacidades específicas de matemáticas, código o modo thinking más allá de lo que herede de Qwen3.5-4B.
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas: el ajuste GRPO sobre tool calling permite construir agentes que invocan APIs y funciones externas de forma fiable en flujos de trabajo acotados, con un modelo lo bastante pequeno para ejecutarse en local.
-- Asistentes de linea de comandos: integracion en herramientas CLI que requieren function calling para ejecutar comandos, leer ficheros o consultar servicios, aprovechando el formato GGUF para despliegue en estaciones de trabajo sin GPU dedicada.
-- Orquestacion de pipelines ligeros: uso como modelo "router" o planificador que decide que herramienta invocar en un sistema multi-agente, donde el coste por inferencia importa mas que la profundidad de razonamiento.
-- Prototipado de agentes en local: gracias a las cuantizaciones Q4_K_M y Q5_K_M, es posible iterar sobre disenos de agentes en una GPU de consumo antes de escalar a modelos mayores.
-- Extraccion estructurada de datos via function calling: el modelo puede invocarse para rellenar esquemas JSON a partir de texto de entrada en pipelines de procesamiento documental.
-- Evaluacion de tecnicas de RL para agentes: util como referencia reproducible para investigadores que estudian el efecto de GRPO en el comportamiento de tool calling en modelos pequenos.
+- Agentes de automatización de tareas: el modelo puede recibir una instrucción, planificar pasos y emitir llamadas a funciones (APIs, scripts, herramientas internas) gracias a su entrenamiento GRPO en tool calling; encaja en orquestadores tipo LangChain o LlamaIndex.
+- Asistentes de soporte técnico con acceso a herramientas: integrado en un backend con function calling, puede consultar bases de conocimiento, abrir tickets o escalar casos, manteniendo conversaciones multi-turno en inglés.
+- Pipelines de CI/CD con agentes de código: desplegado vía llama.cpp u Ollama, puede actuar como agente que invoca herramientas de build, tests o linters en flujos automatizados, siempre que se validen sus salidas.
+- Prototipado rápido en hardware de consumo: con cuantizaciones Q4_K_M (2,9 GB) o Q5_K_M (3,3 GB) cabe en GPUs de 8 GB o incluso en CPU, lo que permite experimentar con agentes locales sin infraestructura cloud.
+- Evaluación de investigación en RL para agentes: útil como punto de partida para estudiar cómo GRPO afecta al comportamiento agéntico en modelos de 4B, comparando con el base Qwen3.5-4B.
+- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales internos o distribuidos, siempre citando la licencia original de Qwen.
+- Enrutamiento de herramientas en asistentes de voz o chat: por su tamaño reducido, puede ejecutarse con baja latencia en el borde (edge) para decidir qué herramienta invocar antes de delegar en un modelo mayor.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: dependera del tamano real del modelo. Si se confirma el tamano de 4B, las cuantizaciones Q4_K_M ocuparian aproximadamente 2,5-3 GB y Q8_0 en torno a 4,5-5 GB. Si el modelo real fuese de ~333M parametros (segun safetensors), las cuantizaciones serian mucho menores (del orden de cientos de MB). No es posible dar cifras definitivas sin resolver la discrepancia.
-- GPU recomendadas: para un modelo de 4B, una RTX 3060 (12 GB) o superior es suficiente en cuantizaciones Q4-Q8; para ~333M, cualquier GPU con 4 GB o incluso CPU.
-- GPU de consumo: si, cabe en GPU de consumo en practicamente todas las cuantizaciones disponibles.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Los ficheros `mmproj` permiten habilitar entrada multimodal en llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,1 GB; Q3_K_M ~2,5 GB; IQ4_XS ~2,7 GB; Q4_K_M ~2,9 GB; Q5_K_M ~3,3 GB; Q6_K ~3,7 GB; Q8_0 ~4,7 GB; f16 ~8,8 GB. Añadir 1-2 GB adicionales para KV cache y contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100/H100 no son necesarias para este tamaño, salvo despliegues con alto throughput.
+- Cabe en GPU de consumo: sí, desde GPUs de 6-8 GB con Q4_K_M o inferiores; también en CPU con llama.cpp (Q4_K_S o Q4_K_M recomendados por el autor).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, servidores compatibles con endpoints OpenAI (tag endpoints_compatible); vLLM y TGI requerirían convertir a safetensors o usar el modelo base.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y la cuantización. En una RTX 4090 con Q4_K_M se espera un throughput alto para 4B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-agent-grpo (este, cuantizado) | 4B (segun nombre) / discrepancia con safetensors | No disponible | Agentes, tool calling, GRPO | Apache 2.0 | GGUF |
-| Qwen3.5-4B (base) | 4B | No disponible | Modelo generalista | Apache 2.0 | Safetensors, GGUF |
-| Alternativas de agentes ligeros | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.5-4B-agent-grpo (este, GGUF) | 4,33B | no disponible | Agente/tool calling con GRPO | Apache 2.0 | GGUF en HF |
+| Qwen3.5-4B (base) | ~4B | no disponible | Modelo generalista | Apache 2.0 | safetensors en HF |
+| sirCamp/Qwen3.5-4B-agent-grpo | 4,33B | no disponible | Agente/tool calling con GRPO | Apache 2.0 | safetensors en HF |
+| mradermacher/Qwen3.5-4B-agent-grpo-i1-GGUF | 4,33B | no disponible | Variante imatrix del mismo modelo | Apache 2.0 | GGUF en HF |
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No se dispone de datos de benchmarks para comparar rendimiento con alternativas de otros autores; la comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica 4B pero safetensors reporta ~333M; verificar el tamano real antes de planificar el despliegue.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea limitado.
-- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni tareas agenticas, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; el ajuste con RL no elimina este riesgo, especialmente en llamadas a funciones con parametros inventados.
-- Cuantizaciones estaticas: no hay versiones ponderadas por imatrix, lo que puede reducir la calidad en cuantizaciones bajas (Q2_K, Q3_K_S) frente a alternativas ponderadas.
-- Model card escasa: el autor del GGUF no documenta el modelo base; la informacion sobre entrenamiento, contexto y datos procede solo de los tags.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene verificar la licencia del modelo base original de Qwen por si hubiera terminos adicionales.
-- Capacidad multimodal no documentada: la presencia de `mmproj` sugiere vision, pero no hay confirmacion oficial ni instrucciones de uso.
+- Idiomas: el repositorio declara únicamente inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Sesgos: no documentados; al heredar de Qwen3.5-4B, puede reproducir sesgos presentes en los datos de entrenamiento del modelo base.
+- Alucinación: riesgo inherente a modelos de 4B, especialmente en tool calling, donde puede inventar nombres de funciones o argumentos; requiere validación estricta de esquemas.
+- Contexto: no se especifica la longitud de ventana; no asumir contextos largos sin verificación empírica.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.5-4B (enlazada en la model card) por si impone condiciones adicionales.
+- Cuantizaciones bajas (Q2_K, Q3_K_S) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general.
+- El ajuste GRPO puede sobreespecializar el modelo en tareas agénticas, reduciendo su calidad en generación libre o conversación general.
+- Los archivos mmproj indican multimodalidad, pero no hay documentación sobre su uso ni sobre la calidad de la visión tras el ajuste.
+- Repositorio con muy pocas descargas y likes (1552 descargas, 1 like en el momento de la consulta): ecosistema limitado y poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-4B-agent-grpo-GGUF
-- Modelo base: https://huggingface.co/sirCamp/Qwen3.5-4B-agent-grpo
-- Modelo Qwen3.5-4B original: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen3.5-4B-agent-grpo-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Hugging Face (este repositorio): https://huggingface.co/mradermacher/Qwen3.5-4B-agent-grpo-GGUF
+- Modelo base original: https://huggingface.co/sirCamp/Qwen3.5-4B-agent-grpo
+- Variante imatrix: https://huggingface.co/mradermacher/Qwen3.5-4B-agent-grpo-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Qwen3.5-4B-agent-grpo-GGUF
+- Licencia del modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

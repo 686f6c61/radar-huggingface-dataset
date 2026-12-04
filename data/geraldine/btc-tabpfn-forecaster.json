@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Geraldine/btc-tabpfn-forecaster",
+  "slug": "geraldine-btc-tabpfn-forecaster",
+  "author": "Geraldine",
+  "url": "https://huggingface.co/Geraldine/btc-tabpfn-forecaster",
+  "created_at": "2026-12-04T11:43:50.000Z",
+  "updated_at": "2026-12-04T11:45:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "tabpfn",
+  "languages": [],
+  "tags": [
+    "tabpfn",
+    "ml-intern",
+    "time-series-forecasting",
+    "bitcoin",
+    "zero-shot",
+    "arxiv:2501.02945",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Prénom Géraldine (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/geraldine/prenom-4313",
+      "snippet": "SVP : ne mettez plus d'accent sur les Geraldine GB il n'y en a un qu'en français idem pour moi, toujours la seule de la classe, du …Read more"
+    },
+    {
+      "title": "Géraldine — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine",
+      "snippet": "Geraldine Branagan, chanteuse irlandaise connue sous le nom de Géraldine. Géraldine Gogly, chanteuse française connue sous le …Read more"
+    },
+    {
+      "title": "Prénom Géraldine : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/geraldine-41477",
+      "snippet": "Prénoms similaires à Géraldine Prénoms dérivés Guerline Grace-divine Geraldina Gratienne Prénoms composés Marie-geraldine"
+    },
+    {
+      "title": "Recettes françaises faciles et modernes | La Cuisine de Géraldine",
+      "url": "https://lacuisinedegeraldine.fr/",
+      "snippet": "C'est Géraldine ! Je te montre les classiques de la cuisine française pas à pas et des recettes faciles et de saison pour tous les jours."
+    },
+    {
+      "title": "Géraldine Maillet — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine_Maillet",
+      "snippet": "« \"Il est a gerber\" : Geraldine Maillet dezingue Jean-Luc Melenchon suite à ses propos sur les attaques en Israël [archive] », sur …Read more"
+    }
+  ]
+}

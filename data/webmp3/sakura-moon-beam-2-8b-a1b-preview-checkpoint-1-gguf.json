@@ -5,7 +5,7 @@
   "author": "webmp3",
   "url": "https://huggingface.co/webmp3/Sakura-Moon-Beam-2-8B-A1B-Preview-Checkpoint-1-GGUF",
   "created_at": "2026-12-02T09:10:18.000Z",
-  "updated_at": "2026-12-02T09:30:12.000Z",
+  "updated_at": "2026-12-03T17:58:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 1387,
   "trending_score": 0,
   "parameters": 7893392800,

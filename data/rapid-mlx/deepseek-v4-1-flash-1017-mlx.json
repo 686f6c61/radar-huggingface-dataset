@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rapid Tools",
-      "url": "https://www.rapid.com/fr-fr/",
-      "snippet": "Rapid Tools are specialists in fastening tools for professional and do-it-yourself applications, when building, renovating or decorating."
-    },
-    {
-      "title": "RAPID (Régime d’APpui à l’Innovation Duale) - Ministère des Armées",
-      "url": "https://www.defense.gouv.fr/aid/deposez-votre-projet/rapid-regime-dappui-linnovation-duale",
-      "snippet": "Mis en œuvre par l’Agence de l’innovation de défense (AID), RAPID est un dispositif de subvention de projets d’innovation duale …"
-    },
-    {
-      "title": "RAPID | English meaning - Cambridge Dictionary",
-      "url": "https://dictionary.cambridge.org/dictionary/english/rapid",
-      "snippet": "The 1990s were a period of rapid change / growth. I was startled by a rapid movement to my left. His response to the accusation was …"
-    },
-    {
-      "title": "UK electronic components distributor | Rapid Electronics",
-      "url": "https://www.rapidonline.com/",
-      "snippet": "Order electronic components, parts, cables, connectors and tools today from Rapid, leading UK supplier of electronic parts. Fast …"
-    },
-    {
-      "title": "MyRapid",
-      "url": "https://my.rapidglobal.com/dashboard/sign-in-types",
-      "snippet": "Welcome to MyRapid Portal Log in to continue EMAIL ADDRESS OR MOBILE *"
-    }
-  ]
+  "sources": []
 }

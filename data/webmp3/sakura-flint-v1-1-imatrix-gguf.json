@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "webmp3/Sakura-Flint-v1.1-imatrix-GGUF",
+  "slug": "webmp3-sakura-flint-v1-1-imatrix-gguf",
+  "author": "webmp3",
+  "url": "https://huggingface.co/webmp3/Sakura-Flint-v1.1-imatrix-GGUF",
+  "created_at": "2026-12-03T20:53:24.000Z",
+  "updated_at": "2026-12-04T02:20:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "quantization",
+    "sakura",
+    "imatrix",
+    "en",
+    "zh",
+    "base_model:RecursiveSI/flint-v1.1",
+    "base_model:quantized:RecursiveSI/flint-v1.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 39785287456,
+  "parameters_human": "39.79B",
+  "storage_bytes": 86231726336,
+  "storage_human": "86.2 GB",
+  "context_length": 262144,
+  "base_model": "RecursiveSI/flint-v1.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Dualmind-Qwen-1.7B-Thinking es un ajuste fino por supervisión (SFT) del modelo Qwen3-1.7B, desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division), que destila trazas de razonamiento extendido de Claude Opus 4.6 en un modelo compacto de aproximadamente 2.030 millones de parámetros. El objetivo es transferir a un modelo pequeno los patrones de deliberacion de un modelo frontera: backtracking, autocorreccion, navegacion de incertidumbre y sintesis entre enfoques alternativos, en lugar de la completacion de patrones mecanica que suele producir el SFT sobre datos sinteticos.
+Dualmind-Qwen-1.7B-Thinking es un ajuste fino por supervisión (SFT) del modelo Qwen3-1.7B, desarrollado por reaperdoesntknow bajo la división de investigación de Convergent Intelligence LLC. El modelo destila trazas de razonamiento de Claude Opus 4.6 en un modelo compacto de aproximadamente 2.030 millones de parametros, con el objetivo de transferir patrones de deliberacion extendida, autocorreccion y navegacion de incertidumbre a un tamano desplegable en hardware de consumo.
 
-El modelo se construye sobre una cadena de destilacion previa (Qwen3-1.7B → DiStil-Qwen3-1.7B-uncensored → Disctil-Qwen3-1.7B) y aplica la metodologia DualMind, que trata el bucle cognitivo "explorar → examinar → responder" como una senal de entrenamiento y no como un truco arquitectonico. El entrenamiento utiliza aproximadamente 2,5 millones de tokens del dataset Opus-4.6-Reasoning-3000x-filtered, con cadenas de razonamiento de Opus 4.6 y las negativas eliminadas.
+La propuesta central es la metodologia DualMind: en lugar de entrenar con datasets sinteticos de logica, se utilizan cadenas de razonamiento reales de un modelo frontera (el dataset Opus-4.6-Reasoning-3000x-filtered, con rechazos eliminados), de modo que el estudiante absorbe la "forma" del proceso deliberativo (explorar, examinar, responder) mediante SFT estandar. El modelo parte de Disctil-Qwen3-1.7B, ya refinado dentro de una cadena de destilacion previa, lo que le proporciona una base estructural antes de aplicar la senal de razonamiento.
 
-Es relevante para quienes necesitan capacidades de razonamiento multi-fase en despliegues de borde (edge) o en hardware de consumo, con licencia Apache 2.0 y pesos en safetensors. Su ventana de contexto nativa es de 40.960 tokens, aunque el entrenamiento se realizo con longitud maxima de secuencia de 4.096 tokens.
+Arquitectonicamente es un transformer causal denso de la familia Qwen3, con 28 capas, atencion GQA (16 cabezas de consulta, 8 de clave/valor), ventana de contexto de 40.960 tokens y vocabulario de 151.936 entradas. Su relevancia actual reside en la posibilidad de obtener comportamiento de razonamiento multi-fase en un modelo de 1,7B parametros efectivos, apto para despliegue en el borde (edge) y con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only con GQA) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal denso) |
 | Parametros totales | 2.031.739.904 (~2,03B; 1,7B efectivos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 40.960 tokens (max position); entrenado a 4.096 |
-| Tipos de cuantizacion | no disponible en la model card (pesos publicados en BF16; el ecosistema Qwen3 admite GGUF/AWQ/GPTQ, pero el autor no los publica) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 40.960 tokens (posicion maxima); entrenado con longitud maxima de 4.096 |
+| Tipos de cuantizacion | BF16 en el repo original; no se documentan otras cuantizaciones oficiales (GGUF/AWQ/GPTQ no disponibles) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
-| Hidden size | 2.048 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano oculto | 2.048 |
 | Capas | 28 |
 | Cabezas de atencion | 16 (Q) / 8 (KV), GQA |
-| Dimension intermedia | 6.144 |
 | Dimension de cabeza | 128 |
+| Intermedio (FFN) | 6.144 |
 | Vocabulario | 151.936 |
-| Funcion de activacion | SiLU |
 | Precision de entrenamiento | BF16 |
-| Tamano del repo | 8,1 GB |
+| Funcion de activacion | SiLU |
+| Modelo base | reaperdoesntknow/DualMinded-Qwen3-1.7B (linaje: Qwen3-1.7B → DiStil-Qwen3-1.7B-uncensored → Disctil-Qwen3-1.7B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only Qwen3ForCausalLM con 28 capas, hidden size de 2.048, atencion con query grouping (GQA) de 16 cabezas de consulta y 8 de clave/valor, dimension de cabeza 128 e intermedio de 6.144. Usa activacion SiLU y un vocabulario de 151.936 tokens. Los pesos se distribuyen en BF16 y el repositorio ocupa 8,1 GB. No incorpora innovaciones arquitectonicas propias respecto a Qwen3: la contribucion esta en el regimen de entrenamiento.
+El modelo es un transformer causal denso de Qwen3 con 28 capas, atencion con query/key-value agrupadas (GQA) y FFN con activacion SiLU. No emplea mezcla de expertos ni arquitecturas hibridas SSM: toda la capacidad reside en los ~2,03B parametros, de los cuales 1,7B se consideran efectivos. El contexto maximo soportado por la arquitectura es de 40.960 tokens, aunque el entrenamiento se realizo con secuencias de hasta 4.096 tokens.
 
-El entrenamiento se realizo con TRL SFTTrainer sobre una NVIDIA H100, en BF16, con 512 pasos totales, aproximadamente 7,4 epocas y longitud maxima de secuencia de 4.096 tokens. La perdida de entrenamiento bajo de 1,744 a 1,455, con perdida de evaluacion final de 1,406 (por debajo de la de entrenamiento, lo que sugiere ausencia de sobreajuste) y una precision de token que paso del 61,0% al 67,8%. Los datos proceden de nohurry/Opus-4.6-Reasoning-3000x-filtered (cadenas de razonamiento de Opus 4.6 con negativas eliminadas) y, segun los tags, tambien de zai-org/LongWriter-6k. No se documenta RLHF ni DPO; el unico regimen es SFT supervisado.
+El entrenamiento consistio en SFT con TRL SFTTrainer sobre el dataset Opus-4.6-Reasoning-3000x-filtered (aproximadamente 2,5 millones de tokens adicionales) mas el dataset zai-org/LongWriter-6k. Se ejecutaron 512 pasos durante aproximadamente 7,4 epocas en una NVIDIA H100 en BF16. La perdida de entrenamiento descendio de 1,744 a 1,455, con una perdida de evaluacion final de 1,406 (por debajo de la de entrenamiento, lo que sugiere ausencia de sobreajuste), y la precision por token paso del 61,0% al 67,8%. No se documenta RLHF ni DPO; la innovacion tecnica es la propia metodologia DualMind de destilacion de trazas deliberativas, que induce un bucle cognitivo multi-fase mediante la senal de entrenamiento en lugar de mediante cambios arquitectonicos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat (`apply_chat_template`).
+- Generacion de texto conversacional en ingles con soporte de plantilla de chat (apply_chat_template).
 - Razonamiento extendido multi-fase: el modelo tiende a explorar, reconsiderar y concluir de forma natural, imitando la estructura deliberativa de las trazas de Opus 4.6.
-- Autocorreccion y backtracking: retrocede cuando una linea de razonamiento se debilita, en lugar de completar patrones.
-- Navegacion de incertidumbre: produce matices y reservas calibradas, segun la model card.
-- Generacion de cadenas largas de razonamiento (ventana de salida recomendada de 1.024 a 2.048 tokens).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad formal; el modelo exhibe razonamiento multi-paso interno, pero no se documenta integracion con frameworks de agentes.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio o modo thinking explicito con tokens especiales: no disponible.
+- Autocorreccion y retroceso (backtracking) durante cadenas de razonamiento largas.
+- Navegacion de incertidumbre: hedging y sintesis entre enfoques alternativos.
+- Generacion de cadenas de razonamiento largas (ventana de generacion recomendada de 1.024 a 2.048 tokens).
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el comportamiento deliberativo podria aprovecharse, pero no hay garantias declaradas.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales: modo thinking inducido por entrenamiento (no requiere etiquetas think explicitas en el prompt, aunque el modelo puede emitir razonamiento estructurado); sin vision ni audio.
 
 ## Casos de uso
 
-- Razonamiento deliberativo en el borde: el modelo cabe en GPUs de consumo y puede ejecutar cadenas de razonamiento de 1.024 a 2.048 tokens en local, util para asistentes offline que necesitan justificar respuestas paso a paso.
-- Tutoria y explicacion de conceptos: para preguntas del tipo "explicame la paradoja de la informacion en agujeros negros", el modelo produce una deliberacion estructurada con reservas y sintesis, adecuada para entornos educativos en ingles.
-- Analisis de decisiones con incertidumbre: al haber absorbido patrones de autocorreccion, es util en tareas donde se prefiere una respuesta que reconozca ambiguedad frente a una respuesta categorica.
-- Prototipado rapido de pipelines de razonamiento: sirve como modelo de pruebas para validar plantillas de chat, parametros de muestreo (temperatura 0,6-0,8, repetition penalty 1,1-1,2) y longitudes de generacion antes de escalar a modelos mayores.
-- Generacion de borradores de analisis tecnico en ingles: con contexto de hasta 40.960 tokens, puede procesar documentos largos y producir resumenes razonados, aunque el entrenamiento se limito a 4.096 tokens.
-- Investigacion sobre destilacion de trazas: como artefacto reproducible de la metodologia DualMind, permite estudiar como se transfiere la estructura deliberativa de un modelo frontera a uno de 1,7B mediante SFT estandar.
-- Despliegue en entornos con recursos limitados: licencia Apache 2.0 y pesos BF16 de 8,1 GB permiten fine-tuning adicional e integracion en productos comerciales sin restricciones de licencia.
+- Razonamiento asistido en el borde: desplegar el modelo en dispositivos con recursos limitados (portatiles, mini-PC con GPU consumer) para tareas de analisis y explicacion paso a paso, aprovechando su tamano de ~2B y su capacidad de deliberacion.
+- Tutoria y explicaciones pedagogicas: el modelo puede desglosar problemas complejos mostrando su proceso de razonamiento (por ejemplo, paradojas fisicas o problemas logicos), util en plataformas educativas que quieran mostrar el "como" y no solo la respuesta.
+- Prototipado rapido de asistentes conversacionales: gracias a su plantilla de chat y a la integracion con transformers y text-generation-inference, sirve para validar flujos conversacionales multi-turno antes de escalar a modelos mayores.
+- Generacion de borradores con autocorreccion: en tareas de redaccion tecnica donde interesa que el modelo revise y matice sus propias afirmaciones, su tendencia natural al backtracking reduce la necesidad de post-procesado manual.
+- Investigacion sobre destilacion de razonamiento: como artefacto de estudio para analizar como se transfieren patrones deliberativos de un modelo frontera a uno pequeno mediante SFT, util en laboratorios que investiguen convergent intelligence o distillation.
+- Filtrado y clasificacion con justificacion: usar el modelo para etiquetar contenido generando primero una cadena de razonamiento y luego una conclusion, en pipelines donde la trazabilidad del razonamiento sea un requisito.
+- Base para ajustes finos posteriores: al estar bajo Apache 2.0 y con pesos safetensors, puede servir como punto de partida para SFT o LoRA especificos de dominio en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento: perdida final de entrenamiento 1,455, perdida de evaluacion 1,406 y precision de token del 67,8% al final del entrenamiento.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo reporta metricas de entrenamiento:
+
+| Metrica | Inicio | Fin |
+|---|---|---|
+| Perdida de entrenamiento | 1,744 | 1,455 |
+| Perdida de evaluacion | — | 1,406 |
+| Precision por token | 61,0% | 67,8% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 4,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 5 y 6 GB para secuencias cortas.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2,2 GB de pesos; en 4 bits, alrededor de 1,2 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas: NVIDIA H100 para entrenamiento (documentado); para inferencia, cualquier GPU con al menos 6-8 GB de VRAM, como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10G, L4 o A100.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas en BF16 y en modelos con 4-6 GB si se cuantiza.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama y vLLM no estan documentados por el autor, aunque la arquitectura Qwen3 es compatible con dichos runtimes si se generan pesos en los formatos correspondientes.
-- Latencia y throughput: no disponible.
+- VRAM estimada en BF16: aproximadamente 4,1 GB solo para pesos (2,03B × 2 bytes), mas overhead de activaciones y cache KV; en la practica, unos 5-6 GB para inferencia con contexto moderado.
+- VRAM estimada en cuantizacion de 8 bits: ~2,1 GB de pesos; en 4 bits: ~1,1 GB (cuantizaciones no publicadas oficialmente, requeririan conversion manual).
+- GPU recomendadas: NVIDIA H100 fue la usada en entrenamiento; para inferencia basta una RTX 3060 12 GB, RTX 4060 Ti 16 GB o superior. Cabe holgadamente en RTX 4090, A100 y H100.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 8 GB o mas en BF16, y en GPUs de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta tgi y endpoints_compatible), y previsiblemente llama.cpp/Ollama tras conversion a GGUF (no publicada).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Dualmind-Qwen-1.7B-Thinking | ~2,03B | 40.960 (entrenado a 4.096) | Apache 2.0 | SFT sobre trazas de razonamiento de Opus 4.6 | Hugging Face, safetensors BF16 |
-| Qwen3-1.7B (base) | ~2,03B | 32.768 (tipico en Qwen3) | Apache 2.0 | Modelo base generalista | Hugging Face, multiples formatos |
-| DualMind (LogicInference) | ~1,7B | no disponible | Apache 2.0 | SFT sobre LogicInference | Hugging Face |
-| TopologicalQwen | no disponible | no disponible | Apache 2.0 | Destilacion de 30B-Thinking (TKD) | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Dualmind-Qwen-1.7B-Thinking | ~2,03B | 40.960 | Apache 2.0 | SFT sobre trazas de Opus 4.6; solo ingles |
+| Qwen3-1.7B (base original) | ~2,03B | 32.768-40.960 (segun variante) | Apache 2.0 | Modelo base sin destilacion de razonamiento; multilingue |
+| DualMind (LogicInference) | ~2,03B | no disponible | Apache 2.0 | Misma metodologia, senal de deduccion logica estructurada |
+| TopologicalQwen | ~2,03B | no disponible | Apache 2.0 | Misma familia, destilacion TKD orientada a fisica |
 
-La comparativa se limita a la familia DualMind y al modelo base, ya que no hay datos de benchmarks publicados que permitan contrastar rendimiento con alternativas de otros autores. La diferencia principal frente a Qwen3-1.7B es el sesgo hacia deliberacion extendida y autocorreccion; frente a DualMind (LogicInference), el sesgo es hacia razonamiento mas matizado y menos mecanico.
+La comparativa con modelos de otros desarrolladores (por ejemplo, variantes pequenas de Llama o Gemma) no esta disponible en la informacion proporcionada; los unicos puntos de comparacion documentados son los miembros de la propia familia DualMind y el Qwen3-1.7B base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta evaluado.
-- Entrenado con longitud maxima de secuencia de 4.096 tokens: aunque la ventana nativa es de 40.960, el comportamiento mas alla de 4.096 no esta validado y puede degradarse.
-- Riesgo de alucinacion: es un modelo de 1,7B efectivos; las trazas de Opus 4.6 ensenan la forma del razonamiento, no garantizan la correccion factual.
-- Riesgo de bucles en cadenas largas: el autor recomienda repetition penalty de 1,1 a 1,2 y temperatura de 0,6 a 0,8 para mitigarlo.
-- Sesgos: no documentados por el autor; al derivar de un modelo base y de trazas de un modelo frontera, puede heredar sesgos de ambos.
-- El dataset de entrenamiento tiene las negativas eliminadas, lo que puede reducir la calibracion de rechazos en usos sensibles.
-- No se documentan capacidades de tool calling ni integracion con agentes; no debe asumirse su disponibilidad en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la procedencia de los datos de destilacion si se requiere cumplimiento estricto.
-- El modelo tiene 1 like y 1.886 descargas en el momento de la ficha: comunidad muy reducida y validacion externa practicamente inexistente.
+- Idioma: entrenado y evaluado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: como todo modelo de 1,7B, puede generar afirmaciones plausibles pero falsas; la destilacion de trazas deliberativas no elimina este riesgo y puede dar una falsa apariencia de rigor.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; el dataset de origen (trazas de un modelo frontera con rechazos eliminados) puede heredar sesgos del profesor y de la filtracion aplicada.
+- Contenido sin censura: el linaje incluye una fase "uncensored SFT" (DiStil-Qwen3-1.7B-uncensored), por lo que el modelo puede producir contenido que otros modelos rechazarian; requiere moderacion en produccion.
+- Longitud de contexto: aunque la arquitectura soporta 40.960 tokens, el entrenamiento se limito a 4.096; el rendimiento mas alla de esa longitud puede degradarse.
+- Razonamiento verboso: la tendencia natural a cadenas largas de deliberacion incrementa el coste computacional y la latencia en produccion; se recomienda limitar max_new_tokens.
+- Repeticion: la model card advierte de riesgo de bucles en cadenas largas, mitigable con repetition_penalty de 1,1-1,2.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad sobre el contenido generado recae en el desplegador.
+- Madurez: modelo con pocas descargas (1.732) y un solo "like" en el momento de la consulta; no hay validacion independiente de sus capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Dualmind-Qwen-1.7B-Thinking
-- Modelo base inmediato (Disctil-Qwen3-1.7B): https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
-- Modelo base declarado en los tags (DualMinded-Qwen3-1.7B): https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B
-- Variante DualMind (LogicInference): https://huggingface.co/reaperdoesntknow/DualMind
-- Variante TopologicalQwen: https://huggingface.co/reaperdoesntknow/TopologicalQwen
+- Modelo base inmediato: https://huggingface.co/reaperdoesntknow/DualMinded-Qwen3-1.7B
+- Modelo Disctil-Qwen3-1.7B (linaje): https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
+- Modelo DualMind (variante LogicInference): https://huggingface.co/reaperdoesntknow/DualMind
+- Modelo TopologicalQwen (familia DualMind): https://huggingface.co/reaperdoesntknow/TopologicalQwen
 - Dataset de razonamiento: https://huggingface.co/datasets/nohurry/Opus-4.6-Reasoning-3000x-filtered
-- Dataset adicional (LongWriter-6k): https://huggingface.co/datasets/zai-org/LongWriter-6k
+- Dataset adicional: https://huggingface.co/datasets/zai-org/LongWriter-6k

@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Ornith-1.5-9B es un modelo de lenguaje denso de 9.197 millones de parámetros desarrollado por ornith-ai, presentado como el miembro más ligero de la familia Ornith-1.5. Se construye sobre Ornith-1.0 (que a su vez parte de Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-training adicionales) y amplía el bucle de auto-mejora end-to-end: en lugar de depender de tareas curadas por humanos y harnesses diseñados manualmente, el modelo genera continuamente nuevas tareas de entrenamiento, descubre estrategias para resolverlas y mejora la política mediante aprendizaje por refuerzo. El resultado es un modelo de 9B diseñado para despliegue eficiente en una sola GPU e incluso en dispositivos móviles mediante su variante cuantizada Mobile.
+Ornith-1.5-9B-NVFP4-GGUF es una conversión no oficial a formato GGUF del checkpoint mixto de precisión Ornith-1.5-9B-NVFP4, publicado por el usuario maternion. El modelo subyacente, Ornith-1.5-9B, lo desarrolla ornith-ai y se presenta como una evolución de Ornith-1.0 (construido sobre Qwen3.5 y Gemma4 con preentrenamiento continuado y post-entrenamiento adicional), ampliando un bucle de auto-mejora que optimiza conjuntamente la generación de tareas, la construcción de scaffolds y los rollouts de soluciones mediante aprendizaje por refuerzo.
 
-El repositorio que nos ocupa, `maternion/Ornith-1.5-9B-NVFP4-GGUF`, es una conversión independiente y no oficial del checkpoint mixto `ornith-ai/Ornith-1.5-9B-NVFP4` a formato GGUF **sin descomprimir los pesos**: las capas FFN permanecen en NVFP4 (4.5 bpw) y las capas de atención en `F8_E4M3` (8 bpw), conservando sus escalas por tensor y escalas de activación estáticas. No hay recuantización, ni imatrix, ni pérdida adicional. El archivo resultante pesa 7,38 GiB y ronda los 6,6 bits por peso en conjunto, porque el embedding y la torre de visión en BF16 representan una porción importante en un modelo de 9B.
+La particularidad de esta conversión es que preserva los pesos cuantizados originales sin desquantizar: las capas FFN permanecen en NVFP4 (4,5 bits por peso en super-bloques de 64 pesos) y las proyecciones de atención en F8_E4M3 (8 bits por peso) con sus escalas por tensor y escalas de activación estáticas. El archivo completo ronda los 6,6 bits por peso efectivos, ya que el embedding en BF16, las puertas SSM y la capa MTP ocupan una fracción importante en un modelo de 9B.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo de razonamiento auto-mejorable de tamaño medio con licencia MIT; por otro, documenta una técnica de empaquetado GGUF que preserva tipos de almacenamiento cuantizados nativos (NVFP4 y FP8) con escalas externas, algo que requiere versiones recientes de llama.cpp y que todavía no funciona en el backend Vulkan.
+El modelo cuenta con 9.197.094.193 parámetros, licencia MIT, pipeline de generación de texto y capacidades multimodales (incluye proyector de visión). Requiere una compilación de llama.cpp igual o superior a b12818, que incorpora soporte para escalas de cuantización FP8 y NVFP4.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5/Gemma4 según la model card); capas FFN en NVFP4 y atención en FP8 E4M3 en este checkpoint |
-| Parámetros totales | 9.197.094.193 |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | NVFP4 (FFN, 4.5 bpw, super-bloques de 36 B por 64 pesos), FP8 E4M3 (atención, 8 bpw), BF16 (embedding y torre de visión), F32 (escalas y normas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido con capas SSM y atención (basado en Qwen3.5/Gemma4), capa MTP y proyector de visión |
+| Parametros totales | 9.197.094.193 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (FFN, 4,5 bpw), F8_E4M3 (atención, 8 bpw), BF16 (embedding, puertas SSM, capa MTP), F32 (escalas y normas) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (archivo único `Ornith-1.5-9B-NVFP4.gguf`, 747 tensores, 7,38 GiB) |
+| Formato de pesos | GGUF (llama.cpp), con tensores NVFP4/FP8/BF16 y escalas externas |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 9B. Según la model card original, Ornith-1.5 extiende Ornith-1.0 (desarrollado sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-training adicionales) ampliando el bucle de auto-mejora desde la optimización de scaffold y rollout hasta la optimización conjunta de generación de tareas, construcción de scaffold y rollouts de solución. El entrenamiento combina generación automática de tareas nuevas, descubrimiento de estrategias de resolución y aprendizaje por refuerzo sobre la política. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles de RLHF/DPO más allá de la mención al bucle de RL.
+Ornith-1.5-9B emplea una arquitectura híbrida que combina capas de atención con capas SSM (state space models), según se deduce de la presencia de puertas SSM alpha/beta en BF16 dentro del checkpoint. Incluye además una capa MTP (multi-token prediction) y un proyector de visión independiente, lo que confirma capacidades multimodales. El modelo deriva de Ornith-1.0, que a su vez se construyó sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento.
 
-El checkpoint distribuido es de precisión mixta generado con ModelOpt: `hf_quant_config.json` lista 201 capas cuantizadas, de las cuales 104 son `FP8` (proyecciones de atención, con una escala F32 por tensor y una `input_scale` F32 estática) y 97 son `W4A16_NVFP4` (proyecciones FFN, group size 16). La conversión a GGUF no requirió parchear el conversor: la mitad FP8 usa escalas por tensor (un escalar), por lo que el pase FP8 las preserva sin transformaciones específicas del modelo, y el reordenamiento de cabezas V de Qwen3.5 solo afecta a valores de peso, donde una escala escalar es independiente del orden. La mitad NVFP4 cubre solo proyecciones FFN, que no tienen reordenamiento de cabezas, y `_generate_nvfp4_tensors()` las reempaqueta directamente en el layout de super-bloques de ggml. `MIXED_PRECISION` se resuelve automáticamente a NVFP4 a partir del mapa por capas de `hf_quant_config.json`.
+El entrenamiento de Ornith-1.5 se basa en un bucle de auto-mejora end-to-end: en lugar de depender de tareas curadas manualmente y harnesses diseñados a mano, el sistema genera continuamente nuevas tareas de entrenamiento, descubre estrategias efectivas para resolverlas y mejora la política mediante aprendizaje por refuerzo. La model card original menciona el diseño de recompensas para tareas, harness y rollouts, aunque los detalles completos no están disponibles en la información proporcionada. El checkpoint NVFP4 se generó con ModelOpt en precisión mixta: 104 capas FP8 (atención) y 97 capas W4A16_NVFP4 (FFN, group size 16).
 
 ## Capacidades
 
-- Generación de texto conversacional y de un solo turno (el repositorio incluye tag `conversational` y `endpoints_compatible`).
-- Razonamiento y resolución de tareas: el modelo se entrena explícitamente mediante un bucle de auto-mejora con generación de tareas y rollouts de solución.
-- Modelo vision-language en origen: la torre de visión está presente en BF16 en el archivo GGUF, pero **no se incluye archivo `mmproj`**, por lo que en esta conversión solo es usable la parte de texto.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita en la información proporcionada; la model card menciona optimización de scaffold y rollouts, lo que sugiere orientación a tareas agénticas, pero sin confirmación de API.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y resolución de tareas complejas mediante el bucle de auto-mejora entrenado con RL.
+- Procesamiento de imágenes: incluye proyector de visión (mmproj) en BF16, lo que habilita entrada multimodal.
+- Decodificación especulativa: dispone de un draft oficial (Ornith-1.5-9B-DFlash) convertible a GGUF para acelerar la generación.
+- Predicción multi-token (capa MTP) integrada en la arquitectura.
+- Capacidades multilingües: no disponible en detalle.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en detalle, aunque el entrenamiento con rollouts sugiere orientación a tareas agénticas.
 
 ## Casos de uso
 
-- **Despliegue en una sola GPU de consumo con llama.cpp**: el archivo GGUF de 7,38 GiB cabe en GPUs con 8-12 GB de VRAM usando los backends CUDA, HIP/ROCm o Metal, lo que permite ejecutar un modelo de 9B con pesos mixtos NVFP4/FP8 sin descomprimir. Adecuado para prototipado local y estaciones de trabajo con una sola tarjeta.
-- **Inferencia en dispositivos móviles o edge**: la familia Ornith-1.5 incluye una variante Mobile cuantizada, y este checkpoint de 9B en ~6,6 bits por peso es un candidato razonable para despliegues con presupuesto de memoria ajustado, siempre que el runtime soporte los tipos NVFP4/FP8 con escalas.
-- **Generación de texto conversacional multi-turno**: el tag `conversational` y la pipeline `text-generation` indican uso directo en asistentes y chatbots; la ventana de contexto concreta no está documentada en esta ficha, por lo que debe validarse contra el modelo base antes de comprometer conversaciones largas.
-- **Investigación sobre cuantización de precisión mixta**: el repositorio sirve como referencia reproducible de cómo empaquetar un checkpoint ModelOpt (FP8 por tensor + NVFP4 por grupo) en GGUF preservando escalas externas, útil para estudiar el impacto de 4,5/8 bpw en calidad frente a cuantizaciones uniformes.
-- **Evaluación comparativa de runtimes**: al requerir llama.cpp ≥ commit `a38695013`, el archivo es útil para medir el soporte de NVFP4/FP8 con escalas en CPU, CUDA, HIP y Metal, y para documentar la brecha del backend Vulkan (que rechaza matmuls con weight scale y cae a CPU).
-- **Fine-tuning o destilación sobre un base de 9B con licencia MIT**: la licencia permisiva facilita usar el modelo como base para ajuste supervisado o DPO en dominios específicos, siempre que se respete la atribución correspondiente.
+- Asistente conversacional local: el modelo puede mantener conversaciones multi-turno en hardware de consumo gracias a su cuantización NVFP4/FP8 de ~7,38 GiB, desplegable con llama.cpp en CPU, CUDA, ROCm o Metal.
+- Análisis de documentos con imágenes: el proyector de visión permite procesar capturas, diagramas o documentos escaneados junto con texto, útil en herramientas de extracción de información.
+- Generación de código asistida en local: un modelo de 9B con licencia MIT puede integrarse en editores o pipelines sin restricciones comerciales, ejecutándose en una GPU de consumo.
+- Prototipado de agentes autónomos: el entrenamiento con rollouts y recompensas sugiere buen desempeño en tareas de planificación y ejecución por pasos, adecuado para experimentación en investigación.
+- Inferencia de bajo coste en producción: la cuantización mixta de 6,6 bits por peso reduce los requisitos de VRAM frente al checkpoint original, permitiendo servir el modelo en GPUs de gama media.
+- Aceleración con decodificación especulativa: cargando el draft DFlash con `-md` se puede aumentar el throughput en entornos con latencia crítica.
+- Investigación en auto-mejora de modelos: útil para estudiar los efectos del bucle de generación de tareas y RL sobre el rendimiento final.
 
 ## Benchmarks y rendimiento
 
-La model card original referencia una imagen de resultados de evaluación (`ornith_9b_eval.png`) y una tabla de benchmarks que no se ha podido extraer en la información proporcionada. No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-Mediciones de inferencia reportadas por el autor de la conversión, en ROCm sobre AMD Radeon RX 9060 XT con `-dev ROCm0 -ngl 99 -c 2048`:
-
-| Métrica | Valor |
-|---|---|
-| Throughput de prompt | 10,4 t/s |
-| Throughput de generación | 30,9 t/s |
-| Backend | ROCm (HIP) |
-| Contexto usado en la medición | 2048 tokens |
+El único dato de rendimiento medido es de la conversión: en ROCm (AMD Radeon RX 9060 XT) con `-dev ROCm0 -ngl 99 -c 2048`, se obtuvieron 10,4 t/s en procesamiento de prompt y 30,9 t/s en generación.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el archivo GGUF pesa 7,38 GiB; se necesita margen adicional para KV cache y buffers de cómputo. Con contexto de 2048-4096 tokens, un presupuesto de 9-11 GB de VRAM es realista.
-- **GPU recomendadas**: AMD Radeon RX 9060 XT (medición reportada), GPUs NVIDIA con soporte CUDA (por ejemplo RTX 4090, A100, H100) y Apple Silicon vía Metal. El backend Vulkan **no está soportado** en la versión actual.
-- **¿Cabe en GPU de consumo?**: sí, en tarjetas con 8-12 GB de VRAM, siempre que el runtime soporte NVFP4 y FP8 con escalas.
-- **Opciones de despliegue**: llama.cpp en commit `a38695013` o posterior (PR #28898, "ggml: support quant scales for fp8 and nvfp4", fusionado el 2026-11-27). Backends válidos: CPU, CUDA/HIP (ROCm) y Metal. Vulkan queda pendiente del PR #29791.
-- **Latencia y throughput**: 10,4 t/s de prompt y 30,9 t/s de generación en RX 9060 XT con ROCm. No hay mediciones publicadas para CUDA, Metal o CPU.
-- **Nota sobre cuantización adicional**: `llama-quantize` no puede recuantizar este archivo, porque los tensores NVFP4 y FP8 son tipos de almacenamiento con escalas externas. Debe tratarse como una referencia mixta de ~4,5/8 bpw.
+- VRAM estimada: el archivo GGUF principal ocupa 7,38 GiB; con el proyector de visión (0,86 GiB) y el draft especulativo (2,42 GiB) se aproxima a 10,7 GiB en total si se cargan todos.
+- GPU recomendadas: AMD Radeon RX 9060 XT (medido), GPUs con soporte CUDA/HIP o Metal; cualquier GPU con al menos 8-10 GiB de VRAM para el modelo principal.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GiB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RX 7600 XT, etc.).
+- Opciones de despliegue: llama.cpp (build b12818 o superior, commit a38695013), con backends CPU, CUDA, HIP/ROCm y Metal. No es compatible con versiones anteriores de llama.cpp ni con llama-quantize para recuantizar.
+- Latencia y throughput: 10,4 t/s de prompt y 30,9 t/s de generación en RX 9060 XT con ROCm; el resto de configuraciones no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-NVFP4-GGUF (este) | 9,197 M | no disponible | MIT | GGUF mixto NVFP4/FP8/BF16 | Conversión no oficial; requiere llama.cpp ≥ `a38695013`; sin `mmproj` |
-| ornith-ai/Ornith-1.5-9B-NVFP4 (base) | 9,197 M | no disponible | MIT | ModelOpt (FP8 + NVFP4) | Checkpoint original de precisión mixta; incluye torre de visión |
-| ornith-ai/Ornith-1.5-9B | 9,197 M | no disponible | MIT | safetensors (presumiblemente) | Modelo completo en precisión original; referencia para comparar pérdida de cuantización |
-| Ornith-1.5-9B-Mobile | no disponible | no disponible | MIT (según licencia de familia) | cuantizado para móvil | Variante orientada a despliegue en dispositivos |
+| Ornith-1.5-9B-NVFP4-GGUF | 9,2B | No disponible | MIT | GGUF mixto NVFP4/FP8/BF16 | Conversión no oficial, requiere llama.cpp b12818+ |
+| Ornith-1.5-9B (original) | 9,2B | No disponible | MIT | Safetensors NVFP4 | Checkpoint oficial de ornith-ai |
+| Ornith-1.5-9B-GGUF (oficial) | 9,2B | No disponible | MIT | GGUF | Incluye mmproj BF16 oficial |
+| Ornith-1.0 | No disponible | No disponible | No disponible | No disponible | Predecesor, base Qwen3.5/Gemma4 |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias (Qwen, Llama, Gemma) en la información proporcionada.
+No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- **Conversión no oficial**: el repositorio es una conversión independiente no afiliada ni respaldada por ornith-ai. La calidad debe validarse contra el checkpoint original.
-- **Sin visión utilizable**: aunque la torre de visión está presente en BF16, no se incluye archivo `mmproj`, por lo que el modelo solo funciona como text-only en este repositorio.
-- **Requisito estricto de versión**: necesita llama.cpp en commit `a38695013` o posterior. Versiones anteriores rechazan los tipos o cargan sin las escalas, lo que produce resultados incorrectos.
-- **Vulkan no soportado**: el backend Vulkan rechaza matmuls con weight scale y cae a CPU, degradando drásticamente el rendimiento.
-- **No recuantizable**: `llama-quantize` no puede procesar los tensores NVFP4/FP8 con escalas externas; no es posible generar variantes Q4_K_M, Q5_K_M, etc. a partir de este archivo.
-- **Sesgos y alucinación**: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; deben evaluarse empíricamente antes de uso en producción.
-- **Idiomas y contexto**: no se especifican los idiomas soportados ni la longitud de contexto; ambos deben confirmarse contra el modelo base.
-- **Licencia MIT**: permisiva para uso comercial, pero conviene revisar `LICENSE` del modelo base por si hubiera términos adicionales de atribución.
-- **Datos de rendimiento limitados**: las únicas mediciones publicadas son de un backend (ROCm) y una GPU concreta; no hay datos de CUDA, Metal ni CPU.
+- Conversión no oficial: no está afiliada ni respaldada por ornith-ai; el soporte y la validación corren a cargo del conversor.
+- Requiere llama.cpp b12818 o superior (commit a38695013); las versiones anteriores rechazan los tipos o cargan sin escalas, produciendo resultados incorrectos.
+- No se puede recuantizar con llama-quantize: los tensores NVFP4 y FP8 son tipos de almacenamiento con escalas externas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se puede garantizar calidad multilingüe.
+- Longitud de contexto: no disponible; el ejemplo de uso emplea `-c 4096`, pero no confirma el máximo del modelo.
+- Licencia MIT: permite uso comercial, pero el modelo base y los pesos originales deben verificarse contra la licencia de ornith-ai.
+- El rendimiento medido corresponde a una única GPU AMD; no hay datos de throughput en otras plataformas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/maternion/Ornith-1.5-9B-NVFP4-GGUF
-- Modelo base (checkpoint NVFP4): https://huggingface.co/ornith-ai/Ornith-1.5-9B-NVFP4
-- Modelo Ornith-1.5-9B: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/LICENSE
-- Blog de Ornith-1.5: https://ornith.ai/ornith_1_5.html
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte de escalas para FP8 y NVFP4: https://github.com/ggml-org/llama.cpp/pull/28898
-- PR de soporte de matmul escalado en Vulkan: https://github.com/ggml-org/llama.cpp/pull/29791
+- Hugging Face (conversión): https://huggingface.co/maternion/Ornith-1.5-9B-NVFP4-GGUF
+- Modelo base NVFP4: https://huggingface.co/ornith-ai/Ornith-1.5-9B-NVFP4
+- Modelo original: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- GGUF oficial: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
+- Draft especulativo: https://huggingface.co/ornith-ai/Ornith-1.5-9B-DFlash
+- Licencia: https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/LICENSE
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Commit de soporte NVFP4/FP8: https://github.com/ggml-org/llama.cpp/commit/a38695013
+- Pull request: https://github.com/ggml-org/llama.cpp/pull/28898

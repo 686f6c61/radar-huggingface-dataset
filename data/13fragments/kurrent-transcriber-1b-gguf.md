@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Kurrent Transcriber 1B GGUF es la versión cuantizada para llama.cpp de Kurrent Transcriber 1B, un modelo de reconocimiento de texto manuscrito (HTR) especializado en escritura alemana histórica: Kurrent, Sütterlin y manos relacionadas. Lo desarrolla 13fragments y deriva del modelo LightOnOCR-3-1B mediante un merge con LightOnOCR-HGH de Bernhard Straub, orientado a documentos históricos germanos. Su función concreta es recibir la imagen de una página y devolver el texto línea a línea tal como está escrito.
+Kurrent Transcriber 1B GGUF es la versión cuantizada en formato GGUF del modelo Kurrent Transcriber 1B v1.1, desarrollado por 13fragments. Se trata de un modelo multimodal de tipo imagen-a-texto especializado en el reconocimiento de escritura manuscrita histórica alemana (Handwritten Text Recognition, HTR), concretamente en las grafías Kurrent y Sütterlin, así como en manos alemanas relacionadas. Su propósito es transcribir páginas completas de documentos históricos línea a línea, tal como fueron escritas, sin modernizar el texto de forma silenciosa.
 
-El modelo combina un codificador visual con un modelo de lenguaje de aproximadamente 596 millones de parámetros (el nombre comercial "1B" no coincide con el recuento real de safetensors). Se distribuye en dos ficheros GGUF: el modelo de lenguaje en 8 bits (`text-q8_0.gguf`, 639 MB) y el codificador y proyección visual en bf16 (`mmproj-bf16.gguf`, 829 MB). La ventana de contexto configurada en el ejemplo de despliegue es de 8192 tokens.
+El modelo está construido sobre LightOnOCR-3-1B y cuenta con aproximadamente 596 millones de parámetros totales (el identificador comercial lo denomina "1B"). La versión GGUF permite ejecutar la transcripción de forma totalmente offline en CPU o en Apple Silicon sin necesidad de GPU NVIDIA ni de PyTorch, mediante `llama.cpp`. El paquete por defecto ocupa 1,09 GB (modelo de lenguaje en q8_0 más proyector de visión en q8_0) y existe una variante opcional con proyector en bf16 de 1,47 GB.
 
-Su relevancia actual radica en que cubre un nicho poco atendido por los modelos OCR generalistas: la paleografía alemana de los siglos XVIII a XX, material abundante en archivos y bibliotecas digitalizadas. La model card advierte explícitamente de que la salida es un borrador que debe contrastarse con el escaneo, y ofrece un modo de verificación (`--check`) que marca páginas sospechosas para revisión humana.
+Es relevante ahora porque democratiza el acceso a la transcripción de archivos históricos alemanes en hardware de consumo: en un Apple M1 Pro procesa una página en unos 8,2 segundos, y en CPU x86 de 8 núcleos en torno a 21,9 segundos por página. La versión 1.1 se ha reconvertido por completo desde los pesos safetensors del modelo base v1.1, actualizando 469 de los 532 tensores respecto a la versión 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador visual + modelo de lenguaje (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 596.049.920 (según safetensors del modelo base) |
+| Arquitectura | Multimodal imagen-a-texto (encoder de visión + modelo de lenguaje transformer), basada en LightOnOCR-3-1B |
+| Parametros totales | 596.049.920 (dato safetensors del modelo base) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens en la configuración de despliegue documentada |
-| Tipos de cuantizacion | GGUF Q8_0 para el modelo de lenguaje; bf16 para el proyector visual |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | q8_0 (modelo de lenguaje y proyector de visión), bf16 (proyector de visión opcional) |
 | Idiomas soportados | Alemán (de) |
-| Licencia | CC BY-SA 4.0 (modelo base LightOnOCR-3-1B bajo Apache 2.0) |
-| Formato de pesos | GGUF (`text-q8_0.gguf`, `mmproj-bf16.gguf`) |
+| Licencia | CC BY-SA 4.0 (pesos); Apache 2.0 (modelo base LightOnOCR-3-1B y script `transcribe.py`) |
+| Formato de pesos | GGUF (`text-q8_0.gguf`, `mmproj-q8_0.gguf`, `mmproj-bf16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es multimodal de tipo imagen-a-texto: un codificador visual procesa la imagen de la página y un modelo de lenguaje genera la transcripción. Deriva de LightOnOCR-3-1B (Apache 2.0) mediante un merge que incorpora los pesos de LightOnOCR-HGH de Bernhard Straub, especializado en escritura manuscrita alemana histórica. Según la model card, ambos progenitores del merge comparten el modelo de lenguaje del modelo base, por lo que el fichero de texto es idéntico al publicado por LightOnOCR-HGH; el fichero `mmproj-bf16.gguf` contiene los pesos visuales fusionados, convertidos con `convert_hf_to_gguf.py` en modo `--mmproj --outtype bf16`.
+El modelo sigue una arquitectura multimodal compuesta por un encoder de visión y un modelo de lenguaje, heredada de LightOnOCR-3-1B. En la conversión a GGUF se distinguen 532 tensores: 222 corresponden al encoder y proyección de visión, y 310 al modelo de lenguaje. La versión 1.1 entrena los 532 tensores y actualiza 469 respecto a la versión 1.0 a precisión bfloat16 (202 de 222 tensores de visión y 267 de 310 del modelo de lenguaje; 63 permanecen idénticos).
 
-No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Sí se documenta una decisión técnica relevante: el codificador visual se distribuye en bf16 porque, según la model card de LightOnOCR-HGH, desborda en f16 sobre CUDA. En el lado de llama.cpp hay dos diferencias conocidas frente a vLLM: las imágenes se escalan a 1540 píxeles en su lado mayor y la ventana de penalización de repetición solo abarca tokens generados.
+Los archivos GGUF se generaron con `convert_hf_to_gguf.py` de `llama.cpp` (build b12651) a partir de los `model.safetensors` del modelo base v1.1. El modelo de lenguaje se cuantiza a 8 bits (`--outtype q8_0`, 639 MB) y el proyector de visión también a 8 bits (`--mmproj --outtype q8_0`, 449 MB), lo que reduce la descarga de 1,47 GB a 1,09 GB y disminuye el pico de memoria en CPU. El proyector sin cuantizar se distribuye en bf16 (829 MB) porque, según la model card de LightOnOCR-HGH, el encoder de visión desborda en f16 sobre CUDA. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción de texto manuscrito histórico alemán: Kurrent, Sütterlin y manos relacionadas, a nivel de página completa.
-- Salida línea a línea, respetando el orden de escritura de la página.
-- Procesamiento de imágenes de página como entrada (pipeline image-text-to-text).
-- Modo de verificación opcional en el cliente (`--check`, versión 1.3.0 o superior): compara cuatro lecturas muestreadas de cada página y marca las que conviene revisar.
-- Ejecución en CPU o Apple Silicon, además de GPU, mediante llama.cpp.
-- No se documentan tool calling, capacidades de agente, audio ni modo de razonamiento extendido.
+- Transcripción de páginas completas de escritura manuscrita alemana histórica (Kurrent, Sütterlin y manos relacionadas) línea a línea.
+- Salida diplomática opcional mediante `--raw` / `raw_text`, que preserva la ſ larga y las marcas originales sin modernización silenciosa.
+- Salida de texto de lectura mapeado por defecto.
+- Procesamiento de imágenes sueltas, carpetas de imágenes y archivos PDF a través del script `transcribe.py`.
+- Ejecución offline en CPU o Apple Silicon sin PyTorch ni GPU NVIDIA, mediante `llama.cpp`.
+- Arranque automático de un `llama-server` local y apagado al finalizar cuando no hay servidor en ejecución.
+- Soporte de `--ngl 0` para forzar ejecución en CPU pura.
+- Capacidad conversacional según los tags del repositorio (pipeline `image-text-to-text`).
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: procesar lotes de páginas escaneadas de registros parroquiales, protocolos notariales o correspondencia en Kurrent y obtener un borrador de transcripción que un paleógrafo revisa y corrige.
-- Proyectos de Wikisource y edición digital colaborativa: el propio desarrollo se validó sobre páginas de Wikisource; el modelo acelera la transcripción inicial que después se coteja contra el facsímil.
-- Investigación genealógica: transcribir libros de bautismos, matrimonios y defunciones en escritura alemana antigua para hacerlos buscables, con revisión obligatoria de nombres, lugares y fechas por su alta tasa de error en entidades.
-- Enriquecimiento de catálogos de bibliotecas: generar texto plano indexable a partir de fondos manuscritos digitalizados, habilitando búsqueda de texto completo sobre colecciones que antes solo tenían metadatos.
-- Flujos de revisión asistida: usar el modo `--check` para priorizar la revisión humana; en 324 páginas de desarrollo marcó el 29 % y detectó el 87 % de las páginas con tasa de error de caracteres superior a 0,15.
-- Despliegue local sin GPU: con llama.cpp y los dos ficheros GGUF, un equipo de escritorio o un Mac puede transcribir páginas; en un Apple M1 Pro el tiempo mediano por página fue de 24 segundos.
-- Integración vía API compatible con OpenAI: `llama-server` expone un endpoint `/v1` que el cliente `kurrent-transcribe` consume con `--engine llama-server`.
+- Digitalización de archivos históricos alemanes: el modelo transcribe páginas completas de registros parroquiales, actas y documentos administrativos en Kurrent, lo que permite convertir colecciones escaneadas en texto consultable sin depender de servicios en la nube.
+- Investigación histórica y genealógica: investigadores pueden procesar lotes de imágenes o PDF en local y obtener borradores de transcripción que luego revisan manualmente contra el escaneo, agilizando el trabajo sobre corpus como el censo médico bávaro de 26.325 páginas.
+- Despliegue en estaciones de trabajo sin GPU: al funcionar con `llama.cpp` en CPU x86 (21,9 s/página con 8 núcleos) o Apple Silicon (8,2 s/página en M1 Pro), encaja en entornos de archivo con hardware modesto.
+- Preservación de grafías originales: mediante la salida `raw_text` se conservan la ſ larga y las marcas diplomáticas, útil para ediciones filológicas y estudios lingüísticos que requieren fidelidad al original.
+- Procesamiento por lotes de PDF: el script acepta un PDF de entrada y aplica los pasos de imagen y salida publicados, lo que facilita la transcripción masiva de digitalizaciones archivísticas.
+- Prototipado de pipelines HTR: al integrarse con `llama-server` y ofrecer pesos GGUF verificables con `SHA256SUMS`, sirve para construir y validar flujos de reconocimiento de escritura antes de escalar a infraestructura GPU con vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de estos ficheros GGUF en la información disponible. La model card indica que los resultados del modelo principal provienen del motor vLLM y que los GGUF no tienen benchmark propio. Los únicos datos de evaluación disponibles son comparativos:
+No se han publicado resultados de benchmarks sellados para estos archivos GGUF. La model card indica explícitamente que la puntuación de `0.070` de `cer_norm` mediano del modelo principal proviene únicamente del motor vLLM BF16 sobre GPU, y que los archivos GGUF no tienen puntuación de benchmark sellada.
 
-| Prueba | Resultado |
-|---|---|
-| 40 páginas de desarrollo de Wikisource (llama.cpp frente a LightOnOCR-HGH) | Diferencia media de `cer_norm` +0,019, IC 95 % [−0,023, +0,087]; mediana −0,006 |
-| Misma prueba con vLLM | Diferencia media +0,020 (la brecha atribuida al modelo, no a llama.cpp) |
-| Smoke test, 8 páginas públicas (ICFHR 2016 y Bullinger) | Similitud media 0,93 frente al texto vLLM (mínimo 0,86); todas las páginas leídas |
-| Reproducibilidad vLLM (dos sesiones) | Concordancia 0,998 |
-| Latencia en Apple M1 Pro | 24 segundos por página (mediana) |
-
-El criterio de aceptación fijado de antemano exigía un extremo superior del intervalo por debajo de +0,02; no se cumplió y 13fragments lo declaró exento para su aplicación de lectura.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| CER normalizado mediano | 0.070 | Solo modelo base v1.1 con vLLM BF16 en GPU; no aplica a GGUF |
+| Similitud de texto media | 0.92 | GGUF v1.1 frente a vLLM v1.1, prueba de humo de 8 páginas |
+| Velocidad Apple M1 Pro | 8,2 s/página | Prueba de humo de 8 páginas, par por defecto de 1,09 GB |
+| Velocidad CPU x86 8 nucleos | 21,9 s/página | Mediana sobre 3 páginas grandes (>2044 px), llama.cpp b12651 |
+| Velocidad CPU x86 4 nucleos | 37,9 s/página | Mediana sobre 3 páginas grandes |
+| Velocidad Vulkan | 3,4 s/página | Mediana sobre 3 páginas grandes |
+| Memoria RSS en CPU | 2,99 GB | Medición sobre páginas grandes |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no medida en el smoke test; los ficheros suman aproximadamente 1,47 GB en disco (639 MB + 829 MB), por lo que la huella en memoria es reducida.
-- GPU recomendadas: no se especifican modelos concretos; el codificador visual requiere bf16 en CUDA por desbordamiento en f16.
-- Cabe en GPU de consumo: sí, por el tamaño de los ficheros; no se detallan modelos concretos.
-- Funciona sin GPU NVIDIA: la model card confirma ejecución en Mac (probado en Apple M1 Pro).
-- Despliegue: `llama-server` de llama.cpp (probado con la versión 0.9.0, build 12110, commit `cd959bae9`) con `-c 8192 -np 1 -ngl 99 --cache-ram 0 --ctx-checkpoints 0 --no-webui`; cliente `kurrent-transcribe` 1.2.0 o superior.
-- Latencia: 24 segundos por página (mediana) en Apple M1 Pro; throughput no disponible.
+- VRAM estimada para inferencia: no requiere GPU; el par por defecto de 1,09 GB puede ejecutarse en CPU con un pico de memoria RSS de aproximadamente 2,99 GB en las pruebas realizadas.
+- GPU recomendadas: no se especifican GPU dedicadas; el modelo está pensado para CPU y Apple Silicon. El proyector en bf16 se justifica porque el encoder de visión desborda en f16 sobre CUDA.
+- Cabe en GPU de consumo: sí, en el sentido de que el par de 1,09 GB es muy reducido, aunque la model card no publica requisitos de VRAM para GPU.
+- Opciones de despliegue: `llama.cpp` (con `llama-server`), script `transcribe.py` ejecutable con `uv run` sin instalar PyTorch; el modelo base admite vLLM en BF16 sobre GPU.
+- Latencia y throughput: 8,2 s/página en Apple M1 Pro; 21,9 s/página en CPU x86 de 8 núcleos; 37,9 s/página en CPU de 4 núcleos; 3,4 s/página con Vulkan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kurrent Transcriber 1B GGUF | 596 M | 8192 tokens (config. documentada) | HTR alemán histórico, GGUF | CC BY-SA 4.0 | Hugging Face |
-| LightOnOCR-HGH (b-straub) | No disponible | No disponible | HTR alemán histórico | No disponible en la información | Hugging Face |
-| LightOnOCR-3-1B | No disponible | No disponible | OCR generalista (modelo base) | Apache 2.0 | Hugging Face |
+No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos comparables, por lo que la comparación cuantitativa no está disponible. A continuación se recogen los datos estructurales conocidos del modelo y de su base.
 
-La comparación cuantitativa con alternativas no está disponible más allá de la diferencia de `cer_norm` de +0,019 frente a LightOnOCR-HGH en 40 páginas de desarrollo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kurrent Transcriber 1B GGUF (este) | 596.049.920 | No disponible | CC BY-SA 4.0 (pesos), Apache 2.0 (script) | GGUF en Hugging Face |
+| Kurrent Transcriber 1B v1.1 (base) | No disponible | No disponible | CC BY-SA 4.0 | Safetensors en Hugging Face |
+| LightOnOCR-3-1B (base del anterior) | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La salida es un borrador: la model card exige comprobar cada línea contra el escaneo.
-- Nombres propios, topónimos y fechas se leen mal con frecuencia; requieren verificación manual.
-- Repeticiones de página completa: en ocasiones el modelo escribe la página entera dos veces; hay que revisar respuestas largas.
-- Dobles páginas: en un pliego ancho puede omitir un bloque de texto; deben dividirse en páginas individuales.
-- Sellos junto a cartas de color: el paso de imagen puede eliminar sellos de biblioteca situados junto a cartas de color; esta puerta de desarrollo falló y se declaró exenta.
-- Idiomas: solo alemán; no se documenta soporte multilingüe.
-- Licencia: CC BY-SA 4.0 sobre los pesos, lo que obliga a compartir pesos adaptados bajo la misma licencia; el modelo base es Apache 2.0.
-- Riesgo de alucinación no cuantificado en la información disponible, más allá de los fallos de lectura documentados.
-- Diferencias de comportamiento frente a vLLM en el escalado de imagen y la ventana de penalización, que pueden alterar la salida.
+- La salida es un borrador: la model card exige comprobar cada línea contra el escaneo antes de usarla.
+- Fuera de alcance: recortes de una sola línea, dobles páginas sin separar, texto no alemán y decisiones archivísticas o legales no revisadas.
+- Solo soporta alemán; no está entrenado para otras lenguas.
+- No hay puntuación de benchmark sellada para los archivos GGUF; el `0.070` de `cer_norm` corresponde al modelo base en vLLM BF16 sobre GPU y no debe atribuirse a esta conversión.
+- La licencia de los pesos es CC BY-SA 4.0, lo que impone obligaciones de compartir igual para obras derivadas; el script `transcribe.py` y el modelo base LightOnOCR-3-1B son Apache 2.0.
+- El encoder de visión desborda en f16 sobre CUDA según la model card de LightOnOCR-HGH, de ahí que el proyector sin cuantizar se distribuya en bf16.
+- Riesgo de alucinación y de modernización no deseada si no se usa el modo `raw_text`; la salida por defecto aplica un mapeo de texto de lectura.
+- Las mediciones de velocidad son pruebas de humo y medianas no selladas, no benchmarks reproducibles formalmente.
 
 ## Enlaces
 
 - Modelo GGUF en Hugging Face: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF
-- Modelo base principal: https://huggingface.co/13fragments/kurrent-transcriber-1b
-- Modelo LightOnOCR-HGH: https://huggingface.co/b-straub/LightOnOCR-3-1B-Historic-German-Handwriting
-- Carpeta de inferencia del modelo principal: https://huggingface.co/13fragments/kurrent-transcriber-1b/tree/main/inference
-- Documentación del modo de verificación: https://huggingface.co/13fragments/kurrent-transcriber-1b/blob/main/inference/README.md#pages-to-check
-- Sumas de verificación: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/SHA256SUMS
-- Licencia: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/LICENSE
-- Licencia Apache 2.0 del modelo base: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/LICENSE-APACHE-2.0
-- Aviso legal: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/NOTICE
-- Archivo en Zenodo: https://doi.org/10.5281/zenodo.24342061
+- Modelo base v1.1: https://huggingface.co/13fragments/kurrent-transcriber-1b
+- Script de transcripción: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/transcribe.py
+- Hashes de archivos: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF/blob/main/SHA256SUMS
+- Colección de escritura manuscrita alemana: https://huggingface.co/collections/13fragments/german-handwriting-kurrent-and-sutterlin-6afdcf54bc1c33e08c19ac1b
+- Corpus del censo médico bávaro: https://huggingface.co/datasets/13fragments/bavarian-physikatsberichte
+- Archivo de la versión 1.0 en Zenodo: https://doi.org/10.5281/zenodo.24342061
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

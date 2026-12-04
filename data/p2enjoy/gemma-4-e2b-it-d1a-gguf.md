@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Gemma 4 E2B-it dual-mode inference es una distribución de inferencia empaquetada por P2Enjoy que combina el modelo de chat Gemma 4 E2B-it de Google con el adaptador LoRA y la cabeza de puntero D1A v0.6 de John Soliva, orientados a la toma de decisiones tipadas. El paquete no es un modelo único, sino un conjunto de pesos en formato GGUF junto con un motor de inferencia derivado de llama.cpp que mantiene una única columna vertebral compartida en memoria y expone dos rutas: chat conversacional convencional y una API de decisión que devuelve elección, puntuación y probabilidades de sí/no sin generar tokens de salida.
+Gemma 4 E2B-it D1A es una distribución GGUF que combina el modelo de chat Gemma 4 E2B-it de Google con un adaptador LoRA y una cabeza de puntero (pointer head) desarrollados por John Soliva (D1A v0.6), orientados a la toma de decisiones tipadas. El paquete, publicado por P2Enjoy, permite ejecutar en un único proceso de llama.cpp tanto la generación de texto conversacional como una API de decisión que devuelve probabilidades para elección múltiple, puntuación y preguntas de sí/no sin generar tokens de salida (solo prefill).
 
-La propuesta resulta relevante porque demuestra un patrón de inferencia dual sobre un mismo backbone: el modo chat usa generación autoregresiva normal, mientras que el modo decisión reutiliza el prefill y aplica una cabeza de clasificación tipada, lo que reduce la latencia y el coste en escenarios de enrutamiento o clasificación. El repositorio incluye tres variantes de backbone (Q4_K_M con edición experimental de pesos, Q4_K_M estándar y Q8_0 de referencia), el adaptador y la cabeza en F32, configuración de decisión, código fuente y scripts de validación reproducibles.
+La relevancia de esta distribución radica en su enfoque de "inferencia dual": un mismo backbone residente atiende dos rutas con prefijos KV separados y reutilizables, de modo que se pueden intercalar peticiones de chat y de decisión sin invalidar la caché. El modelo base Gemma 4 E2B-it es un transformer de aproximadamente 24,16 millones de parámetros según los pesos safetensors reportados, con licencia Apache 2.0 y soporte multimodal (imagen, audio y vídeo) mediante el proyector `mmproj-F16.gguf`.
 
-El modelo base es Gemma 4 E2B-it, un transformer de aproximadamente 24,16 millones de parámetros según los safetensors declarados, con licencia Apache 2.0. La distribución está pensada para despliegue local en llama.cpp, con soporte opcional de entrada de imagen, audio y vídeo mediante el proyector multimodal incluido.
+La distribución está pensada para despliegues locales en GPU de consumo (se han publicado mediciones en una RTX 4070 Laptop) y para cargas de trabajo donde la latencia de decisión importa, ya que las decisiones se resuelven en fase de prefill y producen cero tokens de salida. El repositorio ocupa 18,6 GB e incluye varias cuantizaciones del backbone, el adaptador, la cabeza y el manifiesto de checksums.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E2B-it) con adaptador LoRA D1A y cabeza de puntero para decisiones tipadas; motor derivado de llama.cpp |
-| Parametros totales | 24.158.208 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 8192 tokens en la configuración de servidor de ejemplo (`-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (estándar y WSP experimental), Q8_0; adaptador y cabeza en F32 |
+| Arquitectura | Transformer (Gemma 4 E2B-it) con adaptador LoRA y pointer head para decisiones tipadas |
+| Parametros totales | 24.158.208 (pesos safetensors reportados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens por defecto en el ejemplo de servidor; ampliable a 16384 con `-c 16384` |
+| Tipos de cuantizacion | Q4_M1, Q4_WSP (por defecto en el launcher), Q4_K_M, Q8_0, M1 con tabla de tokens Q5_K; adaptador y cabeza en F32; proyector multimodal F16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (backbone y pesos D1A); motor llama.cpp bajo MIT |
-| Formato de pesos | GGUF (backbones, adaptador y cabeza), proyector multimodal `mmproj-F16.gguf` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El paquete se apoya en el backbone Gemma 4 E2B-it de Google, un transformer denso de unos 24,16 millones de parámetros. Sobre él se aplica el adaptador LoRA D1A v0.6 y una cabeza de puntero de John Soliva, ambos convertidos a F32 GGUF, que habilitan una ruta de decisión tipada. El motor de inferencia es un fork de llama.cpp (rama `dual-mode`) que mantiene una sola columna vertebral residente y sirve tanto `/v1/chat/completions` como `/v1/systemone` para decisiones. Las decisiones usan prefill y no producen tokens de salida, lo que las hace adecuadas para clasificación de baja latencia.
+El backbone es Gemma 4 E2B-it de Google, un transformer multimodal que en esta distribución se ejecuta dentro de un fork de llama.cpp (rama `dual-mode`, revisión `918d3533`) capaz de mantener simultáneamente el adaptador LoRA D1A v0.6 y una cabeza de puntero sobre el mismo proceso. La cabeza de decisión transforma estados ocultos en probabilidades tipadas (elección, puntuación y sí/no) mediante prefill, sin decodificación autorregresiva, lo que elimina el coste de generar tokens para las decisiones.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO para el backbone. La variante `gemma-Q4_K_M-refit.gguf` es una edición experimental en el espacio de pesos: se reajustaron las escalas de bloque de 212 tensores Q4_K contra los pesos BF16, preservando los códigos enteros y el tamaño del archivo. El paquete usa la conversión Q8_0 de Unsloth como referencia cualificada. La validación nativa se realizó sobre una NVIDIA GeForce RTX 4070 Laptop GPU (7807 MiB, 7659 MiB libres) con CUDA.
+La cuantización Q4_M1, recomendada para uso mixto, se genera recuantizando los pesos BF16 de Google con la matriz de importancia de Unsloth, manteniendo un tamaño de fichero no superior al Q4_K_M de Unsloth. En esta variante la tabla de embeddings por capa permanece en memoria de host en Q3_K, la atención pasa a Q8_0 y la FFN a Q6_K. No se dispone de información sobre el número de tokens de entrenamiento del backbone ni sobre la composición del dataset del adaptador D1A; la model card solo documenta la evaluación del adaptador sobre 1521 preguntas retenidas frente al D1A original en BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional mediante la ruta de chat estándar de llama.cpp.
-- Toma de decisiones tipadas: elección entre opciones, puntuación y probabilidades de sí/no, sin generar tokens de salida.
-- Inferencia dual en un único proceso con backbone compartido, reduciendo el coste de mantener dos modelos separados.
-- Soporte de entrada multimodal (imagen, audio y vídeo) añadiendo `--mmproj mmproj-F16.gguf` al servidor.
-- Despliegue local con backend CUDA o CPU (`-ngl 0` para CPU).
-- Compatibilidad con el servidor HTTP de llama.cpp, incluyendo endpoints compatibles con OpenAI para chat.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso ni modo thinking explícito.
+- Generación de texto conversacional multi-turno mediante el endpoint `/v1/chat/completions`.
+- Toma de decisiones tipadas mediante el endpoint `/v1/systemone`: elección entre opciones, puntuación y preguntas de sí/no con probabilidades.
+- Decisiones en modo prefill con cero tokens de salida, lo que reduce la latencia frente a la generación autorregresiva.
+- Reutilización de prefijos KV separados para chat y decisión sobre el mismo backbone residente.
+- Entrada multimodal (imagen, audio y vídeo) al cargar `mmproj-F16.gguf` con `--mmproj`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento y clasificación de intenciones: la ruta de decisión devuelve elección y probabilidades sin generar tokens, lo que permite clasificar consultas de usuario en categorías predefinidas con latencia mínima sobre el prefill.
-- Moderación o filtrado binario: el modo sí/no puede usarse para decidir si un contenido cumple una política, aprovechando que no hay decodificación autoregresiva y el coste por petición es bajo.
-- Asistentes conversacionales locales: la ruta de chat sobre Gemma 4 E2B-it permite desplegar un asistente en hardware de consumo, con contexto de 8192 tokens configurable en el servidor de ejemplo.
-- Sistemas de decisión con puntuación: la API de score permite ordenar o priorizar candidatos (por ejemplo, respuestas o acciones) sin generar texto, integrándose en pipelines de ranking.
-- Procesamiento multimodal local: con el proyector `mmproj-F16.gguf` se pueden enviar imágenes, audio o vídeo al mismo servidor para tareas de descripción o clasificación multimodal.
-- Evaluación reproducible de cuantizaciones: el paquete incluye scripts (`make-cases.py`, `decision-metrics.json`, `chat-metrics.json`, `qualification.json`) para reproducir las 108 peticiones públicas y comparar precisión y memoria entre Q4 y Q8 en un entorno propio.
-- Despliegue en estaciones de trabajo con GPU de consumo: la validación en una RTX 4070 Laptop con 7807 MiB indica que el paquete Q8_0 es ejecutable en ese perfil de hardware.
+- Clasificación de tickets de soporte: enviar el estado del ticket y preguntas tipadas de sí/no o de elección al endpoint `/v1/systemone` para enrutar automáticamente sin generar texto, aprovechando que la decisión se resuelve en prefill.
+- Verificación de duplicados en facturación: usar preguntas de tipo sí/no sobre el estado de la factura (por ejemplo, "¿hubo un pago duplicado?") con probabilidades calibradas, como muestra el ejemplo de la model card.
+- Asistentes conversacionales con decisiones intercaladas: alternar peticiones de chat y de decisión en el mismo servidor sin invalidar la caché de prefijos, adecuado para agentes que conversan y clasifican en la misma sesión.
+- Evaluación de riesgo en formularios: puntuar respuestas de usuario con la API de score para priorizar revisiones manuales en flujos de compliance.
+- Análisis de documentos con imagen: cargar el proyector multimodal y combinar decisiones tipadas sobre contenido visual (capturas, formularios escaneados) con respuestas de chat explicativas.
+- Despliegue local en estación de trabajo: ejecutar el servidor en una GPU de consumo (RTX 4070 Laptop en las mediciones publicadas) para prototipos de decisión y chat sin depender de la nube.
+- Enrutado en pipelines de CI/CD: integrar el endpoint de decisión como paso de clasificación binaria (aprobado/rechazado) con latencia baja al no generar tokens.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Q4 WSP (experimental) | Q4_K_M estándar | Q8_0 referencia |
-|---|---|---|---|
-| Preguntas de decisión acertadas (320) | 257 | 257 | 255 |
-| Acuerdo de top-token con BF16 (sonda de 762 posiciones) | 84,51 % | 85,04 % | 96,85 % |
+Resultados publicados en la model card sobre 1521 preguntas retenidas frente al D1A original en BF16 (69,43 % de acierto), medidos en una NVIDIA GeForce RTX 4070 Laptop GPU:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos anteriores corresponden a las pruebas internas de decisión y a la sonda de acuerdo de token superior frente a BF16 documentadas por el autor.
+| Backbone | Correcto | Coincidencia con D1A-BF16 | KL de decisión | KL de chat vs BF16 | Pesos en GPU | Pesos en host |
+|---|---:|---:|---:|---:|---:|---:|
+| Q4 M1 | 70,22 % | 97,76 % | 0,0020 | 0,0316 | 1918 MiB | 1178 MiB |
+| Q4 WSP | 69,17 % | 92,0 % (dato truncado en la información) | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la validación de referencia se ejecutó en una GPU con 7807 MiB totales y 7659 MiB libres para el paquete Q8_0.
-- GPU recomendadas: NVIDIA GeForce RTX 4070 Laptop (validada); se requieren controladores compatibles, CUDA toolkit, CMake y compilador C++17 para la compilación nativa.
-- Cabe en GPU de consumo: sí, según la validación en RTX 4070 Laptop con Q8_0; las variantes Q4_K_M reducen el requisito de memoria.
-- Opciones de despliegue: llama.cpp (fork `dual-mode` incluido), servidor nativo `llama-server` con backend CUDA o CPU; no se documenta soporte para vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no se publican cifras agregadas en la información disponible; el autor remite a `decision-metrics.json`, `chat-metrics.json` y `qualification.json` para tiempos de generación en caliente y resultados por suite.
+- VRAM estimada: en torno a 1918 MiB de pesos en GPU más 1178 MiB en memoria de host para la variante Q4_M1 según las mediciones publicadas; el resto de cuantizaciones no tienen cifras publicadas.
+- GPU recomendadas: NVIDIA con CUDA (la model card documenta una RTX 4070 Laptop); el servidor requiere `--list-devices` con `CUDA0` visible.
+- Cabe en GPU de consumo: sí, al menos en RTX 4070 Laptop para Q4_M1; también existe build para CPU con `-ngl 0`.
+- Opciones de despliegue: llama.cpp mediante el fork `martinobettucci/llama.cpp` rama `dual-mode` (revisión `918d3533`); no se documentan vLLM, TGI ni Ollama.
+- Latencia y throughput: no se publican cifras de latencia ni tokens por segundo; la decisión usa prefill y produce cero tokens de salida, lo que reduce el coste frente a la generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 E2B-it dual-mode (este paquete) | 24.158.208 | 8192 (config. de ejemplo) | Apache 2.0 | GGUF | Incluye ruta de decisión tipada y multimodal |
-| google/gemma-4-E2B-it | no disponible en la información | no disponible | Apache 2.0 | safetensors/GGUF (vía Unsloth) | Backbone base sin adaptador D1A |
-| JohnP1/d1a-e2b-it | no disponible en la información | no disponible | Apache 2.0 | no disponible | Adaptador LoRA y cabeza de decisión originales |
-| unsloth/gemma-4-E2B-it-GGUF | no disponible en la información | no disponible | Apache 2.0 | GGUF | Conversión Q8_0/Q4_K_M usada como base |
+| Gemma 4 E2B-it D1A (esta ficha) | 24.158.208 | 8192 (ampliable a 16384) | Chat + decisiones tipadas en un proceso | Apache 2.0 | GGUF en Hugging Face |
+| Gemma 4 E4B-it D1A | no disponible | no disponible | Misma arquitectura dual en tamaño E4B | Apache 2.0 | GGUF en Hugging Face (P2Enjoy/gemma-4-E4B-it-D1A-GGUF) |
+| D1A v0.6 sobre BF16 (JohnP1/d1a-e2b-it) | no disponible | no disponible | Adaptador y cabeza originales sin cuantizar | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría fuera de la familia D1A.
 
 ## Limitaciones y advertencias
 
-- La variante `gemma-Q4_K_M-refit.gguf` es experimental: modifica escalas de bloque de 212 tensores y su acuerdo de top-token con BF16 (84,51 %) es inferior al de Q4 estándar (85,04 %) y muy inferior al de Q8_0 (96,85 %).
-- El paquete Q8_0 se declara como referencia cualificada; para producción se recomienda esa variante frente a las Q4.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación en la información disponible.
-- El contexto de ejemplo es de 8192 tokens; no se confirma una ventana máxima superior.
-- El despliegue requiere compilar el fork de llama.cpp incluido y verificar las sumas SHA-256; no es un paquete listo para usar con herramientas estándar sin ese paso.
-- La licencia Apache 2.0 permite uso comercial, pero el motor llama.cpp derivado está bajo MIT con avisos de terceros que deben conservarse.
-- La validación de rendimiento se realizó en una única GPU de portátil; el comportamiento en otros entornos no está garantizado por el autor.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- La model card no documenta sesgos conocidos; al heredar el backbone Gemma 4, pueden persistir sesgos del modelo base.
+- Riesgo de alucinación en la ruta de chat; las decisiones tipadas están calibradas sobre un conjunto concreto y pueden degradarse fuera de distribución.
+- El contexto por defecto es de 8192 tokens; conversaciones largas requieren reconfigurar `-c 16384` y `-np 2`.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
+- Requiere un fork específico de llama.cpp (rama `dual-mode`) y una revisión concreta; no funciona con llama.cpp upstream sin ese soporte.
+- El rendimiento publicado corresponde a una única GPU (RTX 4070 Laptop) y a la variante Q4_M1; otras cuantizaciones no tienen mediciones públicas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 y del adaptador D1A.
+- El repositorio incluye un manifiesto `SHA256SUMS`; se recomienda verificar checksums antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/P2Enjoy/gemma-4-E2B-it-D1A-GGUF
-- Modelo base Google: https://huggingface.co/google/gemma-4-E2B-it
-- Conversión GGUF de Unsloth: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Pesos D1A: https://huggingface.co/JohnP1/d1a-e2b-it
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Rama dual-mode del fork: https://github.com/martinobettucci/llama.cpp/tree/dual-mode
-- Resultados del servidor Q8: https://github.com/martinobettucci/llama.cpp/tree/dual-mode/docs/dual-mode/resident-q8.md
-- Resultados del servidor Q4 editado: https://github.com/martinobettucci/llama.cpp/tree/dual-mode/docs/dual-mode/resident-q4.md
-- Estudio de calidad de la edición de pesos Q4: https://github.com/martinobettucci/llama.cpp/tree/dual-mode/docs/dual-mode/q4-weight-edit.md
+- Hugging Face: https://huggingface.co/P2Enjoy/gemma-4-E2B-it-D1A-GGUF
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Adaptador D1A: https://huggingface.co/JohnP1/d1a-e2b-it
+- Model card E4B: https://huggingface.co/P2Enjoy/gemma-4-E4B-it-D1A-GGUF
+- Fork llama.cpp (rama dual-mode): https://github.com/martinobettucci/llama.cpp/tree/dual-mode
+- Revisión cualificada: https://github.com/martinobettucci/llama.cpp/tree/918d3533727823b33f7b07138cfa3cbda0e5ef7f
+- Documentación de caché de prefijos: https://github.com/martinobettucci/llama.cpp/blob/918d3533727823b33f7b07138cfa3cbda0e5ef7f/docs/dual-mode/prefix-cache.md

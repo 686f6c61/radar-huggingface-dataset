@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Inkling-2-Small-Derisked GGUF es la versión cuantizada en formato GGUF del modelo Blackfrost-Research/Inkling-2-Small-Derisked, un modelo de lenguaje de tipo mixture-of-experts (MoE) con 612 000 millones de parámetros totales, 48 capas y 384 expertos con enrutamiento top-8. A su vez, el modelo Derisked deriva de thinkingmachines/Inkling-2-Small, del que hereda la arquitectura y los pesos base tras un proceso de ajuste que el autor denomina "derisking". La conversión a GGUF la publica el usuario freakyskittle y está pensada para su ejecución con llama.cpp.
+Inkling-2-Small-Derisked GGUF es la colección de cuantizaciones en formato GGUF del checkpoint Blackfrost-Research/Inkling-2-Small-Derisked, un modelo de mezcla de expertos (MoE) de 593.722.979.328 parámetros derivado de thinkingmachines/Inkling-2-Small. El trabajo de cuantización lo publica el usuario freakyskittle y está pensado para su uso con llama.cpp, incluyendo soporte de texto e imagen. El modelo base conserva la arquitectura MoE de 48 capas y 384 expertos con enrutamiento top-8, y incorpora una torre de visión, por lo que la pipeline declarada es image-text-to-text.
 
-El interés de esta ficha reside en que permite ejecutar un modelo de escala frontera (612B) en hardware convencional mediante cuantización agresiva y descarga de expertos a RAM del sistema. El repositorio ocupa 119,1 GB e incluye únicamente el backbone de texto: la torre de visión y la cabeza MTP (multi-token prediction) no están convertidas.
+La relevancia de esta ficha radica en que el checkpoint original almacena los expertos de las capas 0-39 en NVFP4 y los de las capas 40-47 en MXFP8, con el resto en BF16. Eso permite generar cuantizaciones que copian bit a bit los expertos NVFP4 y, por tanto, no degradan la parte mayoritaria del modelo aunque se comprima el resto de pesos. El resultado son ficheros que van desde 216 GB (Q2_K) hasta 484 GB (NVFP4-BF16 sin pérdida), lo que sitúa al modelo fuera del alcance de GPUs de consumo y lo orienta a despliegues con gran cantidad de RAM de sistema y GPUs profesionales.
 
-En el momento de la publicación, el trabajo está en curso: solo el cuantizado Q8_0 aparece en subida y ningún fichero ha superado todavía la prueba de humo del autor. Además, se requiere una compilación de llama.cpp con soporte para la arquitectura `inkling2`, que el llama.cpp estándar aún no incorpora.
+El modelo se publica bajo licencia Apache-2.0 según la model card, si bien los pesos Derisked quedan sujetos a los términos del modelo upstream Inkling-2-Small, que deben revisarse antes de redistribuir. La fecha de creación del repositorio es el 27 de noviembre de 2026 y la última actualización el 3 de diciembre de 2026, con 1.687 descargas y 2 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (48 capas, 384 expertos, enrutamiento top-8) |
-| Parametros totales | 612 000 millones (612B) |
-| Parametros activos | no disponible (top-8 sobre 384 expertos; el autor no publica el recuento exacto) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 16384`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, UD-Q4_K_XL, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M, Q2_K, IQ1_M |
+| Arquitectura | Transformer MoE (48 capas, 384 expertos, top-8), con torre de visión |
+| Parametros totales | 593.722.979.328 (593,7 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 16384`) |
+| Tipos de cuantizacion | NVFP4-BF16 (sin pérdida), Q8_0-NVFP4, Q6_K-NVFP4, Q5_K_M-NVFP4, UD-Q4_K_XL, IQ4_XS-NVFP4, Q3_K_M, Q2_K; mmproj en BF16/F16/F32 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 declarada en la model card (el campo `license` del repo indica `other`; los pesos Derisked quedan sujetos a los terminos upstream de Inkling-2-Small) |
-| Formato de pesos | GGUF (shards divididos, un directorio por cuantizacion) |
+| Licencia | Apache-2.0 (pesos Derisked sujetos a términos del upstream Inkling-2-Small) |
+| Formato de pesos | GGUF (shards divididos), más mmproj para visión |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos: 48 capas, 384 expertos por capa y enrutamiento top-8, lo que da un total de 612B parámetros. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO u otras) del modelo original ni del proceso de "derisking" aplicado por Blackfrost-Research.
+El modelo es un transformer de mezcla de expertos con 48 capas, 384 expertos por capa y enrutamiento top-8, según la model card del cuantizador. La particularidad del checkpoint fuente es su mezcla de precisiones: los expertos de las capas 0-39 están almacenados en NVFP4, los de las capas 40-47 en MXFP8 y el resto de pesos en BF16. Esta estructura condiciona todo el proceso de cuantización, porque comprimir por debajo de 4 bits los expertos NVFP4 obliga a recuantizarlos y, por tanto, a introducir pérdida real; por encima de 4 bits no se gana calidad porque la fuente ya es de 4 bits.
 
-La innovación técnica destacable de esta publicación no está en el modelo sino en el empaquetado: los cuantizados IQ y UD-Q4_K_XL emplean una matriz de importancia calculada a partir del Q8_0 sobre texto de calibración. El UD-Q4_K_XL mantiene atención, embeddings y salida en Q8_0, los expertos de la primera y las tres últimas capas en Q6_K y los expertos "down" en Q5_K. Los ficheros se distribuyen como shards GGUF divididos; llama.cpp debe apuntarse al primer shard (`*-00001-of-*.gguf`) y carga el resto automáticamente. La cabeza MTP (multi-token prediction) del modelo original no está incluida en esta conversión.
+Las cuantizaciones marcadas como NVFP4 bit-exact copian los expertos de las capas 0-39 sin modificar y aplican el tipo base elegido al resto de pesos; los expertos de las capas 40-47 (MXFP8 en origen, BF16 en el fichero sin pérdida) siguen el tipo base de cada cuantización. Todas las variantes usan una importance matrix calculada sobre el fichero NVFP4-BF16 sin pérdida con texto de calibración de 10 x 2048 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card menciona una cabeza draft MTP / DSpark que todavía no está incluida en esta publicación.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del backbone de Inkling-2-Small.
-- Generación de código: la prueba de humo del autor consiste en generar un `primes.py` con una función `is_prime` correcta a temperatura 0.
-- Capacidades de visión: no disponibles en estos ficheros, ya que la torre de visión no se ha convertido.
-- Decodificación especulativa vía MTP: no disponible, la cabeza MTP no está incluida.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo "thinking": no disponible en la información proporcionada.
+- Generación de texto conversacional, según la etiqueta `conversational` y la plantilla de chat empleada en las pruebas.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante la torre de visión y los ficheros mmproj en BF16, F16 o F32.
+- Razonamiento y generación de código: la prueba de humo del cuantizador exige escribir un `primes.py` con una función `is_prime` que se ejecute y produzca los primos correctos por debajo de 50.
+- Soporte de plantilla de chat vía `--jinja` en llama.cpp.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Capacidades multilingües: no disponible.
+- Tool calling, function calling y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 612B con presupuesto de VRAM limitado: usando `-ot "exps=CPU"` los expertos residen en RAM del sistema y el resto de pesos en GPU, lo que permite servir el modelo en una estación de trabajo con suficiente memoria RAM y una GPU de gama alta.
-- Evaluación comparativa de cuantizaciones extremas: la familia de cuantizados (de Q8_0 a IQ1_M, con variantes IQ y UD) permite estudiar la degradación de calidad a medida que baja el tamaño, útil para investigación sobre cuantización de MoE de gran escala.
-- Generación de código en pipelines internos: el modelo puede producir scripts y funciones (el autor valida con `is_prime`) para tareas de automatización y utilidades de desarrollo, siempre que se disponga de la compilación de llama.cpp con soporte `inkling2`.
-- Despliegue con llama-server: el ejemplo del autor arranca un servidor HTTP con plantilla Jinja (`--jinja`) y atención flash (`-fa on`), adecuado para prototipos de API interna.
-- Experimentación con arquitecturas MoE de enrutamiento top-8: útil para investigadores que quieran analizar el comportamiento de 384 expertos por capa en un entorno GGUF reproducible.
-- Pruebas de robustez y seguridad tras el "derisking": permite comparar el comportamiento del modelo Derisked frente al original en escenarios de generación libre, como parte de una evaluación de riesgos.
+- Asistente conversacional de propósito general autoalojado: el modelo puede atender diálogos multi-turno con 16.384 tokens de contexto en el ejemplo de llama.cpp, lo que encaja en despliegues donde la conversación debe permanecer en infraestructura propia.
+- Análisis de documentos con imágenes: al combinar texto y visión mediante `--mmproj`, puede describir capturas, diagramas o páginas escaneadas y responder preguntas sobre ellas en un mismo flujo.
+- Generación de código en pipelines internos: la prueba de humo valida la escritura de scripts Python ejecutables, por lo que puede usarse para generar utilidades, tests o parches en entornos controlados con revisión humana.
+- Investigación sobre cuantización extrema: al ser un MoE de casi 600 B con expertos NVFP4 nativos, sirve como banco de pruebas para estudiar la degradación de calidad entre Q2_K (216 GB) y NVFP4-BF16 sin pérdida (484 GB).
+- Despliegue con offloading de expertos: la opción `-ot "exps=CPU"` permite mantener los expertos en RAM de sistema y el resto en GPU, útil en servidores con mucha memoria y GPUs de gama profesional.
+- Evaluación comparativa de kernels NVFP4: en GPUs Blackwell los expertos NVFP4 se ejecutan de forma nativa; en otras arquitecturas caen a kernels de CPU, lo que permite medir el impacto del hardware en el rendimiento.
+- Prototipado de asistentes multimodales con llama.cpp: al integrarse en `llama-server`, puede conectarse a interfaces compatibles con la API de OpenAI para demos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única validación documentada es una prueba de humo cualitativa: el cuantizador marca un fichero como "passed" cuando carga en `llama-server` y, con la plantilla de chat a temperatura 0, genera un `primes.py` con una función `is_prime` que parsea, se ejecuta e imprime correctamente los primos por debajo de 50.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del cuantizado y de la estrategia de offload. Con `-ot "exps=CPU"`, los expertos van a RAM y solo los tensores densos (atención, embeddings, salida) ocupan VRAM; el resto del presupuesto se cubre con RAM del sistema.
-- Tamaños de fichero por cuantizado (según la model card): Q8_0 631 GB, Q6_K ~500 GB, Q5_K_M ~435 GB, UD-Q4_K_XL ~380 GB, Q4_K_M ~370 GB, IQ4_NL ~345 GB, IQ4_XS ~325 GB, Q3_K_M ~295 GB, Q2_K ~210 GB, IQ1_M ~135 GB.
-- GPU recomendadas: no especificadas por el autor. Por el volumen de pesos densos y el requisito de RAM, se requiere una GPU con suficiente VRAM para los tensores no-expertos más un sistema con cientos de GB de RAM para los expertos en los cuantizados grandes.
-- ¿Cabe en GPU de consumo? No de forma completa: incluso el cuantizado más pequeño (IQ1_M, ~135 GB) excede la VRAM de cualquier GPU de consumo; requiere offload de expertos a RAM.
-- Opciones de despliegue: llama.cpp (obligatorio, con soporte `inkling2`, commit `5917b39ff7b58a808eced9d5c3d63b06f57d6972` o posterior) a través de `llama-server` o `llama-cli`. vLLM, TGI y Ollama no están indicados como compatibles en la información disponible.
-- Latencia y throughput: no disponibles. El autor no publica mediciones.
+- VRAM/RAM estimada: los ficheros van de 216 GB (Q2_K) a 484 GB (NVFP4-BF16); el ejemplo de uso con UD-Q4_K_XL ocupa 342 GB, con los expertos en RAM de sistema y el resto en GPU.
+- GPU recomendadas: GPUs Blackwell para ejecutar los expertos NVFP4 de forma nativa; en otras arquitecturas los expertos caen a kernels de CPU, por lo que la GPU pierde buena parte de su ventaja.
+- GPU de consumo: no cabe en ninguna GPU de consumo actual; el modelo exige memoria agregada muy superior a la de una RTX 4090 (24 GB) incluso en la cuantización más agresiva.
+- Opciones de despliegue: llama.cpp `master` con soporte de Inkling 2 (commits que incluyan los PR #32217 para texto y visión y #32657 para escalas NVFP4 por experto), mediante `llama-server`. No se documenta soporte en vLLM, TGI, Ollama ni otros motores.
+- Carga de shards: se apunta llama.cpp al primer fragmento (`*-00001-of-*.gguf`) y carga el resto automáticamente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Small-Derisked GGUF (esta ficha) | 593,7 B (MoE, 384 expertos, top-8) | no disponible | Apache-2.0 (sujeto a términos upstream) | GGUF + mmproj | Hugging Face, llama.cpp |
+| Blackfrost-Research/Inkling-2-Small-Derisked | no disponible | no disponible | sujeta a términos upstream | safetensors (checkpoint fuente) | Hugging Face |
+| thinkingmachines/Inkling-2-Small | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Inkling-2-Small-Derisked GGUF | 612B (MoE, top-8) | no disponible | Apache-2.0 declarada / sujeta a terminos upstream | GGUF |
-| Alternativas de escala similar | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos upstream en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Trabajo en curso: en el momento de la publicación solo el Q8_0 estaba en subida y ningún cuantizado había superado la prueba de humo del autor; los ficheros pueden estar rotos.
-- Compatibilidad: llama.cpp estándar no carga estos ficheros; se necesita una compilación con soporte de la arquitectura `inkling2` (commit `5917b39ff7b58a808eced9d5c3d63b06f57d6972`).
-- Sin visión ni MTP: la torre de visión y la cabeza de multi-token prediction no están convertidas, por lo que no hay capacidades multimodales ni decodificación especulativa.
-- Licencia ambigua: el repositorio declara `license: other` con `license_name: apache-2.0`, y la model card advierte de que los pesos Derisked están sujetos a los términos de Inkling-2-Small. Es imprescindible revisar la licencia upstream antes de redistribuir o desplegar en producción.
-- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de sesgo ni de fiabilidad para este modelo en la información disponible.
-- Idiomas: no se especifican los idiomas soportados.
-- Requisitos de memoria: incluso el cuantizado más pequeño ocupa ~135 GB, lo que limita su uso a sistemas con gran cantidad de RAM y una GPU dedicada para los tensores densos.
-- Contexto: no se ha documentado la longitud máxima de contexto del modelo; el ejemplo de uso fija `-c 16384`, que no debe interpretarse como el límite del modelo.
+- Solo deben usarse las cuantizaciones marcadas como "passed" en la tabla del autor; el resto no ha superado la prueba de humo y puede estar roto.
+- Los ficheros mmproj no se han probado todavía con una imagen real según la model card, por lo que la ruta de visión no está validada de extremo a extremo.
+- Las cuantizaciones por debajo de 4 bits (Q3_K_M y Q2_K) recuantizan los expertos NVFP4 y, por tanto, introducen pérdida de calidad respecto al checkpoint fuente.
+- La cabeza draft MTP / DSpark no está incluida, de modo que no se puede aprovechar la decodificación especulativa asociada.
+- El tamaño del repositorio (2.551,4 GB) y de cada fichero (216-484 GB) hace inviable su uso en hardware de consumo y complica la descarga y el almacenamiento.
+- La licencia Apache-2.0 del modelo base convive con los términos del upstream Inkling-2-Small aplicables a los pesos Derisked; es necesario revisarlos antes de redistribuir o desplegar en producción.
+- No hay información sobre sesgos, tasas de alucinación, cobertura idiomática ni evaluación de seguridad del modelo.
+- El soporte depende de una versión concreta de llama.cpp `master`; versiones anteriores no cargarán el modelo correctamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/freakyskittle/Inkling-2-Small-Derisked-GGUF
+- Repositorio GGUF: https://huggingface.co/freakyskittle/Inkling-2-Small-Derisked-GGUF
 - Modelo base (Derisked): https://huggingface.co/Blackfrost-Research/Inkling-2-Small-Derisked
-- Modelo upstream original: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Commit de llama.cpp con soporte `inkling2`: `5917b39ff7b58a808eced9d5c3d63b06f57d6972` ("convert : map the Inkling-2 LoRA tensor names (#33055)")
+- Modelo upstream: https://huggingface.co/thinkingmachines/Inkling-2-Small
+- PR de llama.cpp con soporte de Inkling 2 (texto y visión): https://github.com/ggml-org/llama.cpp/pull/32217
+- PR de llama.cpp con escalas NVFP4 por experto: https://github.com/ggml-org/llama.cpp/pull/32657

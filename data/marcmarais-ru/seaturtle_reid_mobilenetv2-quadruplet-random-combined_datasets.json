@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "marcmarais-ru/seaturtle_reid_mobilenetv2-quadruplet-random-combined_datasets",
+  "slug": "marcmarais-ru-seaturtle_reid_mobilenetv2-quadruplet-random-combined_datasets",
+  "author": "marcmarais-ru",
+  "url": "https://huggingface.co/marcmarais-ru/seaturtle_reid_mobilenetv2-quadruplet-random-combined_datasets",
+  "created_at": "2026-06-16T13:46:07.000Z",
+  "updated_at": "2026-12-04T12:07:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "computer-vision",
+    "re-identification",
+    "animal-re-identification",
+    "sea-turtles",
+    "mobilenetv2",
+    "embedding",
+    "image-feature-extraction",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9046,
+  "trending_score": 0,
+  "parameters": 2914881,
+  "parameters_human": "2.9M",
+  "storage_bytes": 116934892,
+  "storage_human": "117 MB",
+  "context_length": null,
+  "base_model": "mobilenetv2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

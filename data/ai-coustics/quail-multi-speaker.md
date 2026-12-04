@@ -2,108 +2,117 @@
 
 ## Resumen
 
-Quail Multi Speaker es un modelo de mejora de voz (speech enhancement) de tipo audio-a-audio desarrollado por ai-coustics, orientado a eliminar ruido y reverberacion de audio de microfono en tiempo real, preservando a todos los hablantes presentes. No es un modelo de lenguaje ni un sistema ASR: actua como preprocesador o "primer" para pipelines de speech-to-text y agentes de voz, de modo que el motor STT posterior recibe una senal mas limpia. Su propuesta de valor es operar con 30 ms de latencia, sin GPU y sin dependencia de ONNX, lo que facilita su integracion en produccion.
+Quail Multi Speaker es un modelo de mejora de voz (speech enhancement) de tipo audio-a-audio desarrollado por ai-coustics, orientado a eliminar ruido y reverberación de audio de micrófono en tiempo real preservando todas las voces presentes en la señal. Su función principal es actuar como preprocesador de entrada para sistemas de reconocimiento automático de voz (ASR/STT) y agentes de voz, de modo que el motor de transcripción reciba una señal limpia. El modelo se distribuye a través del paquete `aic-sdk` (disponible en Python, Rust, C/C++, Node.js y WebAssembly) y no requiere GPU ni dependencia de ONNX.
 
-El modelo se ofrece en dos frecuencias de muestreo, 8 kHz y 16 kHz, y se distribuye a traves del paquete `aic-sdk`, disponible para Python, Rust, C/C++, Node.js y WebAssembly. La inferencia se realiza bloque a bloque sobre audio mono float32, lo que lo hace adecuado para procesamiento en streaming con requisitos de tiempo real. Su licencia es propietaria (`ai-coustics-model-license`) y requiere una clave SDK, con una prueba gratuita de 30 dias.
+La propuesta diferencial es la latencia: 30 ms, lo que lo hace apto para pipelines conversacionales en tiempo real. Está disponible en dos frecuencias de muestreo, 8 kHz y 16 kHz, y el autor declara reducciones de hasta un 30 % en la tasa de error de palabra (WER) sobre condiciones ruidosas, de campo lejano y con múltiples hablantes. La mejora es ajustable en tiempo de ejecución mediante un parámetro de nivel de enhancement entre 0.0 y 1.0, lo que permite optimizar la salida para un motor STT concreto.
 
-La relevancia actual del modelo radica en el cuello de botella que introduce el ruido en entornos de campo lejano y con multiples hablantes para los sistemas de reconocimiento de voz y los agentes conversacionales. ai-coustics declara una reduccion de la tasa de error de palabra (WER) de hasta el 30 % en condiciones ruidosas, lo que lo posiciona como una pieza de infraestructura para despliegues de Voice AI en produccion mas que como un modelo generativo de proposito general.
+A diferencia de Quail Voice Focus, que aísla a un hablante principal, Quail Multi Speaker conserva a todos los interlocutores, lo que lo hace adecuado para reuniones, telepresencia y transcripción de conversaciones grupales. El modelo es agnóstico al idioma y se publica bajo la licencia propietaria ai-coustics-model-license, con acceso mediante clave de SDK.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de mejora de voz audio-a-audio, inferencia bloque a bloque) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (procesamiento por bloques de audio; tamano de bloque definido por `config.block_size`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | agnostico al idioma (language-agnostic) |
-| Licencia | ai-coustics-model-license (propietaria, requiere clave SDK) |
-| Formato de pesos | pesos gestionados por `aic-sdk` mediante `aic.Model.download` / `aic.Model.from_file`; formatos concretos no disponibles |
+| Arquitectura | no disponible (modelo de mejora de voz audio-a-audio; detalles internos no publicados) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por bloques en tiempo real) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | agnóstico al idioma (language-agnostic) |
+| Licencia | ai-coustics-model-license (propietaria, con clave de SDK) |
+| Formato de pesos | no disponible (ficheros descargados vía `aic.Model.download` dentro del SDK) |
 | Frecuencias de muestreo | 8 kHz y 16 kHz |
 | Latencia | 30 ms |
-| Canales | mono (float32) |
+| Requisito de GPU | ninguno (CPU) |
+| Entrada | audio mono float32 por bloques |
+| Librería | aic-sdk |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo (tipo de red, numero de capas o parametros). La model card describe un modelo de speech-to-speech que elimina ruido y reverberacion en tiempo real y que esta optimizado para la precision del STT aguas abajo. El procesamiento es por bloques de tamano fijo (`config.block_size`), lo que encaja con un diseno de streaming de baja latencia y apto para tiempo real.
+No se han publicado detalles sobre la arquitectura interna del modelo (tipo de red, número de parámetros, capas o mecanismo de procesamiento). La model card únicamente describe su comportamiento externo: procesamiento por bloques de audio mono en float32, seguro para tiempo real, con una latencia de 30 ms y una configuración óptima generada por `aic.ProcessorConfig.optimal(model)`. El modelo se ejecuta en CPU sin necesidad de GPU ni de ONNX Runtime, lo que sugiere una implementación optimizada y ligera, pero no se confirma la familia arquitectónica.
 
-Tampoco se detallan los datos de entrenamiento (numero de horas, composicion del dataset, tecnicas de aumento) ni si se emplearon metodos de alineacion o ajuste fino especificos. La unica innovacion tecnica explicitamente documentada es la ausencia de dependencia de ONNX y la ejecucion sin GPU, junto con un parametro ajustable en tiempo de ejecucion (`ProcessorParameter.EnhancementLevel`, rango 0.0-1.0) que permite calibrar la intensidad de la mejora para un motor STT concreto.
+Tampoco se especifican los datos de entrenamiento (número de horas de audio, composición del dataset, presencia de ruido sintético o real, condiciones de campo lejano). El autor declara que el modelo está optimizado para precisión de STT y que reduce el WER hasta un 30 %, pero no se documenta si hubo entrenamiento con objetivos perceptuales, discriminativos o una combinación. El ajuste del nivel de enhancement en tiempo de ejecución es la única capacidad de control documentada.
 
 ## Capacidades
 
-- Mejora de voz audio-a-audio en tiempo real: eliminacion de ruido y reverberacion de audio de microfono.
-- Preservacion de multiples hablantes simultaneos (multi-speaker), a diferencia de los modelos de aislamiento de hablante principal.
-- Optimizacion explicita para precision de speech-to-text, con reduccion declarada de hasta el 30 % de WER.
-- Soporte de dos frecuencias de muestreo: 8 kHz y 16 kHz.
-- Independencia del idioma: al ser un modelo de senal, no esta limitado a un conjunto de lenguas.
-- Ajuste dinamico de la intensidad de mejora mediante `EnhancementLevel` (0.0-1.0).
-- Procesamiento por bloques compatible con streaming y tiempo real (latencia de 30 ms).
-- Ejecucion sin GPU y sin ONNX.
-- SDK multi-lenguaje: Python, Rust, C/C++, Node.js y WebAssembly.
-- No incluye generacion de texto, razonamiento, codigo, vision ni tool calling; su funcion es exclusivamente de preprocesado de audio.
+- Mejora de voz en tiempo real: eliminación de ruido y reverberación de audio de micrófono con 30 ms de latencia.
+- Preservación de múltiples hablantes: no suprime voces competidoras, a diferencia de los modelos de aislamiento de hablante principal.
+- Preprocesador para ASR/STT: optimizado para mejorar la precisión de transcripción en condiciones ruidosas y de campo lejano.
+- Soporte de 8 kHz y 16 kHz: compatible con pipelines de telefonía y de voz de banda ancha.
+- Agnóstico al idioma: no está restringido a un conjunto de lenguas concreto.
+- Ajuste dinámico del nivel de enhancement (0.0 a 1.0) para adaptar la salida a un motor STT específico.
+- Procesamiento por bloques seguro para tiempo real, sin GPU ni ONNX.
+- Integración vía SDK en Python, Rust, C/C++, Node.js y WebAssembly.
+- Conectividad con agentes de codificación mediante servidor MCP (`https://mcp.ai-coustics.com/mcp`).
+- No incluye generación de texto, razonamiento, código, matemáticas ni visión; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Preprocesado para pipelines ASR en produccion: se coloca delante del motor STT para limpiar el audio de entrada y reducir el WER en entornos ruidosos; su latencia de 30 ms permite mantener la conversacion en tiempo real.
-- Agentes de voz en atencion al cliente: al mejorar la senal de microfono antes del reconocimiento, reduce transcripciones erroneas en llamadas con ruido de fondo o reverberacion, lo que mejora la comprension de intenciones y la respuesta del agente.
-- Reuniones y salas con multiples hablantes: al preservar a todos los hablantes (no aisla uno solo), es adecuado para transcripcion de reuniones y diarizacion aguas abajo en escenarios de campo lejano.
-- Telefonia y VoIP: la variante de 8 kHz encaja con la banda telefonica, por lo que puede integrarse en centralitas y flujos de atencion telefonica para limpiar la senal antes del STT.
-- Captura en dispositivos embebidos o edge: al no requerir GPU y ofrecer SDK para C/C++, Rust y WebAssembly, puede ejecutarse en dispositivos con recursos limitados.
-- Integracion en frameworks de agentes de voz: la documentacion incluye quickstarts para LiveKit y Pipecat, lo que permite incorporarlo como etapa de mejora dentro de pipelines conversacionales existentes.
-- Calibracion por motor STT: mediante `EnhancementLevel` se puede ajustar la agresividad de la mejora para maximizar la precision del motor de reconocimiento concreto usado en cada despliegue.
+- Transcripción de reuniones multihablante: el modelo limpia el audio de micrófonos de sala antes de enviarlo al motor ASR, preservando todas las voces y reduciendo el WER en entornos con ruido de fondo y reverberación.
+- Agentes de voz en atención al cliente: al operar con 30 ms de latencia y sin GPU, puede insertarse en el pipeline de captura de audio de un agente conversacional para que el STT reciba señal limpia en tiempo real.
+- Telefonía y centros de llamadas: la variante de 8 kHz encaja en flujos telefónicos de banda estrecha, donde el ruido de línea y la reverberación degradan la transcripción.
+- Subtitulado y actas en directo: la baja latencia permite generar transcripciones en vivo de conversaciones grupales con varios participantes.
+- Dispositivos de borde y embebidos: al no requerir GPU ni ONNX, puede desplegarse en CPU en hardware limitado, incluidos entornos WebAssembly en navegador.
+- Preprocesado en pipelines de voice AI existentes: se integra como etapa previa al STT en frameworks como LiveKit o Pipecat, con quickstarts documentados por el autor.
+- Prototipado asistido por agentes: mediante el servidor MCP, un agente de codificación puede obtener un token temporal y los ficheros del modelo para construir una prueba de concepto sin registro manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks detallados en la informacion disponible. La model card unicamente declara una reduccion de la tasa de error de palabra (WER) de hasta el 30 % en condiciones ruidosas, sin tablas de resultados por conjunto de datos ni comparaciones numericas con otros modelos.
+La model card no presenta tablas de benchmarks con métricas por conjunto de datos. El único dato de rendimiento declarado es cualitativo y agregado:
+
+| Métrica | Valor declarado |
+|---|---|
+| Reducción de WER (hasta) | 30 % |
+| Latencia | 30 ms |
+| Frecuencias de muestreo | 8 kHz y 16 kHz |
+| Requisito de GPU | ninguno |
+
+No se especifican los conjuntos de evaluación, los motores STT utilizados ni las condiciones exactas de medida. No se han publicado resultados de benchmarks detallados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para ejecutarse sin GPU.
-- GPU recomendadas: no necesarias. La inferencia se realiza en CPU.
-- Compatibilidad con GPU de consumo: no aplica, ya que no requiere GPU.
-- Despliegue: mediante el paquete `aic-sdk` (Python, Rust, C/C++, Node.js, WebAssembly); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- VRAM: no aplica; el modelo se ejecuta en CPU.
+- GPU: no necesaria. No se documentan GPU recomendadas porque el modelo no las requiere.
+- Cabe en cualquier CPU de consumo; el autor no publica requisitos mínimos de CPU ni de memoria RAM.
+- Despliegue: mediante el paquete `aic-sdk` en Python, Rust, C/C++, Node.js y WebAssembly. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia: 30 ms declarados por el autor.
 - Throughput: no disponible.
-- Requisitos adicionales: clave SDK (`aic-sdk-key`) obtenida en developers.ai-coustics.com; audio de entrada mono en float32 procesado por bloques de `config.block_size`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Uso previsto | Frecuencias | Latencia | Licencia |
+| Modelo | Función | Frecuencias | Latencia | Licencia | Notas |
 |---|---|---|---|---|---|
-| Quail Multi Speaker | Quail | STT en condiciones ruidosas, campo lejano y multiples hablantes; reduccion de WER de hasta 30 % | 8 y 16 kHz | 30 ms | ai-coustics-model-license |
-| Quail Voice Focus | Quail | Aislamiento del hablante principal para agentes de voz; hasta 43 % menos errores de palabra | 16 kHz (usable en 8 kHz) | no disponible | ai-coustics-model-license |
-| Rook Multi Speaker | Rook | Escucha humano-a-humano (conferencias, telefonia); mejora perceptiva de ruido, reverberacion y distorsion | hasta 48 kHz | no disponible | ai-coustics-model-license |
-| VAD Multi Speaker / VAD Voice Focus | VAD | Deteccion de actividad de voz robusta al ruido | no disponible | no disponible | ai-coustics-model-license |
+| Quail Multi Speaker | Denoising para STT en condiciones multihablante | 8 y 16 kHz | 30 ms | ai-coustics-model-license | Hasta 30 % de reducción de WER; sin GPU |
+| Quail Voice Focus | Aislamiento de hablante principal para STT y agentes de voz | 16 kHz (usable en 8 kHz) | no disponible | ai-coustics-model-license | Hasta 43 % menos errores de palabra; no apto para multihablante |
+| Rook Multi Speaker | Mejora perceptual para escucha humana (conferencia, telefonía) | hasta 48 kHz | no disponible | ai-coustics-model-license | No recomendado para voice AI |
+| VAD Multi Speaker | Detección de actividad de voz robusta al ruido | no disponible | no disponible | ai-coustics-model-license | Complementario, no sustituye al denoising |
 
-Los tres modelos de la familia Quail/Rook comparten licencia propietaria y ecosistema SDK; la eleccion depende del caso: Quail Multi Speaker para STT multi-hablante, Quail Voice Focus para agentes con un hablante principal y Rook para escucha humana.
+Los tres primeros son productos de la misma familia y comparten licencia y SDK. No se dispone de datos de benchmarks comparativos entre ellos más allá de las cifras de reducción de WER declaradas por el autor.
 
 ## Limitaciones y advertencias
 
-- Modelo propietario con licencia `ai-coustics-model-license`: el uso comercial esta sujeto a los terminos de ai-coustics y requiere clave SDK; no es software libre ni de codigo abierto.
-- Requiere una clave SDK para funcionar; la prueba gratuita es de 30 dias y despues es necesario un plan de pago o licencia empresarial.
-- Entrada limitada a audio mono en float32; no procesa audio estereo o multicanal de forma nativa.
-- Frecuencias de muestreo limitadas a 8 kHz y 16 kHz; no esta pensado para audio de alta fidelidad (para eso ai-coustics remite a Rook Multi Speaker, hasta 48 kHz).
-- No es un modelo de reconocimiento de voz: no transcribe ni genera texto; debe combinarse con un motor STT.
-- No esta disenado para aislamiento de un hablante principal; para ese caso ai-coustics recomienda Quail Voice Focus.
-- No se publican detalles de arquitectura, datos de entrenamiento ni benchmarks completos, lo que limita la evaluacion independiente del rendimiento real.
-- No se dispone de informacion sobre sesgos, robustez frente a tipos concretos de ruido ni comportamiento en idiomas o acentos especificos.
-- La cifra de reduccion de WER (hasta 30 %) es una declaracion del autor y depende del motor STT y de las condiciones acusticas; conviene validarla en el entorno de despliegue propio.
-- No se documentan limitaciones de contexto ni de idioma, ya que el modelo es independiente del idioma y procesa senal, no texto.
+- Licencia propietaria: el uso está sujeto a la ai-coustics-model-license y requiere una clave de SDK; es necesario revisar los términos para uso comercial.
+- Acceso condicionado: la descarga y el uso requieren registro en el portal de desarrolladores (prueba de 30 días sin tarjeta) o un token temporal vía MCP.
+- Entrada mono: el ejemplo oficial exige audio mono; no se documenta soporte multicanal.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni ejecuta tool calling. Cualquier expectativa en ese sentido es incorrecta.
+- Ámbito limitado a speech enhancement: no realiza diarización, reconocimiento de hablante ni transcripción; debe combinarse con un motor STT.
+- Idiomas: se declara agnóstico, pero no se publican evaluaciones por idioma ni por acento.
+- Alucinación y sesgos: no aplican en el sentido de los LLM, pero no se documentan sesgos acústicos (por ejemplo, degradación diferencial según tipo de voz o ruido).
+- Datos técnicos incompletos: no se publican arquitectura, parámetros, dataset de entrenamiento ni benchmarks detallados, lo que dificulta una evaluación independiente.
+- Ajuste de enhancement: un nivel demasiado alto podría eliminar información útil para el STT; el autor recomienda ajustarlo por motor, pero no ofrece guías cuantitativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-coustics/quail-multi-speaker
-- Documentacion de Quail Multi Speaker: https://docs.ai-coustics.com/models/speech-enhancement/quail-multi-speaker
-- Quickstart del SDK: https://docs.ai-coustics.com/models/get-started/sdk-quickstart
-- Documentacion general: https://docs.ai-coustics.com
-- Quickstart LiveKit: https://docs.ai-coustics.com/models/get-started/livekit-quickstart
-- Ejemplo Pipecat: https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-aicoustics.py
-- Artefactos y checksums: https://artifacts.ai-coustics.io
-- SDK Python en PyPI: https://pypi.org/project/aic-sdk/
-- Clave SDK gratuita: https://developers.ai-coustics.com
+- Web de ai-coustics: https://ai-coustics.com/
 - Licencia del modelo: https://ai-coustics.com/legal/model-license
-- Licencia empresarial: https://ai-coustics.com/
+- Documentación de Quail Multi Speaker: https://docs.ai-coustics.com/models/speech-enhancement/quail-multi-speaker
+- Quickstart del SDK: https://docs.ai-coustics.com/models/get-started/sdk-quickstart
+- Documentación general: https://docs.ai-coustics.com
+- Portal de desarrolladores y claves SDK: https://developers.ai-coustics.com
+- Paquete `aic-sdk` en PyPI: https://pypi.org/project/aic-sdk/
+- Servidor MCP: https://mcp.ai-coustics.com/mcp
+- Quickstart LiveKit: https://docs.ai-coustics.com/models/get-started/livekit-quickstart
+- Repositorio Pipecat: https://github.com/pipecat-ai/pipecat
 - Quail Voice Focus: https://huggingface.co/ai-coustics/quail-voice-focus
 - Rook Multi Speaker: https://huggingface.co/ai-coustics/rook-multi-speaker
 - VAD Multi Speaker: https://huggingface.co/ai-coustics/vad-multi-speaker

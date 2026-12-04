@@ -2,102 +2,100 @@
 
 ## Resumen
 
-mradermacher/Ocean-1-4B-i1-GGUF es una version cuantizada en formato GGUF del modelo OceanLabs/Ocean-1-4B, publicada por el usuario mradermacher, especializado en la generacion de cuantizaciones con matriz de importancia (imatrix). El modelo base es un LLM de tipo agente (etiquetas "llm", "ocean1" y "agent") con aproximadamente 4.000 millones de parametros segun su denominacion, orientado a tareas de razonamiento y uso de herramientas.
+Ocean-1-4B-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base OceanLabs/Ocean-1-4B, un modelo de lenguaje de 4.112 millones de parámetros (4,1B) orientado a tareas de agente y conversación. El autor original es OceanLabs y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Esta versión concreta no es un modelo nuevo, sino un conjunto de pesos cuantizados en formato GGUF con calibración imatrix, pensado para ejecución local con llama.cpp y herramientas compatibles.
 
-El repositorio no contiene un modelo nuevo, sino una coleccion de pesos GGUF derivados del base mediante cuantizacion ponderada con imatrix, una tecnica que calibra la perdida de precision por capa usando un dataset de calibracion y que suele ofrecer mejor relacion calidad/tamano que la cuantizacion estatica equivalente. Se ofrecen 24 variantes de cuantizacion, desde IQ1_S hasta Q6_K, ademas de un fichero imatrix propio para generar cuantizaciones personalizadas.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 4B en hardware de consumo con un tamaño de fichero que va desde 1,3 GB en las cuantizaciones más agresivas (IQ1_S) hasta 3,5 GB en Q6_K. El repositorio ocupa 50,4 GB en total porque incluye todas las variantes de cuantización, pero el usuario descarga únicamente el fichero que necesita. Las etiquetas del modelo lo identifican como "agent" y "conversational", y el idioma declarado es únicamente inglés.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de familia agentica de 4B en hardware de consumo mediante llama.cpp u Ollama, con licencia Apache 2.0 y sin restricciones de uso comercial. No se dispone de informacion publica sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+No se dispone de información sobre la longitud de contexto, la arquitectura interna ni los datos de entrenamiento en la documentación proporcionada. La model card del cuantizador es puramente operativa: describe los ficheros, sus tamaños y recomendaciones de calidad, sin entrar en detalles técnicos del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no documentada en la informacion proporcionada) |
-| Parametros totales | 884.952 segun metadatos de safetensors del repositorio; la denominacion del modelo indica ~4B, por lo que el dato de metadatos resulta inconsistente y no se puede confirmar |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (modelo transformer, segun tags de transformers) |
+| Parametros totales | 4.112.079.360 (4,1B) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small-IQ4_NL); se incluye tambien un fichero imatrix (0,1 GB) para generar cuantizaciones propias |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones con matriz de importancia, "i1") |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con calibracion imatrix) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base esta en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base OceanLabs/Ocean-1-4B en el material proporcionado. La model card del repositorio cuantizado no describe el tipo de red (transformer denso, MoE, SSM o hibrida), el numero de capas, la dimension oculta ni el mecanismo de atencion. La unica pista estructural es la etiqueta "agent" asociada al modelo y la nomenclatura "Ocean-1", que sugiere una primera generacion de la familia Ocean de OceanLabs.
+No se dispone de información sobre la arquitectura interna del modelo base OceanLabs/Ocean-1-4B en la documentación proporcionada. Los tags de Hugging Face indican que es compatible con la librería transformers y que se trata de un LLM de tipo transformer, pero no se especifica si emplea atención estándar, atención lineal, arquitectura híbrida o alguna variante MoE. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco se documentan los datos de entrenamiento: no hay cifras de tokens, composicion del dataset, ni referencias a fases de ajuste como SFT, RLHF o DPO. Respecto a la innovacion tecnica de este repositorio concreto, la aportacion es la cuantizacion con imatrix (importancia por capa), que ajusta la cuantizacion de cada tensor segun su relevancia funcional estimada sobre un corpus de calibracion. El autor indica que las variantes "i1" suelen superar en calidad a las cuantizaciones estaticas de tamano comparable; el repositorio mradermacher/Ocean-1-4B-GGUF contiene las versiones estaticas equivalentes.
+Lo que sí está documentado es el proceso de cuantización: mradermacher ha generado las variantes GGUF con calibración imatrix (importance matrix), un método que ajusta la cuantización según la importancia de cada peso medida sobre un corpus de calibración, mejorando la calidad respecto a cuantizaciones estáticas del mismo tamaño. El repositorio incluye el fichero imatrix (`Ocean-1-4B.imatrix.gguf`, 0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Existe también una colección de cuantizaciones estáticas en el repositorio mradermacher/Ocean-1-4B-GGUF.
 
 ## Capacidades
 
-- Generacion de texto en ingles: es la funcion base del modelo, si bien no se detallan capacidades especificas de razonamiento, codigo o matematicas en la informacion disponible.
-- Orientacion agentica: el modelo base esta etiquetado con "agent" y "ocean1", lo que sugiere un diseno para flujos de agente y uso de herramientas, aunque no se documentan detalles de tool calling ni de function calling.
-- Uso local y sin conexion: al distribuirse en GGUF, permite inferencia en CPU y GPU de consumo sin dependencia de servicios en la nube.
-- Multilingue: no disponible; el unico idioma declarado es el ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible, no se mencionan en la documentacion.
-- Ajuste de calidad por cuantizacion: la disponibilidad de 24 variantes permite seleccionar el equilibrio entre huella de memoria y fidelidad de pesos.
+- Generación de texto conversacional en inglés, según la etiqueta "conversational" del modelo.
+- Orientación a tareas de agente, según la etiqueta "agent" del modelo base.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
+- Ejecución local mediante llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.).
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- No se documentan capacidades de tool calling, function calling, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local de un asistente de texto en ingles: el modelo, al estar cuantizado en GGUF, se puede ejecutar con llama.cpp u Ollama en un portatil o equipo de sobremesa, sin coste de API ni envio de datos a terceros.
-- Prototipado de agentes en maquina de desarrollo: dado el etiquetado "agent" del modelo base y su tamano reducido, sirve para iterar rapidamente sobre bucles de razonamiento y orquestacion de herramientas antes de escalar a modelos mayores.
-- Investigacion sobre cuantizacion: el repositorio incluye el fichero imatrix y multiples variantes, lo que permite comparar empiricamente el efecto de cada tipo de cuantizacion sobre la calidad en una misma tarea.
-- Generacion de texto por lotes en CPU: las variantes de menor tamano (IQ1_S, Q2_K, IQ2_XXS) permiten procesar grandes volumenes de texto en servidores sin GPU, donde el coste por token es minimo.
-- Chatbots de dominio cerrado en ingles: con licencia Apache 2.0, el modelo se puede integrar en productos comerciales internos y ajustar posteriormente con datos propios.
-- Educacion y demostraciones de IA: su tamano y su licencia permisiva lo hacen adecuado para entornos docentes donde se necesita ejecutar un LLM completo en hardware modesto.
-- Backend de bajo consumo para edge: en dispositivos con poca VRAM o solo CPU, las cuantizaciones extremas (IQ1, IQ2) permiten mantener un servicio de generacion de texto con requisitos minimos de memoria.
+- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno en inglés sobre hardware de consumo, gracias a que las cuantizaciones Q4_K_M (2,7 GB) caben en GPUs con 4-6 GB de VRAM. Adecuado para prototipos de chatbots sin dependencia de la nube.
+- Agente ligero en el borde: con la etiqueta "agent" y un tamaño de 4B, puede integrarse en flujos de automatización de tareas simples (clasificación, extracción de datos, respuestas a consultas) donde no se justifica un modelo mayor.
+- Despliegue en portátiles y equipos sin GPU dedicada: las variantes IQ2/IQ3 (1,5-2,1 GB) permiten inferencia en CPU con llama.cpp, útil para demos y pruebas de concepto.
+- Generación de texto en pipelines de CI: al ser un modelo pequeño y con licencia Apache 2.0, puede usarse para tareas de generación de documentación, resúmenes o respuestas plantilla dentro de herramientas internas.
+- Fine-tuning posterior sobre GGUF: aunque el formato GGUF está pensado para inferencia, el modelo base en safetensors (OceanLabs/Ocean-1-4B) puede ajustarse y luego cuantizarse de nuevo con el fichero imatrix incluido.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir el impacto de la cuantización en calidad y velocidad sobre una misma tarea.
+- Servicio de inferencia compatible con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse en plataformas de inferencia gestionada que acepten GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye tablas de MMLU, HumanEval, GSM8K ni ninguna otra metrica, y tampoco se han encontrado resultados del modelo base OceanLabs/Ocean-1-4B en la busqueda web realizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM de esta seccion son estimaciones para un modelo denso de clase 4B, ya que la model card no publica tamanos exactos por cuantizacion (solo se indica que el fichero imatrix ocupa 0,1 GB).
-
-- VRAM estimada por cuantizacion (modelo de clase 4B):
-  - IQ1_S / IQ1_M: ~1,1-1,3 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M / Q2_K / Q2_K_S: ~1,4-1,7 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: ~1,8-2,2 GB.
-  - IQ4_XS / IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: ~2,3-2,9 GB.
-  - Q5_K_S / Q5_K_M: ~2,9-3,3 GB.
-  - Q6_K: ~3,4 GB.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM es suficiente para las cuantizaciones Q4 y Q5 (RTX 3060, RTX 4060, RTX 2070, GTX 1660 con 6 GB). Para Q6_K y contextos largos se recomienda 8-12 GB (RTX 3070, RTX 3080, RTX 4070, RTX 4090). GPU de datacenter (A100, H100) no son necesarias salvo para servicio de alta concurrencia.
-- Compatibilidad con GPU de consumo: si, el modelo cabe holgadamente en cualquier GPU de consumo moderna, e incluso en las variantes IQ1/IQ2 en tarjetas de 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, llama-cpp-python, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no admiten GGUF de forma nativa, por lo que para esos motores habria que usar los pesos originales del modelo base.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, con overhead adicional de contexto y KV cache):
+  - IQ1_S (1,3 GB): ~2 GB de VRAM.
+  - IQ2_M (1,7 GB): ~2,5 GB de VRAM.
+  - IQ3_M (2,1 GB): ~3 GB de VRAM.
+  - Q4_K_M (2,7 GB): ~3,5-4 GB de VRAM.
+  - Q5_K_M (3,1 GB): ~4-4,5 GB de VRAM.
+  - Q6_K (3,5 GB): ~4,5-5 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 2060) para las cuantizaciones Q4/Q5; GPUs de 8 GB o más (RTX 3070, RTX 4070) para Q6_K con contexto amplio. En entornos profesionales, A100 o H100 son sobredimensionadas para un modelo de 4B, pero permiten mayor throughput por batch.
+- Cabe en GPU consumer: sí, en todas las variantes, incluidas GPUs de gama baja con 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI que acepten GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; para esos motores conviene usar el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada. Como referencia cualitativa, un modelo de 4B en Q4_K_M sobre una RTX 4090 suele superar las decenas de tokens por segundo, pero no se aportan cifras verificadas para este modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de rendimiento del modelo base ni de sus alternativas directas, por lo que la comparacion se limita a aspectos de distribucion y licencia. Los siguientes repositorios son cuantizaciones del mismo autor sobre modelos de clase 4B, aunque no se dispone de sus especificaciones completas.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/Ocean-1-4B-i1-GGUF | ~4B (no confirmado) | no disponible | apache-2.0 | GGUF (imatrix) | 24 variantes de cuantizacion; este repositorio |
-| mradermacher/Ocean-1-4B-GGUF | ~4B (no confirmado) | no disponible | apache-2.0 | GGUF (estatico) | Mismo modelo base, cuantizacion sin imatrix |
-| mradermacher/NeoHorse-1-4B-i1-GGUF | no disponible | no disponible | apache-2.0 | GGUF (imatrix) | Etiquetas: agentic, tool-use, coding, reasoning, instruction-following |
-| mradermacher/Maestro-4B-i1-GGUF | no disponible | no disponible | no disponible | GGUF (imatrix) | Etiqueta "conversational" |
+| Ocean-1-4B-i1-GGUF | 4,1B | no disponible | Apache 2.0 | GGUF (24 cuantizaciones) | Enfoque agente/conversacional, solo inglés |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Multilingüe, ecosistema amplio |
+| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | safetensors, GGUF | Multilingüe, buen rendimiento en código |
+| Phi-3.5 Mini Instruct | 3,8B | 128K | MIT | safetensors, GGUF | Razonamiento y código, multilingüe |
+
+La comparativa se basa en categoría (modelos de 3-4B) y no en resultados medidos, ya que no hay benchmarks publicados para Ocean-1-4B en la información disponible. La principal desventaja de Ocean-1-4B frente a las alternativas es la ausencia de soporte multilingüe declarado y la falta de datos públicos sobre contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta ninguna evaluacion de sesgo, toxicidad o alineacion para el modelo base ni para las cuantizaciones.
-- Riesgo de alucinacion: inherente a los LLM de esta escala, especialmente en tareas de razonamiento largo o conocimiento factual; no hay evaluaciones publicadas que lo cuantifiquen.
-- Idiomas: el modelo solo declara soporte de ingles. Su uso en castellano u otros idiomas no esta validado y probablemente degrade la calidad.
-- Perdida por cuantizacion: las variantes de menor bit (IQ1, IQ2) reducen notablemente la fidelidad de los pesos; el autor recomienda las variantes IQ sobre las no-IQ de tamano similar, pero no se aportan mediciones propias de perplejidad.
-- Dato de parametros inconsistente: el campo de safetensors indica 884.952, cifra que no concuerda con la denominacion "4B" del modelo. Conviene verificar el peso real del repositorio antes de dimensionar el despliegue.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero se desconoce si el modelo base impone condiciones adicionales no reflejadas en esta ficha.
-- Produccion: al no haber benchmarks ni evaluaciones de robustez, no se recomienda su uso en produccion critica sin una validacion propia sobre el dominio objetivo.
-- Tamano del repositorio: el campo de tamano indica 0,0 GB y el modelo registra 0 descargas, senales que apuntan a metadatos incompletos o a un repositorio recien creado (fechas de creacion y actualizacion de 2026-09-27).
+- Idioma: el modelo solo declara soporte de inglés; el rendimiento en castellano no está garantizado y probablemente sea deficiente.
+- Contexto: se desconoce la longitud máxima de contexto, lo que impide planificar aplicaciones con ventanas largas.
+- Datos de entrenamiento y benchmarks no publicados: no es posible evaluar sesgos, calidad de razonamiento ni fiabilidad sin pruebas propias.
+- Riesgo de alucinación: inherente a los LLM de este tamaño; en tareas factuales conviene validar las salidas.
+- Cuantizaciones agresivas: las variantes IQ1 e IQ2 degradan notablemente la calidad (la propia model card advierte "for the desperate" en IQ1_S); para producción se recomienda Q4_K_M o superior.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base en OceanLabs/Ocean-1-4B por si hubiera condiciones adicionales no reflejadas en la model card del cuantizador.
+- Formato GGUF: no es adecuado para fine-tuning directo; para entrenamiento hay que partir del modelo base en safetensors.
+- Repositorio de 50,4 GB: descargar el repo completo es innecesario; hay que seleccionar el fichero concreto.
+- Sin likes ni pipeline declarado: el modelo tiene poca tracción comunitaria (0 likes, 1709 descargas), lo que reduce la disponibilidad de soporte y experiencias de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/mradermacher/Ocean-1-4B-i1-GGUF
-- Cuantizaciones estaticas del mismo base: https://huggingface.co/mradermacher/Ocean-1-4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Ocean-1-4B-i1-GGUF
 - Modelo base: https://huggingface.co/OceanLabs/Ocean-1-4B
-- Pagina de resumen de cuantizaciones y descargas: https://hf.tst.eu/model#Ocean-1-4B-i1-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/Ocean-1-4B-i1-GGUF/resolve/main/Ocean-1-4B.imatrix.gguf
-- Perfil del cuantizador: https://huggingface.co/mradermacher
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de tipos de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Licencia del modelo base: https://huggingface.co/OceanLabs/Ocean-1-4B/blob/main/LICENSE
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Ocean-1-4B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Ocean-1-4B-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Guia de uso de GGUF referenciada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Empresa del autor: https://www.nethype.de/
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

@@ -2,104 +2,108 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-WHT128-HLUT4 es una cuantización de alta precisión del checkpoint maestro `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicada por el usuario `kapitoshkina-ai`. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 300B parámetros totales y 14B parámetros activos por token, derivado de la familia ERNIE 5.5 Flash de Baidu. La cuantización emplea un esquema propietario denominado WHT128-HLUT4, que combina una rotación de Walsh-Hadamard de 128 puntos con 16 centroides Lloyd-Max aprendidos en FP16 y realimentación de error mediante Cholesky (LDLQ), alcanzando 4.125 bits por peso (bpw) en los expertos enrutados.
+ERNIE-5.5-Flash-Preview-WHT128-HLUT4 es una cuantizacion de 4 bits del modelo base baidu/ERNIE-5.5-Flash-Preview, un transformer de tipo mezcla de expertos (MoE) con 300.000 millones de parametros totales y 14.000 millones activos. La cuantizacion la publica el usuario kapitoshkina-ai bajo licencia Apache-2.0, derivada directamente del checkpoint maestro BF16 de Baidu en una sola pasada, sin doble cuantizacion FP4/FP8. El resultado ocupa 169,3 GB en el repositorio, con pesos de 4,125 bits por parametro y una columna vertebral (spine) no experta conservada en BF16/FP32.
 
-El interés de esta ficha radica en que no es una cuantización convencional: mantiene el "spine" no-experto (capas de atención, expertos compartidos, routers, cabecera LM) en BF16/FP32 sin cuantizar, preserva la caché KV de 1.048.576 tokens en BF16 sin pérdida y conserva el indexador disperso DSA en BF16/FP32, mientras comprime los 23.040 expertos enrutados (incluidos los 3 niveles de borrador paralelo DSpark) a 4.125 bpw. Según la model card, esto permite ejecutar el modelo en hardware HBM2 estándar (por ejemplo, AMD gfx906) y en Tenstorrent Blackhole, sin necesidad de tensor cores FP4 de clase Blackwell.
+El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware modesto: reduce el peso de los 42 capitulos MoE del backbone y de los 3 capitulos DSpark de borrador especulativo, manteniendo intactos el indexador disperso DSA y la cache KV de 1.048.576 tokens. La relevancia actual radica en que permite ejecutar un modelo de 300B en configuraciones que van desde una TPU v6e-1 en la nube hasta un puesto de trabajo local con GPUs AMD MI50 (gfx906) y aceleradores Tenstorrent Blackhole, sin necesidad de un appliance de gama alta.
 
-El modelo está pensado para generación de texto con contexto muy largo (1M tokens), decodificación especulativa nativa mediante DSpark y despliegue en entornos con requisitos estrictos de fidelidad numérica. La licencia es Apache-2.0 y el repositorio no contiene pesos en el momento de la consulta (tamaño de 0.0 GB), por lo que la información disponible proviene exclusivamente de la model card.
+La ficha se basa exclusivamente en la model card y los metadatos de Hugging Face. Muchos detalles de arquitectura y entrenamiento del modelo base no se detallan en la informacion disponible y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención HCA/MLA-DSA, decodificación especulativa DSpark y indexador disperso DSA |
-| Parametros totales | 300B |
-| Parametros activos | 14B |
+| Arquitectura | Transformer MoE con indexador disperso DSA y borradores paralelos DSpark; cuantizacion WHT128-HLUT4 sobre spine BF16/FP32 |
+| Parametros totales | 300.000 millones (300B) |
+| Parametros activos | 14.000 millones (14B) |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | WHT128-HLUT4 (4.125 bpw) en expertos enrutados; BF16/FP32 sin cuantizar en spine no-experto, indexador DSA y caché KV; FP8 E4M3FN solo en la cabecera de propuesta DSpark |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | W4A16/FP32 con maestro BF16, 4,125 bits por parametro (WHT128-HLUT4, LDLQ en FP64) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (la model card menciona 74 shards BF16 del maestro y SHA256SUMS; el formato de los pesos cuantizados no se especifica) |
+| Formato de pesos | Pesos propios de la libreria bespokeontology-hlut4; checkpoint de 169,3 GB; runtime sin dividir de 157,65 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 42 capas de backbone MoE y 3 capas nativas DSpark de borrador paralelo (`model.mtp.{0,1,2}`), sumando 23.040 expertos enrutados. Emplea atención con capas HCA (37) y MLA-DSA (6), un indexador disperso DSA con selección Top-2048 y una caché KV de 1.048.576 tokens. La función de activación de los expertos es SiTU-GLU con parámetros 4.0 y 25.0, y el vocabulario es de 201.216 tokens. La decodificación especulativa DSpark usa una cabecera de propuesta en FP8 E4M3FN verificada contra la cabecera LM de 16 bits.
+El modelo base es un transformer MoE con 42 capas de backbone y 3 capas nativas DSpark de borrador paralelo (model.mtp.{0,1,2}), que suman 23.040 expertos enrutados en 139,22 GiB. Incorpora un indexador disperso DSA y una cache KV de 1.048.576 tokens. La cuantizacion WHT128-HLUT4 se aplica en una sola pasada desde el checkpoint BF16 de 600 GB, cubriendo todos los expertos MoE del backbone y de DSpark, mientras que el spine no experto, el indexador DSA y la KV se mantienen en BF16/FP32 sin cuantizar. El autor declara verificacion SHA-256 y ausencia de doble cuantizacion FP4/FP8.
 
-La cuantización se realizó directamente desde el checkpoint maestro sin cuantizar `baidu/ERNIE-5.5-Flash-Preview-BF16` (unos 600 GB en 74 shards BF16), sin proyecciones de dirección de rechazo, sin fusiones LoRA y sin fine-tuning. El proceso WHT128-HLUT4 aplica una rotación Hadamard de 128 puntos a los pesos de los expertos, los cuantiza con 16 centroides Lloyd-Max aprendidos en FP16 y usa realimentación de error Cholesky en FP64 (LDLQ) con 524.288 tokens de calibración. La model card reporta un SQNR medio de 19,3858 dB en 45 capas y una KLD mediana post-cabecera de 0,012301 nats (coseno 0,999066) frente a BF16. No se dispone de información sobre el dataset de entrenamiento original de Baidu ni sobre si hubo RLHF/DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La model card no documenta innovaciones de decodificacion mas alla de la decodificacion especulativa con arbol de 2 ramas (M=8, 2-branch speculative tree) y la atencion Flash-MLA dispersa sin scratch. Tampoco se detalla el proceso de destilacion o alineamiento del modelo original de Baidu.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con ventana de contexto de hasta 1.048.576 tokens.
-- Razonamiento multi-paso y decodificación especulativa nativa mediante las 3 capas DSpark de borrador paralelo.
-- Selección dispersa de contexto mediante el indexador DSA con Top-2048, orientado a eficiencia en contextos largos.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
-- Modo "thinking" explícito: no disponible en la información proporcionada.
+- Generacion de texto en ingles y chino.
+- Razonamiento multi-paso y decodificacion especulativa con arbol de 2 ramas (M=8), con 57 de 176 victorias de la rama B segun la model card.
+- Soporte de contexto largo de hasta 1.048.576 tokens, con prefill verificado a 276,5K tokens y contexto sin compactar de 1,02M.
+- Capacidad de borrador paralelo DSpark (3 capas MTP) para acelerar la decodificacion.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Capacidad de agentes y razonamiento multi-paso: no documentada explicitamente.
+- Capacidad de vision o audio: no disponible.
+- Modo thinking: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede procesar contratos, informes o expedientes de hasta 1M tokens en una sola pasada, gracias a la caché KV BF16 sin pérdida y al indexador DSA Top-2048, que reduce el coste de atención en ventanas largas.
-- Asistentes de código sobre repositorios completos: con 1M de contexto es posible cargar árboles de código y documentación asociada para tareas de refactorización o revisión, siempre que se valide empíricamente la calidad en código (no hay benchmarks disponibles).
-- Despliegue en hardware no-Blackwell: la cuantización a 4.125 bpw con acumulador FP32 permite ejecutar los expertos en GPUs con HBM2 (por ejemplo, AMD gfx906) o en Tenstorrent Blackhole, según los kernels publicados en el repositorio del autor.
-- Investigación en cuantización: sirve como referencia reproducible para estudiar el impacto de esquemas WHT + Lloyd-Max + LDLQ frente a MXFP4, con métricas de SQNR y KLD publicadas.
-- Pipelines de generación de texto de alta fidelidad numérica: al mantener el spine, el indexador y la caché KV en BF16/FP32, es adecuado para tareas donde la cuantización agresiva del resto de componentes degrada la coherencia en contextos muy largos.
-- Evaluación comparativa de decodificación especulativa: las 3 capas DSpark cuantizadas permiten medir la degradación de la tasa de aceptación del borrador frente al maestro BF16 en entornos con recursos limitados.
-- Servicio de chat con contexto largo en producción: requiere validar latencia y throughput reales, no publicados en la información disponible.
+- Analisis de documentos extensos: con 1M tokens de contexto, el modelo puede procesar libros tecnicos, expedientes o bases de codigo completas en una sola pasada, apoyandose en el indexador DSA para atencion dispersa.
+- Generacion de codigo en pipelines: el modelo base ERNIE-5.5-Flash esta orientado a text-generation; puede integrarse en flujos de autocompletado o revision, aunque el soporte de tool calling no esta documentado.
+- Atencion al cliente multilingue en ingles y chino: conversaciones multi-turno con contexto largo y latencia de decodificacion de 39-76 tok/s en TPU v6e-8 segun la model card.
+- Investigacion sobre cuantizacion: sirve como caso de estudio de cuantizacion W4A16 con maestro BF16 y spine sin cuantizar, util para evaluar perdida de calidad en MoE de 300B.
+- Despliegue en hardware heterogeneo: permite ejecutar un 300B en un puesto local con 5x AMD MI50 y 2x Tenstorrent Blackhole, o en una TPU v6e-1 en Colab, sin appliance dedicado.
+- Prototipado en la nube con bajo coste: la model card documenta ejecuciones de ~0,13 USD en TPU v6e-1 Spot y ~1,05 USD en TPU v6e-8 Flex-Start, utiles para pruebas de concepto.
+- Servicio de inferencia con cache KV persistente: el formato .kvblk de 2048 slots permite reutilizar contexto caliente (5,4-5,5M tok/s en la model card) en cargas de trabajo repetitivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de la cuantización frente a BF16:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo aporta metricas de rendimiento de sistema:
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio (45 capas) | 19,3858 dB |
-| KLD mediana post-cabecera | 0,012301 nats |
-| Similitud coseno vs BF16 | 0,999066 |
-| Tamaño de expertos enrutados | 139,22 GiB |
-| Bits por peso (expertos) | 4,125 bpw |
-| Tokens de calibración | 524.288 |
-| Aciertos TopK del indexador | 13.056 / 13.056 exactos |
-| Aceleración del indexador a 262K | 5,19x |
+| Metrica | Hardware | Valor |
+|---|---|---|
+| Prefill M=2048 (INT8 Pallas) | TPU v6e-8 | 11.086,4 tok/s |
+| Prefill M=2048 (INT8) | TPU v6e-1 | 423,03 tok/s |
+| Decodificacion M=1/4/8 | TPU v6e-8 | 39,14 / 65,88 / 76,54 tok/s |
+| Decodificacion DSpark | TPU v6e-8 | 45,26 tok/s |
+| Decodificacion M=1/4/8 (AVX-512F, 44 hilos) | TPU v6e-1 | 4,088 / 13,539 / 15,427 tok/s |
+| Prefill frio | 5x MI50 + 2x Blackhole | 1.047,2 tok/s |
+| Prefill a 276,5K | 5x MI50 + 2x Blackhole | 756,2 tok/s |
+| Decodificacion a 243,9K + arbol M=8 | 5x MI50 + 2x Blackhole | 55,71 tok/s |
+| FlashIndexer 1M | TPU v6e-8 | 1,465 ms |
+| Arranque en caliente | 5x MI50 + 2x Blackhole | 22,6 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma agregada; los expertos enrutados ocupan 139,22 GiB en el esquema WHT128-HLUT4, a lo que hay que sumar el spine no-experto en BF16/FP32 y la caché KV BF16 de hasta 1M tokens.
-- GPU recomendadas: AMD gfx906 (según los kernels HIP del autor) y Tenstorrent Blackhole (según los kernels publicados); no se mencionan A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del modelo y de la caché KV hace improbable su ejecución en GPUs de consumo convencionales.
-- Opciones de despliegue: el autor publica un motor propio en C++17 con kernels HIP para gfx906 y Tenstorrent; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta cuantización concreta.
-- Latencia y throughput: no disponibles, salvo la aceleración relativa del indexador DSA (5,19x a 262K) reportada en la model card.
+- VRAM estimada: el checkpoint ocupa 169,3 GB y el runtime sin dividir 157,65 GiB; con cuantizacion de 4,125 bpw el peso de los expertos es de 139,22 GiB y el spine BF16/FP32 anade el resto.
+- GPU recomendadas: 5x AMD Instinct MI50 (gfx906, 128 GiB HBM2) combinadas con 2x Tenstorrent Blackhole P150A (64 GiB GDDR6) y 512 GiB DDR4 en la configuracion local documentada.
+- TPU: TPU v6e-8 Trillium (249,94 GiB HBM) para All-HBM; TPU v6e-1 (31,25 GiB HBM) o TPU v5e-1 (15,75 GiB HBM) para ejecuciones reducidas.
+- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) segun la informacion disponible; el modelo esta pensado para MI50, Blackhole y TPU.
+- Opciones de despliegue: runtime propio en C++17 con HIP para gfx906 y TT-Metal para Blackhole; runtime Pallas/Mosaic en JAX 0.12.1 para TPU; notebook de Colab para TPU v6e-1 y v5e-1. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; el arranque en caliente es de 22,6 s y el prefill frio alcanza 1.047,2 tok/s en la configuracion local.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks de calidad para comparar con alternativas. La comparacion se limita a caracteristicas estructurales frente al modelo base sin cuantizar:
+
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 (este) | 300B totales / 14B activos | 1.048.576 | WHT128-HLUT4 4,125 bpw + spine BF16/FP32 | Apache-2.0 | Repositorio vacío (0,0 GB) en la fecha de consulta |
-| baidu/ERNIE-5.5-Flash-Preview | 300B totales / 14B activos | 1.048.576 | MXFP4 W4A8 + spine FP8 + KV FP8 | Apache-2.0 | Disponible en Hugging Face |
-| baidu/ERNIE-5.5-Flash-Preview-BF16 | 300B totales / 14B activos | 1.048.576 | BF16 sin cuantizar (~600 GB) | Apache-2.0 | Disponible en Hugging Face |
-| DeepSeek-V4.1-Flash-1017-WHT128-HLUT3 | no disponible | no disponible | WHT128-HLUT3 | no disponible | Disponible en Hugging Face (kapitoshkina-ai) |
-| Hy4-flash-WHT128-HLUT4 | no disponible | no disponible | WHT128-HLUT4 | no disponible | Disponible en Hugging Face (kapitoshkina-ai) |
+| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 | 300B totales / 14B activos | 1.048.576 | 4,125 bpw WHT128-HLUT4 | Apache-2.0 | Hugging Face, 1.595 descargas |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | 300B totales / 14B activos | 1.048.576 | BF16 (600 GB) | Apache-2.0 | Hugging Face |
+| baidu/ERNIE-5.5-Flash-Preview | 300B totales / 14B activos | 1.048.576 | Original | Apache-2.0 | Hugging Face |
+
+No se identifican en la informacion disponible otros modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamaño de 0,0 GB en la fecha de consulta: los pesos podrían no estar publicados o estar en proceso de subida, lo que impide su uso inmediato.
-- No hay información sobre idiomas soportados ni sobre evaluación multilingüe.
-- No hay benchmarks de calidad (MMLU, HumanEval, GSM8K u otros); solo métricas de fidelidad de cuantización, que no garantizan el rendimiento downstream.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de veracidad.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el despliegue requiere el motor propietario del autor (C++17 con HIP/Tenstorrent), lo que limita la portabilidad frente a stacks estándar como vLLM.
-- La cuantización está optimizada para gfx906 y Tenstorrent Blackhole; no se garantiza compatibilidad con CUDA, ROCm genérico ni GPUs de consumo.
-- El uso de la caché KV BF16 a 1M tokens implica un consumo de memoria elevado que puede hacer inviable el despliegue en entornos con VRAM limitada.
-- La model card incluye afirmaciones no verificables de forma independiente (SQNR, KLD, exactitud del indexador) que conviene validar en el caso de uso concreto.
+- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano no esta documentado.
+- Calidad tras cuantizacion: no se aportan benchmarks que midan la perdida de calidad respecto al maestro BF16; la afirmacion de cuantizacion "sin perdida" en el spine no cubre los expertos.
+- Alucinacion: no hay evaluaciones de fiabilidad ni de tasas de alucinacion en la informacion disponible.
+- Sesgos: no documentados.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base y la cuantizacion deben verificarse por separado; el autor declara verificacion SHA-256.
+- Hardware: no es desplegable en GPUs de consumo; requiere MI50, Blackhole o TPU, y el runtime propio (bespokeontology-hlut4, C++17/HIP/TT-Metal) no es estandar.
+- Madurez: el repositorio se creo el 2026-11-25 y se actualizo el 2026-12-01; la model card incluye afirmaciones de rendimiento muy especificas que no se han verificado de forma independiente.
+- Soporte de tool calling, agentes y modo thinking: no documentado, lo que limita su uso en pipelines de agentes sin validacion previa.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4
+- Modelo en Hugging Face: https://huggingface.co/kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4
 - Modelo base BF16: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
-- Cuantización oficial de referencia: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Repositorio del motor (C++17 / HIP / Tenstorrent): https://github.com/bespokeontology/ernie55-flash-preview-wht128-hlut4
-- Blog técnico de vLLM sobre ERNIE-5.5-Flash-Preview: https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview
-- Release companion WHT128 (DeepSeek-V4.1-Flash): https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1017-WHT128-HLUT3
-- Release companion WHT128 (Hy4-flash): https://huggingface.co/kapitoshkina-ai/Hy4-flash-WHT128-HLUT4
+- Repositorio local C++17/HIP/TT-Metal: https://github.com/bespokeontology/ernie55-flash-preview-wht128-hlut4
+- Runtime TPU: https://github.com/bespokeontology/ernie55-flash-preview-tpu
+- Notebook de Colab: https://colab.research.google.com/github/bespokeontology/ernie55-flash-preview-tpu/blob/main/notebooks/ernie55_tpu_colab.ipynb
+- Descarga del notebook: https://github.com/bespokeontology/ernie55-flash-preview-tpu/releases/download/v1.2.0-tpu-v6e8-all-hbm/ernie55_tpu_colab.ipynb
+- Creditos de Google Cloud: https://developers.google.com/program/my-benefits
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Flint es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por RecursiveSI, orientado especificamente a agentes de programacion. Con 39.785.323.896 parametros totales y aproximadamente 2.500 millones de parametros activos por token, ofrece una relacion capacidad-coste computacional poco habitual en su rango: la mayor parte del peso reside en 256 expertos pequenos por capa, mientras que el resto de componentes (atencion, experto compartido, capas densas iniciales y capa de salida) apenas suma unos 2.000 millones de parametros.
+Flint ROCmFPX es una cuantización del modelo RecursiveSI/flint, un modelo de mezcla de expertos (MoE) de 39.800 millones de parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, desarrollado por Recursive y orientado a agentes de programación. Esta versión, publicada por Harsha001, convierte los pesos originales a formato GGUF empleando los tipos de bajo bit del fork ROCmFPX de llama.cpp, diseñados específicamente para GPUs AMD (Vulkan y HIP/ROCm), con especial atención al hardware Strix Halo.
 
-La ficha que nos ocupa no es el modelo original, sino una cuantizacion del mismo realizada por el usuario Harsha001 bajo el formato ROCmFPX, un fork de llama.cpp que incorpora tipos de peso de baja precision optimizados para GPU AMD (Vulkan y HIP/ROCm), con especial atencion al hardware Strix Halo. El paquete incluye variantes de 8, 6 y 4 bits, con tamanos que van de 41,1 GB a 22,1 GB, y esta pensado para ejecutar el modelo en equipos con memoria unificada de 128 GB.
+La relevancia de esta ficha reside en su enfoque de cuantización: el autor mide la degradación frente al modelo BF16 con perplejidad y divergencia KL sobre WikiText-2, y demuestra que una receta selectiva —expertos enrutados a 4 bits y el resto de componentes a 8 bits— supera a un Q4_K_M estándar de llama.cpp en fidelidad y en tamaño. El archivo recomendado, Q4_0_ROCMFP4_Q8ATTN, ocupa 23,3 GB y obtiene una KLD de 0,1777 frente a 0,2449 del Q4_K_M convencional.
 
-Su relevancia actual radica en dos factores: por un lado, demuestra que es posible llevar un MoE de casi 40.000 millones de parametros a un unico equipo de sobremesa con GPU AMD integrada; por otro, introduce una tecnica de escalado por tensor (factor de potencia de dos almacenado como tensor `.scale`) que corrige la perdida de precision que sufre ROCmFPX con pesos de magnitud muy baja, como los de este modelo.
+Conviene subrayar que estos archivos requieren un build concreto del fork ROCmFPX (commit b130d4995 o posterior) y que, según la model card, no se han probado todavía en hardware AMD real. No es una release oficial de Recursive.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer; 256 expertos pequenos por capa |
-| Parametros totales | 39.785.323.896 |
-| Parametros activos | Aproximadamente 2.500 millones por token |
+| Arquitectura | Transformer MoE (mezcla de expertos), 256 expertos pequeños por capa |
+| Parametros totales | 39.785.323.896 (~39,8B) |
+| Parametros activos | ~2,5B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0_ROCMFPX, Q6_0_ROCMFPX (etiquetado como Q6_K), Q4_0_ROCMFP4 (doble escala), Q4_0_ROCMFP4_FAST (escala unica); Q3_0_ROCMFPX no publicado; Q2_0_ROCMFPX no funcional |
+| Tipos de cuantizacion | Q8_0_ROCMFPX, Q6_0_ROCMFPX (etiquetado Q6_K), Q4_0_ROCMFP4_Q8ATTN, Q4_0_ROCMFP4_FAST_Q8ATTN; también Q3_0_ROCMFPX (no publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado desde safetensors BF16) |
+| Formato de pesos | GGUF (requiere fork ROCmFPX, commit b130d4995 o posterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de mezcla de expertos: cada capa contiene 256 expertos enrutados de pequeno tamano que concentran alrededor del 95 % de los pesos, mas un experto compartido, mecanismos de atencion y dos capas densas al inicio. Esa configuracion explica que, pese a los casi 40.000 millones de parametros totales, solo se activen unos 2.500 millones por token, lo que reduce el coste de inferencia de forma significativa.
+El modelo base es un transformer con arquitectura de mezcla de expertos: cada capa contiene 256 expertos pequeños que concentran aproximadamente el 95% de los pesos. El resto de componentes —atención, experto compartido, dos capas densas iniciales y capa de salida— suma unos 2.000 millones de parámetros. Esta distribución es la que motiva la receta de cuantización selectiva: mantener la atención y las capas no expertas en 8 bits y reducir solo los expertos enrutados a 4 bits.
 
-La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO. Lo que si se documenta con precision es el proceso de cuantizacion: conversion a GGUF en BF16, generacion de una matriz de importancia (imatrix) sobre texto de calibracion general (`calibration_datav3`) en fragmentos de 512 tokens, y cuantizacion con `llama-quantize` del fork ROCmFPX en el commit `b130d4995`. La innovacion clave es la variable `LLAMA_ROCMFPX_TENSOR_SCALE=1`, que multiplica cada tensor de pesos (cada experto en el caso de las capas MoE) por una potencia de dos antes de cuantizar y guarda el factor inverso en un tensor `.scale` adicional que llama.cpp aplica a la salida de la matmul; al ser una potencia de dos, el escalado no introduce error. Sin esta correccion, un primer archivo de 8 bits registro una KLD de 3,9 y solo un 33 % de coincidencia en el token siguiente.
+La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO. Sí se documenta el proceso de cuantización: conversión a GGUF BF16, generación de una importance matrix sobre calibration_datav3 con fragmentos de 512 tokens, y cuantización con `llama-quantize --imatrix` usando la variable `LLAMA_ROCMFPX_TENSOR_SCALE=1`, que introduce un factor de escala por tensor (potencia de dos) para compensar la pérdida de precisión de los bloques de Flint, cuyos pesos son unas 20 veces más pequeños que los habituales. La evaluación de calidad se realizó expandiendo cada cuantización a F16 y midiendo con kernels estándar en una GPU NVIDIA.
 
 ## Capacidades
 
-- Generacion de texto conversacional y finalizacion de secuencias, con etiqueta `conversational` en el repositorio.
-- Programacion y asistencia a agentes de codigo, proposito declarado del modelo base.
-- Razonamiento multi-paso orientado a tareas agenticas.
-- Integracion con endpoints compatibles (`endpoints_compatible`), lo que facilita su despliegue tras una API tipo OpenAI.
-- Soporte de tool calling: no confirmado en la informacion disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Cobertura multilingue: no documentada; los idiomas soportados figuran como no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto conversacional (etiqueta conversational en el repo).
+- Programación y asistencia a agentes de código, según la orientación declarada del modelo base.
+- Razonamiento agéntico multi-paso (etiqueta agentic).
+- Integración con endpoints compatibles (etiqueta endpoints_compatible).
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Agentes de programacion en local: el modelo puede ejecutar bucles de edicion de codigo, lectura de repositorio y aplicacion de parches en un unico equipo Strix Halo con 128 GB de memoria unificada, gracias a que solo activa unos 2.500 millones de parametros por token.
-- Asistente de autocompletado y refactorizacion en IDE: la variante `Q4_0_ROCMFP4_Q8ATTN` (23,3 GB) deja margen de memoria para el resto del sistema y mantiene una KLD de 0,1777 frente a BF16, adecuada para sugerencias de codigo en tiempo real.
-- Servicio de atencion a desarrolladores: con un endpoint compatible se puede exponer el modelo como API interna que responda dudas tecnicas y genere ejemplos de codigo, manteniendo los datos dentro de la infraestructura propia.
-- Generacion de pruebas unitarias y documentacion tecnica: el modelo puede recibir fragmentos de codigo y producir tests o docstrings; la cuantizacion de 6 bits (32,9 GB, KLD 0,0917) es un buen equilibrio si se prioriza fidelidad sobre velocidad.
-- Prototipado de pipelines agenticos multi-herramienta: al ser un MoE con activacion reducida, permite iterar sobre flujos de varios pasos sin el coste de un modelo denso equivalente.
-- Evaluacion comparativa de tecnicas de cuantizacion: los archivos publicados, con sus metricas de PPL, KLD y coincidencia de token superior, sirven como referencia reproducible para estudiar el impacto de tipos de peso de baja precision en GPUs AMD.
-- Despliegue en estaciones de trabajo AMD sin GPU dedicada de gran VRAM: el formato ROCmFPX con soporte Vulkan e HIP permite ejecutar el modelo en hardware de consumo con memoria unificada, algo inviable con pesos BF16 (unos 80 GB).
+- Asistencia a agentes de programación en local: el modelo base está orientado a tareas de código y agentes, y la cuantización de 23,3 GB permite ejecutarlo en estaciones de trabajo con GPUs AMD de gama alta, sin depender de APIs externas.
+- Autocompletado y generación de código en IDE sobre hardware Strix Halo: los formatos ROCmFPX están pensados para iGPUs y APUs AMD, lo que habilita asistentes de código en equipos compactos con memoria unificada.
+- Pipelines de revisión de código automatizada: con solo ~2,5B parámetros activos por token, el coste de inferencia por petición es bajo comparado con un modelo denso de tamaño similar, adecuado para procesar lotes de pull requests.
+- Prototipado de agentes multi-paso: la etiqueta agentic del modelo base sugiere uso en bucles de razonamiento y llamada a herramientas; conviene validar el soporte real de tool calling antes de producción.
+- Evaluación de cuantizaciones de bajo bit en AMD: el repo sirve como referencia metodológica (PPL, KLD, same-top) para quien quiera reproducir la receta selectiva en otros MoE.
+- Despliegue en entornos con memoria limitada: la variante FAST (22,1 GB) reduce tamaño a costa de algo de fidelidad (KLD 0,2071), útil cuando el presupuesto de VRAM es ajustado.
+- Investigación sobre cuantización de MoE: los datos de KLD por configuración permiten estudiar qué componentes concentran la pérdida de calidad al bajar de bits.
 
 ## Benchmarks y rendimiento
 
-Las unicas metricas publicadas son de calidad de cuantizacion, medidas contra el modelo BF16 (perplejidad 19,1433 en WikiText-2, 40 fragmentos de 512 tokens). La KLD es la divergencia KL media de la distribucion del siguiente token respecto a BF16 (menor es mejor) y "same top" indica la frecuencia con la que la cuantizacion elige el mismo token siguiente que BF16.
+Mediciones del autor sobre WikiText-2 test, 40 fragmentos de 512 tokens. Referencia BF16: perplejidad 19,1433 (primera ejecución) y 19,2141 (segunda ejecución, usada para las filas de 4 bits; el suelo de la métrica KLD es 0,0284 para el propio BF16).
 
 | Archivo | Tamano | PPL | KLD | Same top |
 |---|---:|---:|---:|---:|
-| `flint-Q8_0_ROCMFPX.gguf` | 41,1 GB | 19,1675 | 0,0747 | 91,02 % |
-| `flint-Q6_K_ROCMFPX.gguf` | 32,9 GB | 19,7449 | 0,0917 | 89,63 % |
-| `flint-Q4_0_ROCMFP4_Q8ATTN.gguf` | 23,3 GB | 18,891 | 0,1777 | 84,96 % |
-| `flint-Q4_0_ROCMFP4_FAST_Q8ATTN.gguf` | 22,1 GB | 18,722 | 0,2071 | 84,23 % |
-| `Q4_K_M` estandar de llama.cpp (referencia) | 23 GB | 19,92 | 0,2449 | 82,94 % |
+| flint-Q8_0_ROCMFPX.gguf | 41,1 GB | 19,1675 | 0,0747 | 91,02% |
+| flint-Q6_K_ROCMFPX.gguf | 32,9 GB | 19,7449 | 0,0917 | 89,63% |
+| flint-Q4_0_ROCMFP4_Q8ATTN.gguf | 23,3 GB | 18,891 | 0,1777 | 84,96% |
+| flint-Q4_0_ROCMFP4_FAST_Q8ATTN.gguf | 22,1 GB | 18,722 | 0,2071 | 84,23% |
+| Q4_K_M estándar de llama.cpp (referencia) | 23 GB | 19,92 | 0,2449 | 82,94% |
 
-Las filas de 4 bits se midieron en una segunda pasada con una referencia BF16 nueva (perplejidad 19,2141; el suelo de la medicion es una KLD de 0,0284 para el propio BF16). Los archivos de 4 bits sustituyen a versiones anteriores con KLD 0,5360 y 0,5428. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 22,1 GB para la variante de 4 bits rapida, 23,3 GB para la recomendada, 32,9 GB para 6 bits y 41,1 GB para 8 bits.
-- Hardware objetivo declarado: una maquina AMD Strix Halo con 128 GB de memoria unificada; el modelo completo BF16 rondaria los 80 GB.
-- GPU dedicadas: no se documentan requisitos para A100, H100 o RTX 4090; el formato esta orientado a AMD (Vulkan y HIP/ROCm).
-- GPU de consumo: cabe en equipos con memoria unificada amplia; no hay datos sobre su comportamiento en GPUs de consumo con VRAM discreta.
-- Despliegue: exclusivamente mediante el fork HarshaVardhan3002/ROCmFPX en el commit `b130d4995` o posterior; llama.cpp estandar, LM Studio, Ollama y otras builds de ROCmFPX no cargan estos archivos por los tensores `.scale` adicionales.
-- Latencia y throughput: no disponibles. El autor advierte que los archivos no se han probado todavia en hardware AMD real.
+- VRAM estimada: 41,1 GB para Q8_0; 32,9 GB para Q6_0; 23,3 GB para el 4-bit recomendado; 22,1 GB para el 4-bit FAST.
+- GPUs recomendadas: el formato está orientado a AMD (ROCm/HIP y Vulkan), con mención explícita a Strix Halo. No hay recomendaciones concretas de modelos de GPU en la información disponible.
+- GPU de consumo: los archivos de 4 bits (22-23 GB) podrían caber en GPUs con 24 GB de VRAM, pero no se confirma compatibilidad ni rendimiento en hardware de consumo.
+- Despliegue: exclusivamente mediante el fork HarshaVardhan3002/ROCmFPX (commit b130d4995 o posterior). llama.cpp estándar, LM Studio, Ollama y otros builds ROCmFPX no cargan estos archivos porque contienen tensores .scale adicionales.
+- Latencia y throughput: no disponibles. La model card advierte que los archivos no se han probado aún en hardware AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Flint ROCmFPX (esta ficha) | 39,8 B | ~2,5 B | no disponible | Apache 2.0 | GGUF ROCmFPX |
-| Flint (RecursiveSI, original) | 39,8 B | ~2,5 B | no disponible | Apache 2.0 | safetensors BF16 |
-| Flint Q4_K_M estandar (llama.cpp) | 39,8 B | ~2,5 B | no disponible | Apache 2.0 | GGUF Q4_K_M |
-| DeepSeek-V4.1-Flash-1017 (ROCmIQ del mismo autor) | no disponible | no disponible | no disponible | no disponible | GGUF |
+| Flint ROCmFPX (esta ficha) | 39,8B totales / ~2,5B activos | no disponible | Apache 2.0 | GGUF ROCmFPX | Requiere fork específico; no probado en AMD |
+| RecursiveSI/flint (base) | 39,8B totales / ~2,5B activos | no disponible | Apache 2.0 | safetensors | Modelo original en BF16 |
+| Flint Q4_K_M estándar | 39,8B totales / ~2,5B activos | no disponible | Apache 2.0 | GGUF llama.cpp | KLD 0,2449, same top 82,94%, 23 GB |
 
-La comparacion relevante es interna: frente al `Q4_K_M` estandar de llama.cpp, el archivo `Q4_0_ROCMFP4_Q8ATTN` ocupa 23,3 GB frente a 23 GB, pero mejora la KLD de 0,2449 a 0,1777 y la coincidencia de token superior del 82,94 % al 84,96 %. No se dispone de datos para comparar con modelos de otros fabricantes del mismo rango.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los archivos no se han probado en hardware AMD; el autor lo indica explicitamente en la model card.
-- Requieren un fork concreto de llama.cpp (ROCmFPX, commit `b130d4995` o posterior); cualquier otra herramienta rechaza los tensores `.scale` extra.
-- La cuantizacion de 4 bits pierde precision de forma medible: KLD 0,1777 frente al suelo de 0,0284 del propio BF16, con un 15 % de tokens siguientes distintos.
-- El tipo `Q2_0_ROCMFPX` no funciona con este modelo y `Q3_0_ROCMFPX` queda muy por detras de las variantes de 4 bits (KLD 0,5523).
-- No se documentan sesgos, comportamiento multilingue ni riesgos de alucinacion especificos; al ser un modelo orientado a codigo, la verificacion de las salidas en produccion sigue siendo necesaria.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no es el autor del modelo y no ofrece garantias; todos los creditos del modelo corresponden a RecursiveSI.
-- El repositorio ocupa 119,4 GB y las descargas estan limitadas por el tamano de cada archivo; conviene verificar la integridad tras la descarga.
-- Las metricas de calidad se midieron con kernels BF16 en una GPU NVIDIA, no en el hardware objetivo.
+- Los archivos no se han probado en hardware AMD; el rendimiento real en ROCm o Vulkan está sin verificar.
+- Requieren un build concreto del fork ROCmFPX (b130d4995 o posterior); cualquier otro runtime fallará al cargar los tensores extra.
+- No es una release oficial de Recursive; el crédito del modelo corresponde a sus autores.
+- La cuantización introduce degradación medible: incluso el mejor archivo de 4 bits tiene KLD 0,1777 y acierta el mismo token que BF16 en el 84,96% de los casos.
+- Los archivos de 4 bits originales (STRIX y FAST, KLD ~0,54) quedaron obsoletos y no deben usarse.
+- Q2_0_ROCMFPX no funciona con este modelo; Q3_0_ROCMFPX tiene KLD 0,5523, muy por detrás de los 4 bits.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible; aplican los del modelo base.
+- Idiomas soportados y longitud de contexto: no disponibles, lo que limita la planificación de despliegues multilingües o de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de un fork no oficial añade riesgo de mantenimiento en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Harsha001/flint-ROCmFPX
+- Modelo en Hugging Face: https://huggingface.co/Harsha001/flint-ROCmFPX
 - Modelo base: https://huggingface.co/RecursiveSI/flint
-- Fork ROCmFPX usado para generar los archivos: https://github.com/HarshaVardhan3002/ROCmFPX
-- Repositorio original de ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- Incidencia sobre la perdida de precision en pesos de baja magnitud: https://github.com/charlie12345/ROCmFPX/issues/118
-- Cuantizacion destacada del mismo autor (DeepSeek-V4.1-Flash en Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- Fork ROCmFPX (build requerido): https://github.com/HarshaVardhan3002/ROCmFPX
+- Repositorio ROCmFPX original: https://github.com/charlie12345/ROCmFPX
+- Issue sobre pérdida de precisión en Flint: https://github.com/charlie12345/ROCmFPX/issues/118

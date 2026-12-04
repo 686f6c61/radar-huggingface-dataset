@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "ilsp/justice",
+  "slug": "ilsp-justice",
+  "author": "ilsp",
+  "url": "https://huggingface.co/ilsp/justice",
+  "created_at": "2024-11-24T15:23:36.000Z",
+  "updated_at": "2026-12-04T05:14:11.000Z",
+  "license": "eupl-1.1",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "fasttext, flair",
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "fasttext, flair",
+    "text-classification",
+    "el",
+    "license:eupl-1.1",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5603706983,
+  "storage_human": "5.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

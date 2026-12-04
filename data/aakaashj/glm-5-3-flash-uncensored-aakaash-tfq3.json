@@ -24,8 +24,8 @@
     "mtp",
     "text-generation",
     "conversational",
-    "base_model:TensorFold/GLM-5.3-Flash-TFQ-Pro",
-    "base_model:quantized:TensorFold/GLM-5.3-Flash-TFQ-Pro",
+    "base_model:dealignai/GLM-5.3-Flash-UNCENSORED-NVFP4",
+    "base_model:quantized:dealignai/GLM-5.3-Flash-UNCENSORED-NVFP4",
     "license:mit",
     "8-bit",
     "region:us"

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Scrivener-Base-V3-LLaMA-70B-GGUF",
+  "slug": "mradermacher-scrivener-base-v3-llama-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Scrivener-Base-V3-LLaMA-70B-GGUF",
+  "created_at": "2025-03-27T10:17:49.000Z",
+  "updated_at": "2026-12-04T09:40:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:TareksGraveyard/Scrivener-Base-V3-LLaMA-70B",
+    "base_model:quantized:TareksGraveyard/Scrivener-Base-V3-LLaMA-70B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 108,
+  "trending_score": 0,
+  "parameters": 70554280000,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481307583104,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "TareksGraveyard/Scrivener-Base-V3-LLaMA-70B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

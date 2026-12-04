@@ -2,49 +2,51 @@
 
 ## Resumen
 
-HDIT Plus 128px CC12M JSON es un modelo de difusion para generacion de imagenes text-to-image e image-to-image, publicado por el proyecto SimpleTuner en Hugging Face. Se distribuye en formato diffusers con pesos safetensors y esta etiquetado con la arquitectura `hdit_plus`, un transformer de difusion orientado a la sintesis de imagenes condicionada por texto. El modelo cuenta con 141.483.648 parametros (aproximadamente 141 millones) y el repositorio ocupa 5,7 GB, lo que sugiere la presencia de pesos completos en precision alta (fp32) ademas de posibles variantes.
+SimpleTuner/hdit-plus-128px-cc12m-json es un modelo de difusion texto-a-imagen entrenado desde cero por el proyecto SimpleTuner, una herramienta de fine-tuning de modelos generativos. Se trata de una variante del modelo HDit+ (un transformer de difusion con atencion completa) especializada en generar imagenes de resolucion muy baja, 128x128 pixeles, condicionadas por prompts estructurados en formato JSON en lugar de texto libre. El modelo se publica como pesos completos en formato diffusers y safetensors, con 144.156.672 parametros totales.
 
-El nombre del checkpoint indica que fue entrenado sobre el dataset CC12M (Conceptual Captions 12M) y que opera a una resolucion base de 128 pixeles, con anotaciones de texto en formato JSON. Se trata por tanto de un modelo de investigacion y experimentacion, no de un generador de imagenes de alta resolucion para produccion. Su interes actual reside en que sirve como referencia reproducible para estudiar el entrenamiento de arquitecturas DiT (diffusion transformer) con SimpleTuner, un framework de fine-tuning abierto, y para validar pipelines de difusion de bajo coste computacional.
+Su relevancia es fundamentalmente experimental: sirve como referencia para investigar el efecto del condicionamiento estructurado (descripcion de alto nivel, estilo, paleta de colores y descomposicion composicional con bounding boxes) en la generacion de imagenes, y como base para fine-tuning posterior con SimpleTuner. No es un modelo orientado a produccion ni a calidad fotografica, sino una pieza de investigacion sobre representaciones de prompt enriquecidas y control composicional.
 
-La licencia es `other` (no estandar), el modelo esta marcado como `not-for-all-audiences` y no declara idiomas soportados. La model card incluye ejemplos de inferencia con prompts de fantasia, cyberpunk, escenas medievales y carteles de neon, todos con el mismo negative prompt (`blurry, cropped, ugly`), lo que refleja el estilo y las limitaciones del entrenamiento sobre CC12M.
+El modelo se entreno con flow matching y un esquema de entrenamiento con seleccion de candidatos (XM), y no se entreno el text encoder, por lo que puede reutilizarse el original. La resolucion nativa de 128x128 y el uso de prompts JSON lo alejan de los modelos texto-a-imagen convencionales orientados a usuarios finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer), variante `hdit_plus` |
-| Parametros totales | 141.483.648 (aprox. 141 M) |
+| Arquitectura | Transformer de difusion (HDit+), prediccion flow matching |
+| Parametros totales | 144.156.672 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; sin contexto textual declarado) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia no estandar; revisar terminos del autor) |
-| Formato de pesos | safetensors (integracion diffusers) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32/bf16) |
+| Idiomas soportados | no disponible (condicionamiento via JSON estructurado, no texto libre multilingue) |
+| Licencia | other (licencia personalizada, ver model card) |
+| Formato de pesos | safetensors y diffusers; incluye variante EMA en safetensors y pt |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de diffusion transformer (DiT) bajo la etiqueta `hdit_plus`, integrada en la libreria `diffusers`. En lugar de una U-Net convolucional clasica, un DiT procesa los parches latentes de la imagen como tokens y aplica atencion global, lo que facilita el escalado y la incorporacion de condicionamiento cruzado por texto. El checkpoint se distribuye como pipeline completo de text-to-image, con los componentes necesarios para la inferencia en diffusers.
+El modelo es un transformer de difusion de la familia HDit+ con prediccion de tipo flow matching, entrenado desde cero durante 1 epoca y 107.331 pasos con un learning rate de 0,0002 y schedule constant_with_warmup (100 pasos de warmup). Se uso el optimizador muP-AdamW, un batch efectivo de 256 (micro-batch de 32 en 8 GPUs), gradient checkpointing y un max grad value de 2.0. La precision de los parametros entrenables no se especifica y la del modelo base se mantiene sin cambios.
 
-El entrenamiento se realizo, segun la nomenclatura del checkpoint, sobre CC12M (Conceptual Captions, aproximadamente 12 millones de pares imagen-texto) a una resolucion de 128 pixeles, con anotaciones de caption en JSON. Se desconoce el numero exacto de tokens o pasos de entrenamiento, la composicion detallada del dataset, la resolucion nativa de las imagenes originales y si se aplicaron etapas de RLHF, DPO o fine-tuning preferencial; estos datos no estan disponibles en la informacion proporcionada. El modelo se genero con SimpleTuner, framework de entrenamiento y fine-tuning de modelos de difusion, lo que sugiere un flujo de entrenamiento reproducible y orientado a la experimentacion.
+El entrenamiento incorpora un modo XM (seleccion de candidatos) con 2 candidatos por muestra, seleccion a nivel de muestra y objetivo de ruido, lo que sugiere un esquema de seleccion de ruido o de muestras durante el entrenamiento. Los datasets declarados son cc12m-structured-128 (muestras aceptadas desconocidas) y scaleedit-edits (11.078.792 muestras aceptadas, 43.288 batches por rank). El text encoder no se entreno, por lo que el condicionamiento textual depende de un encoder preexistente reutilizado. La innovacion principal es el uso de prompts JSON estructurados con descripcion de alto nivel, estilo, paleta y descomposicion composicional con bounding boxes, lo que permite un control espacial explicito sobre la generacion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (text-to-image) mediante pipeline diffusers.
-- Edicion y transformacion de imagenes (image-to-image), segun los tags del repositorio.
-- Soporte de negative prompts en la inferencia (ejemplos con `blurry, cropped, ugly`).
-- Generacion de escenas complejas descritas en lenguaje natural: paisajes de fantasia, entornos cyberpunk, escenas medievales, carteles con texto corto y composiciones con personajes.
-- Capacidad limitada de renderizado de texto en imagen (los ejemplos incluyen carteles como "Open 24 Hours" o "Bar", aunque con fiabilidad no documentada).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada ni audio; es un modelo puramente generativo de imagen.
+- Generacion texto-a-imagen condicionada por prompts JSON estructurados con campos de descripcion, estilo, paleta y composicion.
+- Generacion imagen-a-imagen (pipeline declarado image-to-image).
+- Control composicional mediante bounding boxes y descripciones por elemento en el prompt.
+- Control de paleta de colores mediante codigos hexadecimales en el prompt.
+- Generacion a resolucion fija de 128x128 pixeles.
+- Inferencia con FlowMatchEulerDiscreteScheduler, CFG 3.0 y 30 pasos.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni vision (es un modelo generativo de imagen, no un LLM).
+- Soporte multilingue: no disponible; el condicionamiento es estructural (JSON), no linguistico.
 
 ## Casos de uso
 
-- Prototipado rapido de conceptos visuales: generar bocetos de 128 px para explorar direcciones artisticas antes de invertir en modelos de mayor resolucion, gracias a su bajo coste computacional.
-- Investigacion en difusion: servir como linea base reproducible para estudiar el comportamiento de arquitecturas DiT entrenadas con SimpleTuner y comparar variantes de entrenamiento.
-- Pruebas de pipelines diffusers: validar integraciones, schedulers y flujos de text-to-image e image-to-image en entornos de CI sin requerir GPUs de gran memoria.
-- Generacion de datasets sinteticos de baja resolucion: producir imagenes de 128 px para tareas de aumento de datos, clasificacion o preentrenamiento de modelos de vision.
-- Educacion y demos: ilustrar el funcionamiento de un diffusion transformer y de los negative prompts en talleres o tutoriales, dado su tamano manejable (141 M de parametros).
-- Experimentos de estilo y composicion: explorar la respuesta del modelo a prompts de fantasia, cyberpunk o medieval para estudiar sesgos y estilos aprendidos de CC12M.
-- Fine-tuning posterior: punto de partida para adaptaciones con SimpleTuner a dominios o estilos concretos, al ser un checkpoint pequeno y abierto en formato diffusers.
+- Investigacion sobre condicionamiento estructurado: permite estudiar como afecta un prompt JSON con campos explicitos (estilo, paleta, bounding boxes) a la generacion, comparandolo con prompts de texto libre en el mismo dataset.
+- Generacion controlada de composiciones simples: util para prototipar escenas con objetos colocados en posiciones concretas mediante bounding boxes, a baja resolucion y como prueba de concepto.
+- Base para fine-tuning con SimpleTuner: al publicarse pesos completos y variante EMA, sirve como punto de partida para adaptar el modelo a dominios o estilos concretos con la propia herramienta.
+- Experimentos de flow matching: util como banco de pruebas para comparar schedules, samplers y tecnicas de entrenamiento en modelos de difusion pequenos (144M parametros).
+- Generacion de datasets sinteticos a baja resolucion: puede emplearse para producir pares imagen-prompt estructurado en tareas de aumentacion o preentrenamiento de otros modelos.
+- Estudio de seleccion de candidatos (XM): el modo XM con 2 candidatos permite analizar el efecto de la seleccion de muestras o ruido en la calidad final.
+- Docencia y divulgacion: modelo pequeno y de codigo abierto para explicar pipelines diffusers, flow matching y condicionamiento estructurado sin requerir hardware de gama alta.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 141 M de parametros, los pesos en fp32 ocupan aproximadamente 0,57 GB; en fp16, unos 0,28 GB. A ello hay que sumar los componentes del pipeline (text encoder, VAE y scheduler), cuyo tamano no se detalla en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) deberia ser suficiente por el reducido tamano del modelo; tambien A100 o H100 para lotes grandes, aunque no se documentan requisitos oficiales.
-- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU con 4 GB o mas de VRAM, aunque el dato exacto no esta confirmado.
-- Opciones de despliegue: diffusers (libreria oficial del checkpoint); no se documentan soportes de vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no aplican a este pipeline de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 144M parametros, el modelo cabe holgadamente en GPUs de consumo; en float32 ocupa aproximadamente 0,6 GB solo en pesos, y el pipeline completo (con text encoder y VAE) requiere unos pocos GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo.
+- Opciones de despliegue: diffusers (pipeline oficial), y potencialmente llama.cpp/Ollama no aplican (no es un LLM); para difusion se usaria diffusers o ComfyUI si se adapta el pipeline.
+- Latencia y throughput estimados: no disponibles; a 128x128 y 30 pasos la generacion deberia ser muy rapida en cualquier GPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion base | Contexto textual | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HDIT Plus 128px CC12M JSON | 141 M | 128 px | no disponible | other | Hugging Face (diffusers) |
-| Stable Diffusion 1.5 | aprox. 860 M (U-Net) | 512 px | 77 tokens | CreativeML OpenRAIL-M | Hugging Face, amplia comunidad |
-| PixArt-alpha | aprox. 600 M (DiT) | 512 px | 120 tokens | OpenRAIL++-M | Hugging Face |
-| SDXL | aprox. 2,6 B (U-Net) | 1024 px | 77 tokens | CreativeML OpenRAIL++-M | Hugging Face |
+| Modelo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SimpleTuner/hdit-plus-128px-cc12m-json | 144M | 128x128, prompt JSON | other | Hugging Face, diffusers |
+| Stable Diffusion 1.5 | ~860M | 512x512, texto libre | CreativeML OpenRAIL-M | Hugging Face, amplia comunidad |
+| SDXL | ~2,6B | 1024x1024, texto libre | CreativeML OpenRAIL++-M | Hugging Face |
+| PixArt-alpha | ~600M | 1024x1024, texto libre | OpenRAIL | Hugging Face |
 
-La comparativa es orientativa: HDIT Plus es un modelo de investigacion de 128 px y 141 M de parametros, muy por debajo en tamano y resolucion respecto a los generadores de imagen de referencia. No se dispone de datos de rendimiento comparables (FID, CLIP score u otras metricas) para establecer una comparacion cuantitativa.
+La comparacion directa es limitada: el modelo de SimpleTuner es mucho mas pequeno, opera a 128x128 y usa condicionamiento JSON, mientras que los alternativos son modelos de proposito general a mayor resolucion y con prompts de texto libre. No se dispone de benchmarks comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- Resolucion nativa de 128 px: no es adecuado para produccion de imagenes de alta calidad sin upscaling posterior.
-- Entrenado sobre CC12M, un dataset web con ruido y sesgos: es probable que reproduzca estereotipos y sesgos presentes en los captions e imagenes originales, aunque no se documentan sesgos especificos.
-- Riesgo de alucinacion visual: puede generar composiciones incoherentes, anatomia incorrecta o texto ilegible, especialmente en escenas complejas.
-- Marcado como `not-for-all-audiences`: puede producir contenido no apto para todos los publicos; se recomienda moderacion en despliegues abiertos.
-- Licencia `other` no estandar: es imprescindible revisar los terminos del autor antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
-- Idiomas soportados no declarados: el rendimiento multilingue es desconocido y probablemente limitado al ingles de los captions de CC12M.
-- Descargas y likes nulos en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad ni de mantenimiento activo.
-- Sin benchmarks publicados: no es posible evaluar su calidad de forma objetiva frente a alternativas.
+- Resolucion nativa muy baja (128x128), insuficiente para la mayoria de aplicaciones practicas de imagen.
+- El condicionamiento requiere un formato JSON especifico; prompts de texto libre pueden no funcionar correctamente.
+- El text encoder no se entreno, por lo que la calidad del condicionamiento depende del encoder reutilizado.
+- Licencia "other": es necesario revisar los terminos exactos en la model card antes de cualquier uso comercial.
+- Etiqueta not-for-all-audiences: el dataset de entrenamiento (cc12m, scaleedit-edits) puede contener contenido no apto para todos los publicos; se recomienda filtrar salidas.
+- Riesgo de sesgos y alucinacion visual derivado de los datos de entrenamiento (CC12M y ScaleEdit), no auditados en la informacion disponible.
+- Entrenado solo 1 epoca; la variante EMA puede sentirse menos entrenada que el modelo completo.
+- No hay informacion sobre idiomas soportados ni sobre evaluacion de calidad; no apto para produccion sin validacion previa.
+- Tamano del repo de 445,5 GB, lo que implica una descarga y almacenamiento considerables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SimpleTuner/hdit-plus-128px-cc12m-json
-- SimpleTuner (framework de entrenamiento): https://github.com/bghira/SimpleTuner
-- Diffusers (libreria de inferencia): https://github.com/huggingface/diffusers
-- Dataset CC12M (Conceptual Captions 12M): https://github.com/google-research-datasets/conceptual-12m
+- SimpleTuner (repositorio del proyecto): no disponible en la informacion proporcionada
+- Paper de HDit+: no disponible en la informacion proporcionada
+- Dataset CC12M: no disponible en la informacion proporcionada
+- Dataset ScaleEdit: no disponible en la informacion proporcionada

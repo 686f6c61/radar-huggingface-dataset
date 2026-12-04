@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Kolibri 1.1 GGUF es la distribucion en formato GGUF de Kolibri 1.1, un modelo de razonamiento de tipo mixture-of-experts (MoE) desarrollado por Aleph Alpha para aleman e ingles. El modelo base cuenta con 75.112.665.344 parametros totales y esta pensado para generacion de texto conversacional y tareas de razonamiento, con una licencia permisiva Apache 2.0 que facilita su adopcion tanto en investigacion como en producto comercial.
+Kolibri-1.1-GGUF es la colección de cuantizaciones en formato GGUF del modelo Bienenelfe 1.1, un modelo de razonamiento de tipo mixture-of-experts (MoE) desarrollado por Aleph Alpha para alemán e inglés. Con 75.112.665.344 parámetros totales (~75,1 mil millones), el modelo está pensado para ejecutarse localmente mediante llama.cpp, y esta publicación facilita el despliegue en hardware de consumo o en servidores con VRAM limitada gracias a sus múltiples niveles de cuantización.
 
-Esta variante GGUF esta preparada especificamente para su uso con llama.cpp, lo que permite ejecutar el modelo en hardware local mediante cuantizacion. El repositorio incluye multiples niveles de cuantizacion (Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0, IQ4_XS, Q3_K_M y variantes GSQ-RCO de 2.25, 2.00 y 1.75 bpw), con tablas de degradacion de calidad respecto al modelo original, lo que permite ajustar el equilibrio entre VRAM ocupada y fidelidad de resultados.
+El modelo base, Bienenelfe 1.1, es la evolución de la familia Bienenelfe de Aleph Alpha, orientada a generación de texto conversacional y razonamiento en dos idiomas. La relevancia de esta ficha radica en que permite a desarrolladores europeos desplegar un modelo de gran tamaño con licencia Apache 2.0 y capacidades multilingües alemán-inglés sin depender de infraestructura en la nube.
 
-Su relevancia actual radica en que ofrece un modelo de gran tamano con licencia Apache 2.0, orientado explicitamente a aleman e ingles, y con cuantizaciones optimizadas para despliegue local. No obstante, el soporte en llama.cpp depende de la fusion del PR ggml-org/llama.cpp#32891, por lo que hasta entonces es necesario compilar desde esa rama.
+La colección incluye cuantizaciones K-quant clásicas (Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0, Q3_K_M), una variante IQ4_XS y tres cuantizaciones GSQ-RCO de 2,25, 2,00 y 1,75 bits por peso. El repositorio ocupa 416,3 GB y acumula más de 86.000 descargas, lo que refleja un interés notable en la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer para generacion de texto |
-| Parametros totales | 75.112.665.344 |
+| Arquitectura | Mixture-of-experts (MoE) transformer, según model card del modelo base |
+| Parametros totales | 75.112.665.344 (~75,1 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0, IQ4_XS, Q3_K_M, GSQ-RCO 2.25 bpw, GSQ-RCO 2.00 bpw, GSQ-RCO 1.75 bpw |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Idiomas soportados | Alemán (de), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con imatrix); modelo base en safetensors |
+| Formato de pesos | GGUF (para llama.cpp); el modelo base está en safetensors |
 
 ## Arquitectura y entrenamiento
 
-Kolibri 1.1 es un modelo de arquitectura mixture-of-experts (MoE) orientado a razonamiento y generacion de texto conversacional. La model card de esta variante GGUF no detalla el numero de expertos, la proporcion de parametros activos por token ni la composicion del dataset de entrenamiento; esa informacion se remite al modelo base Aleph-Alpha/Kolibri-1.1. El dato disponible confirma un total de 75.112.665.344 parametros.
+Bienenelfe 1.1 es un modelo de arquitectura mixture-of-experts según la model card del modelo base, con 75,1 mil millones de parámetros totales. La información pública disponible no detalla el número de parámetros activos por token, el número de expertos, la composición del dataset de entrenamiento ni el volumen de tokens utilizados. Tampoco se especifican las técnicas de alineación aplicadas (RLHF, DPO u otras) en la información proporcionada.
 
-Las cuantizaciones incluidas emplean tecnicas de cuantizacion con matriz de importancia (imatrix) y variantes GSQ-RCO en regimenes de baja precision (1.75 a 2.25 bits por peso), pensadas para reducir el espacio en memoria manteniendo la calidad. La model card publica graficas y una tabla de variacion de la metrica "Overall" (en ingles y aleman) frente al modelo sin cuantizar para cada nivel, lo que permite estimar la perdida de calidad asociada a cada tamano.
+La innovación destacable de esta publicación es el esfuerzo de cuantización: incluye técnicas K-quant estándar de llama.cpp y las nuevas GSQ-RCO (a 2,25, 2,00 y 1,75 bits por peso), que permiten reducir el modelo a tamaños muy inferiores manteniendo una degradación de calidad medida y documentada. La model card incluye gráficas y una tabla de calidad por cuantización frente al modelo original, con métricas "Overall (EN)" y "Overall (DE)". El modelo base obtiene 73,2 en Overall, y las cuantizaciones presentan desviaciones de entre −0,2 y −2,6 puntos según el nivel.
 
 ## Capacidades
 
-- Generacion de texto conversacional en aleman e ingles.
-- Razonamiento de tipo reasoning, segun la descripcion del modelo base como "reasoning model".
-- Ejecucion local mediante llama.cpp con cuantizacion GGUF.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a aleman e ingles segun los metadatos.
+- Generación de texto conversacional en alemán e inglés, según los tags del repositorio (conversational).
+- Razonamiento de tipo mixture-of-experts, según la descripción del modelo base.
+- Inferencia local mediante llama.cpp con soporte de servidor compatible con endpoints.
+- Cuantizaciones optimizadas con imatrix, lo que mejora la fidelidad de los pesos cuantizados.
+- Compatibilidad con despliegue en llama-server con parámetros de muestreo recomendados (temp 1.0, top-p 0.99, top-k 128).
+- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de razonamiento en aleman: usar Q4_K_M o Q5_K_M en llama.cpp para asistentes internos que operen exclusivamente en aleman, aprovechando que el modelo esta entrenado para ese idioma y su licencia Apache 2.0 permite uso comercial.
-- Generacion de texto en ingles para prototipos: emplear Q8_0 cuando se disponga de VRAM suficiente para preservar la calidad casi intacta (variacion de -0.3 en la metrica Overall frente al modelo sin cuantizar).
-- Entornos con VRAM limitada: recurrir a IQ4_XS o Q3_K_M para ajustar el modelo a GPUs de gama alta de consumo, asumiendo una degradacion de -0.4 y -1.2 puntos respectivamente en la metrica Overall.
-- Escenarios de memoria muy restringida: usar las variantes GSQ-RCO de 2.25, 2.00 o 1.75 bpw, que reducen drasticamente el espacio ocupado a costa de una perdida de -2.6 puntos (2.25 bpw) o mayor en calidad.
-- Investigacion sobre cuantizacion: comparar la degradacion de calidad entre niveles GGUF estandar y GSQ-RCO usando las tablas publicadas, para estudiar el equilibrio precision-memoria en modelos MoE de gran tamano.
-- Integracion en pipelines de generacion de texto autoalojados: servir el modelo con llama-server y los parametros recomendados (temp 1.0, top-p 0.99, top-k 128) para tareas de generacion conversacional en ingles y aleman sin dependencia de APIs externas.
+- Asistencia conversacional en alemán e inglés: el modelo puede gestionar diálogos multi-turno en ambos idiomas, lo que lo hace adecuado para atención al cliente en empresas del mercado DACH que necesiten procesamiento local de datos.
+- Despliegue en infraestructura propia con privacidad de datos: al ejecutarse vía llama.cpp con pesos GGUF, permite procesar información sensible sin enviarla a APIs externas, relevante para sectores regulados (sanidad, banca, administración pública).
+- Prototipado e investigación en razonamiento MoE: investigadores pueden experimentar con un modelo de 75 mil millones de parámetros cuantizado en una sola GPU o en un servidor multi-GPU de gama media-alta.
+- Generación de contenido bilingüe alemán-inglés: redacción de documentación técnica, correos o materiales corporativos que requieran alternar entre ambos idiomas con coherencia terminológica.
+- Evaluación comparativa de cuantizaciones: la tabla de calidad por cuantización de la model card permite a equipos de ingeniería elegir el punto óptimo entre VRAM y fidelidad para su caso concreto.
+- Servicios de inferencia autoalojados: integración en un llama-server compatible con endpoints HTTP para exponer el modelo como servicio interno en una organización.
+- Filtrado y clasificación de texto en alemán: aprovechando el conocimiento del idioma para tareas de moderación, etiquetado o resumen de documentos.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona la metrica agregada "Overall" del modelo sin cuantizar y la variacion de cada cuantizacion respecto a ella. No se detallan los benchmarks individuales que componen esa metrica.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) del modelo base. Sí incluye una tabla de degradación de calidad por cuantización respecto al modelo original, con métricas agregadas "Overall (EN)" y "Overall (DE)":
 
-| Evaluacion | Kolibri 1.1 | Q8_0 | Q6_K | Q5_K_M | Q4_K_M | Q4_0 | IQ4_XS | Q3_K_M | GSQ-RCO 2.25 bpw | GSQ-RCO 2.00 bpw | GSQ-RCO 1.75 bpw |
+| Evaluación | Bienenelfe 1.1 | Q8_0 | Q6_K | Q5_K_M | Q4_K_M | Q4_0 | IQ4_XS | Q3_K_M | GSQ-RCO 2.25 | GSQ-RCO 2.00 | GSQ-RCO 1.75 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Overall | 73.2 | -0.3 | +0.3 | +0.1 | -0.7 | -0.2 | -0.4 | -1.2 | -2.6 | no disponible | no disponible |
+| Overall | 73,2 | −0,3 | +0,3 | +0,1 | −0,7 | −0,2 | −0,4 | −1,2 | −2,6 | (truncado) | (truncado) |
 
-Los valores de las columnas Q8_0 a Q3_K_M y GSQ-RCO 2.25 bpw son variaciones respecto a la linea base de 73.2. Los datos de GSQ-RCO 2.00 y 1.75 bpw no aparecen completos en la informacion disponible.
+Los datos de las columnas GSQ-RCO 2.00 y 1.75 bpw aparecen truncados en la información disponible. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; depende de la cuantizacion elegida. El repositorio completo ocupa 416,3 GB, lo que refleja el conjunto de todas las cuantizaciones, no una sola.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Modelo de 75.112 millones de parametros totales: incluso en cuantizaciones de 4 bits el peso ocupa decenas de GB, por lo que no es apto para GPUs de consumo con menos de 24 GB salvo en las cuantizaciones mas agresivas (GSQ-RCO de baja precision).
-- Opciones de despliegue: llama.cpp (llama-server), con la advertencia de que requiere compilar desde el PR ggml-org/llama.cpp#32891 hasta su fusion.
-- La model card desaconseja explicitamente la ejecucion solo en CPU.
+- VRAM estimada: para 75,1 mil millones de parámetros, Q8_0 requiere aproximadamente 80 GB; Q6_K en torno a 62 GB; Q5_K_M unos 53 GB; Q4_K_M alrededor de 43 GB; Q3_K_M cerca de 32 GB; GSQ-RCO 1.75 bpw aproximadamente 16-17 GB. Estas cifras son estimaciones basadas en el número de parámetros y los bits por peso, no datos publicados.
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para Q8_0; A100 40 GB o dos RTX 4090 para Q4_K_M; RTX 4090 (24 GB) para GSQ-RCO 1.75 bpw o Q3_K_M con margen ajustado.
+- Cabe en GPU de consumo: sí, en configuraciones de cuantización baja (GSQ-RCO 1.75 bpw o Q3_K_M) en RTX 4090, y en Q4_K_M mediante dos GPU de consumo.
+- Opciones de despliegue: llama.cpp (llama-server) exclusivamente; la model card advierte de que no se recomienda ejecutar solo en CPU.
+- Requisito crítico: llama.cpp no puede cargar Bienenelfe 1.1 hasta que se fusione el PR ggml-org/llama.cpp#32891; hasta entonces es necesario compilar desde esa rama.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Aleph-Alpha/Kolibri-1.1 (safetensors, sin cuantizar) es la alternativa directa para maxima fidelidad, mientras que esta variante GGUF prioriza el despliegue local. No se dispone de comparaciones con otros modelos MoE de tamano similar.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kolibri-1.1 (Bienenelfe 1.1) | 75,1 B (MoE) | no disponible | de, en | Apache 2.0 | GGUF, safetensors |
+| Alternativas de 70 B open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Kolibri 1.1 GGUF | 75.112.665.344 | no disponible | Apache 2.0 | GGUF |
-| Kolibri 1.1 (base) | 75.112.665.344 | no disponible | Apache 2.0 | safetensors |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo con otros modelos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a aleman e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de generacion de texto; no se documentan mitigaciones especificas en esta variante.
-- La cuantizacion introduce degradacion de calidad medible: hasta -2.6 puntos en la metrica Overall para GSQ-RCO 2.25 bpw y -1.2 para Q3_K_M.
-- La model card desaconseja el uso solo en CPU, lo que limita el despliegue a entornos con GPU o memoria unificada.
-- llama.cpp no puede cargar el modelo hasta que se fusione el PR ggml-org/llama.cpp#32891; hasta entonces hay que compilar desde esa rama, lo que anade complejidad operativa.
-- No se detallan sesgos conocidos ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
-- No se dispone de informacion sobre contexto maximo, parametros activos ni composicion del entrenamiento en esta ficha.
+- Idiomas limitados a alemán e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- No se han publicado datos sobre sesgos conocidos, riesgo de alucinación ni evaluaciones de seguridad en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la model card del modelo base (Bienenelfe 1.1) por si incluye términos adicionales de uso aceptable.
+- Dependencia de una versión no fusionada de llama.cpp (PR #32891): en producción esto implica mantener una compilación personalizada y asumir riesgo de cambios en la API.
+- No se recomienda ejecución solo en CPU; el rendimiento sería inviable para uso interactivo.
+- Las cuantizaciones de muy baja precisión (GSQ-RCO 1.75 bpw) degradan la calidad en varios puntos (hasta −2,6 en Overall), lo que puede afectar tareas de razonamiento complejo.
+- No hay información sobre longitud de contexto, parámetros activos ni ventana efectiva, lo que dificulta dimensionar casos de uso con documentos largos.
+- El repositorio pesa 416,3 GB; la descarga selectiva de una sola cuantización es imprescindible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Aleph-Alpha/Kolibri-1.1-GGUF
-- Modelo base: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
-- Blog de Aleph Alpha: https://aleph-alpha.com/en/blog/kolibri-1-1/
-- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/32891
+- Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
+- Blog de Aleph Alpha sobre Bienenelfe 1.1: https://aleph-alpha.com/en/blog/bienenelfe-1-1/
+- PR de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/pull/32891

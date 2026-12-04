@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Nex-N2.5-mini-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Nex-N2.5-mini-Uncensored, publicado por el usuario orcarouter en Hugging Face. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 34.660.610.688 parámetros totales, derivado de la familia Qwen3.5 (tag `qwen3_5_moe`) y sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo y censura del modelo original. La ficha está orientada a inferencia local con llama.cpp y despliegues compatibles con endpoints, e incluye soporte de visión mediante proyector multimodal (mmproj).
+Nex-N2.5-mini-Uncensored-GGUF es la distribucion en formato GGUF del modelo Nex-N2.5-mini-Uncensored, publicada por orcarouter. Se trata de una variante "abliterated" (sin las capas de rechazo alineadas) del modelo base Nex-N2.5-mini, que a su vez se apoya en la arquitectura Qwen3.5 con mezcla de expertos (MoE). El modelo resuelve la necesidad de ejecutar localmente un modelo de gran tamano con capacidades multimodales (imagen-texto), razonamiento y uso de herramientas, sin las restricciones de contenido habituales, orientado a equipos de red teaming y evaluacion de seguridad.
 
-El modelo está pensado para tareas de red-teaming, investigación en seguridad de IA y aplicaciones que requieren respuestas sin filtros de contenido, además de conservar capacidades agénticas: function calling, computer-use, razonamiento multi-paso y procesamiento de imagen y texto. La cuantización emplea imatrix, lo que suele mejorar la calidad de los pesos comprimidos respecto a cuantizaciones estándar.
+Con 34.660.610.688 parametros totales (unos 34,7 mil millones), el modelo se distribuye en cuantizaciones GGUF generadas con imatrix para uso con llama.cpp y ecosistemas compatibles. El repositorio ocupa 114,9 GB, lo que refleja la presencia de multiples niveles de cuantizacion, incluidos los ficheros mmproj necesarios para la parte de vision. La licencia es Apache 2.0, aunque el acceso esta restringido y requiere aceptar condiciones en Hugging Face.
 
-La relevancia actual del modelo radica en su combinación de licencia Apache-2.0, tamaño MoE moderado y disponibilidad en GGUF, lo que permite ejecutarlo en hardware de consumo con suficiente memoria, algo poco habitual en modelos de esta escala con capacidades multimodales y agénticas. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+La relevancia actual del modelo reside en tres factores: la combinacion de arquitectura MoE con vision y tool calling en una unica pieza, la posibilidad de desplegarlo en hardware de consumo mediante cuantizaciones agresivas, y su orientacion explicita a casos de red teaming y evaluacion de robustez, un nicho con pocas alternativas abiertas de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen3.5 (`qwen3_5_moe`) |
-| Parametros totales | 34.660.610.688 (34,66 B) |
+| Arquitectura | Transformer MoE (Qwen3.5, qwen3_5_moe) con vision-language |
+| Parametros totales | 34.660.610.688 (~34,7 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no disponibles) |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de 114,9 GB, incluye mmproj para visión) |
+| Tipos de cuantizacion | GGUF con imatrix (multiples niveles; niveles concretos no disponibles) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (incluye mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de transformer con mezcla de expertos (MoE), heredada de la familia Qwen3.5, según indican los tags `qwen3_5_moe` y `moe`. El checkpoint del que deriva, orcarouter/Nex-N2.5-mini-Uncensored, ha sido sometido a abliteration, una técnica de edición de pesos que suprime la dirección de activación asociada al rechazo de peticiones, de modo que el modelo deja de negarse a responder ante contenido que el original filtraría. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada.
+El modelo se basa en la familia Qwen3.5 con arquitectura de mezcla de expertos (MoE), segun indican las etiquetas del repositorio (qwen3.5, qwen3_5_moe, moe). Incorpora una torre de vision que permite la entrada image-text-to-text, distribuida como fichero mmproj independiente en el repositorio GGUF, lo que es el patron habitual en llama.cpp para modelos multimodales. El modelo base es orcarouter/Nex-N2.5-mini-Uncensored, y este repositorio es su cuantizacion.
 
-La versión publicada aquí es una cuantización GGUF generada con imatrix, pensada para llama.cpp y runtimes compatibles. El repositorio incluye un proyector multimodal (mmproj) que habilita la entrada de imágenes junto con texto, lo que convierte al modelo en un sistema image-text-to-text. No se han detallado innovaciones adicionales como decodificación especulativa o atención lineal en la información disponible.
+La variante "abliterated" implica que se han eliminado o atenuado las direcciones de activacion asociadas al rechazo de peticiones, un procedimiento de post-entrenamiento distinto del simple fine-tuning. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en la informacion proporcionada. Las cuantizaciones se han generado con imatrix, una tecnica de calibracion por importancia que mejora la fidelidad de los pesos cuantizados respecto a la cuantizacion uniforme, especialmente en modelos MoE.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento explícito (tag `reasoning`) y resolución de problemas multi-paso.
-- Function calling y tool calling, con compatibilidad declarada con endpoints.
-- Capacidades agénticas: computer-use y flujos de agente autónomo.
-- Procesamiento de visión: entrada de imagen y texto (image-text-to-text) mediante mmproj.
-- Generación de código y matemáticas (implícito en la base Qwen3.5; sin datos concretos de benchmarks).
-- Modo sin censura: respuestas sin rechazos ante contenido sensible, orientado a red-teaming.
-- Soporte de inferencia en llama.cpp y runtimes GGUF compatibles.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento explicito y modo de pensamiento (etiquetas think), segun las etiquetas reasoning del repositorio.
+- Comprension de imagenes y respuesta en texto (image-text-to-text) mediante el fichero mmproj.
+- Tool calling y function calling, con soporte para integracion en pipelines agenticos.
+- Razonamiento multi-paso y uso de agentes, orientado a tareas de computer-use.
+- Capacidades de codigo y matematicas heredadas del modelo base Qwen3.5 (sin datos especificos publicados).
+- Comportamiento sin censura (uncensored/abliterated): responde a peticiones que el modelo base rechazaria.
+- Compatibilidad con endpoints (endpoints_compatible) y despliegue en llama.cpp.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: el modelo, al estar abliterated, permite generar respuestas que un modelo alineado rechazaría, lo que lo hace útil para construir conjuntos de pruebas adversarios y medir la robustez de clasificadores y filtros de contenido.
-- Investigación en alineación y mecánica interna: comparar las activaciones del modelo censurado y del abliterated ayuda a estudiar dónde y cómo se representan las negativas en el espacio de activaciones.
-- Asistentes de escritorio con computer-use: la capacidad agéntica y el soporte de function calling permiten integrarlo en entornos que controlan aplicaciones mediante herramientas, ejecutando tareas multi-paso sobre la interfaz.
-- Análisis de documentos con imágenes: gracias al proyector mmproj, puede procesar capturas, diagramas o formularios junto con instrucciones textuales, útil en pipelines de extracción de información.
-- Despliegue local en estaciones de trabajo: al ser GGUF con cuantización imatrix, se puede servir con llama.cpp en máquinas con GPU de consumo, sin depender de APIs externas, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Generación de código en pipelines internos: el modelo puede integrarse como servicio compatible con endpoints para autocompletado y revisión de código en herramientas de desarrollo, siempre que el contenido generado se revise antes de producción.
-- Prototipado de agentes conversacionales bilingües (inglés/chino): útil para demos y pruebas de concepto en mercados donde esos dos idiomas son prioritarios.
+- Red teaming y evaluacion de seguridad: el modelo, al estar abliterated, permite generar respuestas que un modelo alineado rechazaria, lo que lo hace util para construir conjuntos de pruebas adversarios y medir la robustez de filtros y clasificadores de contenido.
+- Analisis de capturas de pantalla en tareas de computer-use: con la torre de vision y el soporte agentico, se puede usar para interpretar interfaces graficas y decidir la siguiente accion en un flujo de automatizacion de escritorio.
+- Asistente local de codigo con acceso a herramientas: el tool calling permite conectarlo a un interprete o a un repositorio para tareas de refactorizacion y consulta, ejecutandose en local gracias a las cuantizaciones GGUF.
+- Procesamiento de documentos con imagenes en ingles y chino: extraccion de informacion de facturas, formularios o diagramas combinando entrada visual y salida textual, en despliegues sin conexion a la nube.
+- Investigacion sobre alineacion y desalineacion: comparar las respuestas del modelo abliterated con las del modelo base alineado para estudiar que comportamientos se ven afectados por la eliminacion de la capa de rechazo.
+- Generacion de datos sinteticos para entrenamiento: producir pares pregunta-respuesta en dominios sensibles o poco cubiertos, donde un modelo censurado se negaria a colaborar, para luego filtrar y curar el dataset.
+- Despliegue en estaciones de trabajo con GPU de consumo: al distribuirse en GGUF con imatrix, permite ejecutar un modelo de ~34,7 B en equipos con 24 GB de VRAM usando cuantizaciones de 4 bits o inferiores, sin depender de infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 34,66 B parámetros totales, una cuantización Q4 requiere en torno a 20-22 GB de VRAM solo para pesos, más overhead de contexto y del proyector de visión; Q8 se aproxima a 37-40 GB; FP16 supera los 69 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 6000 Ada para cuantizaciones altas y contexto largo; RTX 4090 (24 GB) puede alojar cuantizaciones Q4 con contexto moderado.
-- GPU de consumo: sí es viable en RTX 4090, RTX 3090 (24 GB) y, con cuantizaciones más agresivas o descarga parcial a RAM, en GPUs de 16 GB; en ese caso la latencia aumenta por el offloading.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con endpoints y runtimes que acepten GGUF con mmproj para visión.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la cuantización, del número de expertos activos y del hardware.
+- VRAM estimada: para 34,7 B parametros, una cuantizacion Q4 requiere aproximadamente 20-22 GB, Q5 en torno a 24-26 GB y Q8 cerca de 37 GB; los calculos son estimaciones a partir del tamano y no cifras oficiales del repositorio.
+- GPU recomendadas: A100 40/80 GB o H100 para las cuantizaciones mayores y para servir con concurrencia; RTX 4090 (24 GB) para Q4 con contexto moderado; RTX 3090 (24 GB) en el mismo escenario.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB con cuantizaciones Q4 o inferiores; en tarjetas de 16 GB requeriria cuantizaciones de 3 bits o descarga parcial a RAM.
+- Opciones de despliegue: llama.cpp y sus derivados (llama-server, Ollama, LM Studio) son la via natural dado el formato GGUF; vLLM y TGI no consumen GGUF de forma nativa y requeririan los pesos originales en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del nivel de cuantizacion, del ancho de banda de memoria y de si se descargan capas a CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nex-N2.5-mini-Uncensored-GGUF | 34,66 B (MoE) | no disponible | Apache-2.0 | GGUF + mmproj | Abliterated, visión, agéntico, acceso gated |
-| Modelo base Qwen3.5 MoE (referencia de familia) | no disponible | no disponible | no disponible | safetensors/GGUF | Alineado y con rechazos; misma arquitectura subyacente |
-| Alternativas MoE de ~30-35 B abliterated | no disponible | no disponible | variable | GGUF | No se dispone de datos verificables en la información proporcionada |
+| Nex-N2.5-mini-Uncensored-GGUF | ~34,7 B (MoE) | no disponible | Apache 2.0 | GGUF | Vision, tool calling, abliterated, acceso restringido |
+| Qwen3.5 (modelo base de la familia) | no disponible | no disponible | no disponible | safetensors | Alineado, sin variante abliterated; referencia arquitectonica |
+| Modelos abliterated de ~30 B en GGUF | no disponible | no disponible | variable | GGUF | Alternativas del mismo nicho, sin datos verificables en esta ficha |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los rechazos de seguridad: el modelo puede producir contenido dañino, ilegal o explícitamente sensible; no debe exponerse sin filtros a usuarios finales.
-- Riesgo elevado de alucinación, especialmente en dominios especializados y en tareas agénticas donde el modelo puede ejecutar acciones no deseadas.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- La licencia Apache-2.0 permite uso comercial, pero el uso de un modelo abliterated puede incumplir políticas de plataformas o normativas sectoriales; la responsabilidad recae en el desplegador.
-- No se dispone de información sobre la longitud de contexto real, los parámetros activos por token ni el rendimiento medido, lo que dificulta el dimensionamiento de producción.
-- El tamaño del repositorio (114,9 GB) implica requisitos de almacenamiento y ancho de banda considerables para la descarga.
+- Al ser una variante abliterated, el modelo carece de las capas de rechazo del base y puede producir contenido nocivo, ofensivo o inseguro; no es adecuado para aplicaciones de cara al publico sin filtros externos.
+- Riesgo elevado de alucinacion en dominios especializados, agravado por la falta de datos de evaluacion publicados.
+- Solo soporta ingles y chino de forma declarada; el rendimiento en castellano no esta verificado.
+- El acceso al repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+- La licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo abliterated puede incumplir las politicas de las plataformas de distribucion y las obligaciones de moderacion aplicables en la UE.
+- No se dispone de informacion sobre la longitud de contexto efectiva, lo que impide planificar cargas con ventanas largas.
+- Las cuantizaciones agresivas pueden degradar el razonamiento y la fidelidad en tool calling; conviene validar el nivel elegido con pruebas propias.
+- El uso del fichero mmproj es imprescindible para la parte de vision; sin el, el modelo funciona solo como texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/orcarouter/Nex-N2.5-mini-Uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/orcarouter/Nex-N2.5-mini-Uncensored-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Nex-N2.5-mini-Uncensored
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- No se han encontrado papers, blogs o demos adicionales en la información proporcionada.

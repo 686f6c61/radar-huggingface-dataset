@@ -2,91 +2,92 @@
 
 ## Resumen
 
-XORTRON-AgentRICO-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base darkc0de/XORTRON-AgentRICO, un modelo de lenguaje de aproximadamente 27.320 millones de parámetros (27,3B) publicado originalmente en formato transformers. El autor de las cuantizaciones es mradermacher, conocido en el ecosistema por producir versiones GGUF con matrices de importancia (imatrix) para facilitar la inferencia local en hardware de consumo. El modelo base se describe en sus etiquetas como un vision-language-model experimental, «abliterated», «uncensored» y «heretic», entrenado sobre el dataset darkc0de/The-Mind-of-XORTRON.
+XORTRON-AgentRICO-i1-GGUF es la versión cuantizada con imatrix del modelo darkc0de/XORTRON-AgentRICO, publicada por el cuantizador mradermacher. Se trata de un modelo de lenguaje y visión (vision-language model) de aproximadamente 27.320 millones de parámetros, afinado con la librería unsloth y orientado explícitamente a casos de uso sin censura ("uncensored", "abliterated", "heretic"), según las etiquetas declaradas por el autor. El repositorio ofrece una batería de cuantizaciones GGUF en formato i1 (imatrix) pensadas para ejecución local con llama.cpp y derivados.
 
-El repositorio pesa 218,6 GB en total porque incluye todas las variantes de cuantización (desde i1-Q2_K de 11,0 GB hasta i1-Q6_K de 22,5 GB), además del archivo imatrix para generar cuantizaciones propias. El modelo está pensado para ejecutarse con llama.cpp y derivados (Ollama, LM Studio, etc.) en inglés, y su propósito declarado es servir como agente conversacional con capacidades multimodales, aunque la información pública disponible sobre arquitectura, entrenamiento y rendimiento es muy limitada.
+El modelo base fue entrenado sobre el dataset darkc0de/The-Mind-of-XORTRON y está etiquetado como experimental y no apto para todos los públicos ("not-for-all-audiences"). Su relevancia práctica reside en que permite desplegar un modelo multimodal de ~27B en hardware de consumo mediante cuantizaciones que van desde los 11,0 GB (i1-Q2_K) hasta los 22,5 GB (i1-Q6_K), manteniendo el componente de visión a través de los ficheros mmproj publicados en el repositorio estático del mismo autor.
 
-Es relevante ahora porque demuestra el flujo típico de la comunidad open source: un modelo base poco documentado se distribuye en GGUF con cuantizaciones de calidad mediante imatrix, permitiendo su uso en GPUs de consumo. No obstante, las etiquetas «toxic», «harmful» y «not-for-all-audiences» advierten de que el modelo ha sido deliberadamente desalineado, lo que lo hace inadecuado para producción sin salvaguardas adicionales.
+La ficha se limita a los datos verificables del repositorio y de la model card; no se dispone de información publicada sobre arquitectura interna, longitud de contexto, licencia ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se etiqueta como vision-language-model; no se detalla la arquitectura interna) |
-| Parametros totales | 27.320.697.856 (27,3B, dato de safetensors del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo transformer de tipo vision-language; detalles no publicados) |
+| Parametros totales | 27.320.697.856 (~27,3B) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de imatrix para cuantización propia) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | i1 (imatrix): Q2_K, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien se ofrecen cuantizaciones estaticas en repositorio aparte |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors/transformers |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); fichero imatrix incluido para generar cuantizaciones propias |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base darkc0de/XORTRON-AgentRICO. Las etiquetas indican que se trata de un vision-language-model y que fue entrenado con la librería unsloth, lo que sugiere un fine-tuning eficiente sobre un modelo preexistente, probablemente de la familia Qwen o similar por el tamaño de 27,3B, aunque esto no está confirmado en la información proporcionada. El dataset de entrenamiento declarado es darkc0de/The-Mind-of-XORTRON, sin que se especifiquen número de tokens, composición ni si hubo etapas de RLHF o DPO.
+No se han publicado detalles sobre la arquitectura interna en la informacion disponible. La model card identifica el modelo como vision-language model, afinado con unsloth, y lo etiqueta como "abliterated" y "heretic", terminos que en la practica habitual designan ajustes que eliminan o atenuan mecanismos de rechazo en las respuestas. El modelo base es darkc0de/XORTRON-AgentRICO y el dataset de entrenamiento declarado es darkc0de/The-Mind-of-XORTRON.
 
-Las etiquetas «abliterated», «heretic» y «uncensored» indican que el modelo ha sido sometido a técnicas de eliminación de rechazos (abliteration), un proceso que modifica los pesos para suprimir las respuestas de negativa aprendidas durante el alineamiento. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. La única información técnica concreta es la existencia de cuantizaciones i1 (con imatrix) generadas por mradermacher, que mejoran la calidad respecto a cuantizaciones estáticas del mismo tamaño.
+El repositorio que nos ocupa no contiene el modelo original, sino sus cuantizaciones ponderadas con matriz de importancia (imatrix), generadas por mradermacher con la herramienta de cuantizacion de llama.cpp. La model card indica que los ficheros mmproj necesarios para la parte de vision, si existen, se alojan en el repositorio estatico mradermacher/XORTRON-AgentRICO-GGUF, no en este. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
-- Capacidades de visión declaradas por la etiqueta vision-language-model, aunque no se detalla la resolución de imagen ni el codificador visual empleado.
-- Comportamiento de agente («AgentRICO» en el nombre) orientado a tareas multi-paso, si bien no se documentan herramientas o formatos de function calling concretos.
-- Modelo deliberadamente desalineado: no rechaza peticiones que otros modelos alineados bloquearían, lo que incluye contenido tóxico o dañino según las propias etiquetas del autor.
-- Soporte de inferencia local mediante llama.cpp y ecosistema GGUF (Ollama, LM Studio, text-generation-webui, etc.).
-- No se documentan capacidades de código, matemáticas o tool calling formal en la información disponible.
+- Generacion de texto conversacional en ingles, con etiquetas de plantilla de chat propias del modelo base.
+- Procesamiento de imagen y texto (vision-language), siempre que se utilice el fichero mmproj correspondiente del repositorio estatico.
+- Respuestas sin censura orientadas a contenido sensible, segun la declaracion explicita del autor ("uncensored", "toxic", "harmful").
+- Compatibilidad con endpoints y text-generation-inference, segun las etiquetas del repositorio.
+- Ejecucion local mediante llama.cpp y sus derivados al estar en formato GGUF.
+- No se documentan capacidades de tool calling, agentes multi-paso, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación sobre desalineamiento y seguridad: el modelo sirve como caso de estudio para analizar cómo las técnicas de abliteration afectan al comportamiento de rechazo, comparando respuestas con el modelo base alineado. Es adecuado porque su naturaleza «uncensored» está declarada explícitamente.
-- Experimentación con agentes en local: gracias a las cuantizaciones i1-Q4_K_M (16,9 GB) e i1-Q5_K_M (19,6 GB), puede desplegarse en una única GPU de 24 GB para probar flujos de agente multi-paso sin depender de APIs externas.
-- Pruebas de pipelines multimodales: al declararse vision-language-model, permite validar integraciones de imagen y texto en llama.cpp, aunque la falta de documentación exige verificar empíricamente el soporte real de visión en GGUF.
-- Generación creativa sin filtros: para escritura de ficción o guiones que requieran contenido adulto o controvertido, el modelo evita los rechazos típicos de modelos alineados; debe usarse con revisión humana.
-- Benchmarking de cuantizaciones: el repositorio incluye 14 variantes i1 más el archivo imatrix, lo que permite comparar perplejidad y calidad entre tipos de cuantización en un modelo de 27B, un caso útil para estudiar el impacto del imatrix.
-- Evaluación de robustez en entornos controlados: investigadores pueden someter el modelo a pruebas de red teaming para medir la eficacia de las salvaguardas externas (filtros de entrada/salida) que se añadan por encima del modelo.
-- Despliegue en estaciones de trabajo con una sola GPU: la variante i1-Q3_K_M (13,6 GB) cabe en GPUs de 16 GB, permitiendo inferencia local de un modelo de 27B con calidad aceptable para prototipos.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de sistemas "abliterated" frente a modelos alineados, comparando tasas de rechazo y tipos de respuesta en condiciones controladas.
+- Evaluacion de cuantizaciones: los distintos niveles i1 (de Q2_K a Q6_K) permiten medir la degradacion de calidad y perplexidad segun el tamano del fichero, usando el grafico de ikawrakow citado en la model card como referencia.
+- Despliegue local de un modelo multimodal de ~27B: con cuantizaciones de 15,9-16,9 GB (Q4_K_S y Q4_K_M) puede ejecutarse en GPUs de consumo con 24 GB de VRAM, manteniendo la capacidad de analisis de imagenes si se carga el mmproj.
+- Experimentacion con contenido creativo sin filtros: generacion de narrativa o dialogos en dominios donde los modelos alineados rechazan peticiones, siempre en entornos de prueba y con las advertencias de la seccion de limitaciones.
+- Pruebas de robustez y red teaming: el caracter experimental y sin censura lo hace util como objetivo de pruebas para clasificadores de toxicidad y sistemas de moderacion.
+- Prototipado de asistentes conversacionales en ingles sobre hardware modesto: la cuantizacion Q3_K_M (13,6 GB) cabe en GPUs de 16 GB y permite iterar rapidamente en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del archivo GGUF más el contexto y el overhead de llama.cpp. Orientativamente: i1-Q2_K ~11 GB, i1-IQ3_S ~12,7 GB, i1-Q4_K_M ~16,9 GB, i1-Q5_K_M ~19,6 GB, i1-Q6_K ~22,5 GB. Añadir 1-3 GB según la longitud de contexto.
-- GPUs recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para i1-Q4_K_M e i1-Q5_K_M con contexto moderado; A100 40/80 GB o H100 para i1-Q6_K con contexto largo y mayor throughput.
-- ¿Cabe en GPU de consumo? Sí: i1-Q3_K_M (13,6 GB) e i1-IQ3_M (12,9 GB) caben en RTX 4080 (16 GB) y RTX 4070 Ti Super (16 GB); i1-Q2_K (11 GB) cabe en RTX 3080 (12 GB) con contexto reducido. Las variantes de 16-22 GB requieren 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp y cualquier runtime compatible con GGUF. No se garantiza compatibilidad con vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles. Como referencia general para un modelo denso de 27B en Q4_K_M sobre RTX 4090, cabría esperar decenas de tokens por segundo, pero no se aportan mediciones específicas de este modelo.
+- VRAM estimada para inferencia: desde ~11,0 GB (i1-Q2_K) hasta ~22,5 GB (i1-Q6_K); las opciones recomendadas por el autor son i1-Q4_K_M (~16,9 GB) e i1-Q4_K_S (~15,9 GB).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para las cuantizaciones Q4-Q5; A100/H100 para Q6_K con contexto largo o para servir a varios usuarios.
+- GPU de consumo: si cabe en RTX 4090, RTX 3090 y, en cuantizaciones Q2/Q3, en tarjetas de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4060 Ti 16 GB). Las cuantizaciones de 11-13 GB pueden requerir offload parcial a CPU en GPUs de 8-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; tambien text-generation-inference segun las etiquetas del repositorio, aunque la via natural es llama.cpp.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida. Como referencia general, un modelo denso de ~27B en Q4_K_M suele requerir 24 GB de VRAM para residir completo en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| XORTRON-AgentRICO-i1-GGUF | 27,3B | no disponible | no disponible | GGUF | Vision-language, abliterated, uncensored, experimental |
-| darkc0de/XORTRON-AgentRICO (base) | 27,3B | no disponible | no disponible | safetensors | Modelo original sin cuantizar |
-| mradermacher/XORTRON-AgentRICO-GGUF | 27,3B | no disponible | no disponible | GGUF | Cuantizaciones estáticas (sin imatrix) del mismo base |
+No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que la comparacion se limita a caracteristicas estructurales.
 
-No se dispone de datos de rendimiento ni de modelos comparables de la misma categoría con información verificable en la documentación proporcionada. Cualquier comparación con modelos como Qwen2.5-32B o Gemma-2-27B requeriría benchmarks que no se han publicado aquí.
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|---|
+| XORTRON-AgentRICO-i1-GGUF | ~27,3B | no disponible | si (mmproj aparte) | no disponible | GGUF |
+| darkc0de/XORTRON-AgentRICO (base) | ~27,3B | no disponible | si | no disponible | safetensors |
+| mradermacher/XORTRON-AgentRICO-GGUF (estatico) | ~27,3B | no disponible | si | no disponible | GGUF |
+
+No se identifican en la informacion proporcionada alternativas comparables con datos verificables de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente desalineado: las etiquetas «uncensored», «abliterated», «toxic» y «harmful» indican que puede generar contenido dañino, ofensivo o ilegal. No apto para uso en producción sin filtros externos.
-- Riesgo elevado de alucinación: no hay información sobre el dataset de entrenamiento ni sobre evaluaciones de fidelidad; un modelo abliterated suele perder parte de la calibración del alineamiento original.
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
-- Licencia no disponible: la ausencia de licencia explícita impide determinar si el uso comercial está permitido. Debe contactarse con el autor del modelo base antes de cualquier uso comercial.
-- Contexto no documentado: se desconoce la ventana de contexto real, lo que dificulta planificar despliegues con documentos largos.
-- Soporte multimodal incierto en GGUF: aunque el modelo base se etiqueta como vision-language, no se confirma que las cuantizaciones GGUF incluyan el proyector multimodal funcional; hay que verificarlo empíricamente.
-- Repositorio de 218,6 GB: descargar el repo completo es costoso; conviene descargar solo el archivo GGUF de la cuantización deseada.
-- Modelo experimental: el propio autor lo etiqueta como «experimental», sin garantías de estabilidad ni mantenimiento.
-- Fecha de creación futura (2026-10-24) en los metadatos: conviene verificar la procedencia y autenticidad del repositorio antes de confiar en él.
+- Modelo explicitamente etiquetado como "uncensored", "abliterated", "toxic" y "harmful": puede generar contenido ofensivo, ilegal o peligroso sin filtros. No apto para produccion orientada al publico general.
+- Etiqueta "not-for-all-anchored" en la model card: restringe su uso a audiencias adultas y contextos de investigacion.
+- Licencia no disponible: no puede confirmarse el uso comercial; debe consultarse el repositorio del modelo base antes de cualquier despliegue productivo.
+- Solo idioma ingles declarado; el rendimiento en castellano no esta garantizado.
+- Riesgo elevado de alucinacion y de respuestas factualmente incorrectas, agravado por la falta de benchmarks publicados.
+- Modelo experimental: sin garantias de estabilidad, soporte ni mantenimiento.
+- La parte de vision requiere descargar los ficheros mmproj del repositorio estatico, no incluidos en este repositorio.
+- El repositorio ocupa 218,6 GB en total; conviene descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/XORTRON-AgentRICO-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/XORTRON-AgentRICO-i1-GGUF
 - Modelo base: https://huggingface.co/darkc0de/XORTRON-AgentRICO
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/XORTRON-AgentRICO-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#XORTRON-AgentRICO-i1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Dataset de entrenamiento: darkc0de/The-Mind-of-XORTRON (referenciado en la model card, sin URL directa en la información disponible)
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/XORTRON-AgentRICO-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#XORTRON-AgentRICO-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/darkc0de/The-Mind-of-XORTRON
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

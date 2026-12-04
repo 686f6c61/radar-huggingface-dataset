@@ -2,111 +2,118 @@
 
 ## Resumen
 
-OpenThai2.0-ASR-Streaming es un modelo de reconocimiento automatico del habla (ASR) en tailandes con capacidad de transcripcion en tiempo real, desarrollado por iApp Technology en el marco del proyecto OpenThai (anteriormente OpenThaiGPT). Se trata de un fine-tune del modelo base de NVIDIA `nemotron-3.5-asr-streaming-0.6b`, adaptado especificamente para tailandes y publicado bajo licencia OpenMDW-1.1. El modelo es el motor detras del servicio alojado OpenThai ASR Realtime de iApp.
+OpenThai2.0-ASR-Streaming (publicado internamente como OpenThai2.1 ASR Streaming) es un modelo de reconocimiento automatico del habla (ASR) en tailandes con capacidad de transcripcion en tiempo real, desarrollado por iApp Technology como parte de la familia OpenThai (anteriormente OpenThaiGPT) y lanzado junto con AIEAT. Se trata de un fine-tune del modelo NVIDIA Nemotron 3.5 ASR Streaming 0.6B, adaptado especificamente al tailandes mediante 12.373 horas de audio en ese idioma mas 961 horas en ingles.
 
-El modelo emplea una arquitectura de encoder FastConformer con atencion cacheada (cache-aware streaming) combinada con un decodificador RNN-Transducer y un mecanismo de prompts de idioma. Con 640,4 millones de parametros (0,64B), ofrece cuatro configuraciones de latencia (80, 320, 560 y 1120 ms) seleccionables en tiempo de decodificacion, lo que permite ajustar el equilibrio entre precision y retraso segun el caso de uso.
+El modelo emplea una arquitectura de encoder FastConformer con atencion cacheada (cache-aware streaming) y decoder RNN-Transducer, con 640,4 millones de parametros en total. Su caracteristica principal es que transcribe mientras la persona habla, con una latencia configurable en tiempo de decodificacion entre 80 y 1120 ms, ofreciendo cuatro ajustes de latencia distintos a partir de un unico conjunto de pesos.
 
-Su relevancia actual radica en que cubre una necesidad poco atendida: ASR en streaming de calidad para tailandes, un idioma con escasa representacion en modelos abiertos. Frente a la alternativa abierta principal (Typhoon ASR Streaming 0.6B, construida sobre la misma base de NVIDIA), OpenThai2.0 reporta mejor precision en habla leida, YouTube y reuniones, aunque cede en programas de television.
+Es relevante porque cubre un nicho poco atendido: ASR en streaming de calidad para tailandes, un idioma con escasez de herramientas abiertas. Ademas, incorpora prompts de idioma (`th-TH` para salida integramente en escritura tailandesa y `th-mix` para conservar palabras inglesas en caracteres latinos), lo que resulta practico en un contexto donde el code-switching tailandes-ingles es habitual. La version 2.1 mejora la escritura de palabras inglesas y el rendimiento del servidor de referencia respecto a la 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder FastConformer cache-aware streaming + decodificador RNN-Transducer, condicionado por prompt (NeMo `EncDecRNNTBPEModelWithPrompt`) |
-| Parametros totales | 640,4 millones (0,64B): encoder 609,1M (24 capas FastConformer, dimension 1.024), capa de prompt de idioma 4,5M, decodificador RNN-T 16,2M (LSTM de 2 capas, 640 unidades), red conjunta 10,7M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Configurable en decodificacion via `att_context_size`: `[56,0]` (80 ms), `[56,3]` (320 ms), `[56,6]` (560 ms), `[56,13]` (1120 ms) |
-| Tipos de cuantizacion | Pesos de 32 bits en los `.nemo` originales; exportacion ONNX en precision completa e int8 disponible en repo separado |
-| Idiomas soportados | Tailandes (th) e ingles (en); prompts `th-TH` (todo en escritura tailandesa) y `th-mix` (palabras inglesas en alfabeto latino) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | `.nemo` (NeMo); exportacion ONNX disponible en `iapp/OpenThai2.0-ASR-Streaming-ONNX` |
-| Tokenizer | 14.988 piezas: 13.087 multilingues de NVIDIA + 1.901 nuevas en tailandes |
-| Entrada de audio | 16 kHz mono, 128 bandas log-mel; cualquier duracion si se corta en pausas |
-| Tamano del repo | 10,3 GB (dos ficheros `.nemo` de 2,56 GB cada uno) |
+| Arquitectura | Encoder FastConformer con streaming cache-aware + decoder RNN-Transducer, condicionado por prompt (NeMo `EncDecRNNTBPEModelWithPrompt`) |
+| Parametros totales | 640,4 millones (0,64B): encoder 609,1 M (24 capas FastConformer, anchura 1.024), capa de prompt de idioma 4,5 M, decoder RNN-T 16,2 M (LSTM de 2 capas y 640 unidades), red conjunta 10,7 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica en el sentido de LLM; ventana de atencion configurable mediante `att_context_size`: `[56,0]`, `[56,3]`, `[56,6]`, `[56,13]` para latencias de 80, 320, 560 y 1120 ms respectivamente. Audio de cualquier duracion si se corta en pausas |
+| Tipos de cuantizacion | no disponible (pesos en 32 bits; existe exportacion ONNX de la version 2.0) |
+| Idiomas soportados | tailandes (th) e ingles (en) |
+| Licencia | OpenThai Community License 1.0 (gratuita para investigacion, docencia, uso personal y pruebas, y para uso comercial por organizaciones con ingresos anuales de hasta 10 millones de USD; por encima requiere licencia Enterprise). El modelo base NVIDIA se distribuye bajo OpenMDW License Agreement 1.1 |
+| Formato de pesos | `.nemo` (dos ficheros de 2,56 GB cada uno, pesos de 32 bits); exportacion ONNX disponible para la version 2.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno de Nemotron 3.5 ASR Streaming de NVIDIA: un encoder FastConformer de 24 capas con atencion cacheada que permite procesar audio de forma incremental sin recalcular el pasado, acoplado a un decodificador RNN-Transducer (dos capas LSTM de 640 unidades) y una red conjunta. La innovacion clave respecto a un RNN-T convencional es la capa de prompt de idioma (4,5M de parametros), que condiciona la salida para que el modelo escriba todo en escritura tailandesa (`th-TH`) o preserve palabras inglesas en alfabeto latino (`th-mix`). El tokenizer se amplio con 1.901 piezas nuevas especificas de tailandes sobre las 13.087 multilingues originales.
+El modelo sigue el esquema clasico de ASR neuronal end-to-end de NVIDIA NeMo: un encoder FastConformer de 24 capas y dimension 1.024 que procesa caracteristicas log-mel de 128 bandas a 16 kHz, seguido de un decoder RNN-Transducer (LSTM de dos capas con 640 unidades) y una red conjunta. La innovacion clave es el mecanismo de atencion cache-aware, que permite procesar el audio por bloques manteniendo un estado de cache, de modo que la decodificacion puede realizarse de forma incremental con distintas latencias sin reentrenar el modelo. La variante `EncDecRNNTBPEModelWithPrompt` anade una capa de prompt de idioma de 4,5 M de parametros que condiciona la salida (escritura tailandesa completa frente a mezcla con latin).
 
-El entrenamiento utilizo 12.373 horas de audio en tailandes y 961 horas en ingles (LibriSpeech). No se detalla en la informacion disponible la composicion exacta del corpus tailandes, si hubo etapas de RLHF/DPO (poco habituales en ASR) ni el esquema completo de aumentacion de datos. La informacion tampoco especifica el numero total de pasos de entrenamiento ni la estrategia exacta de congelacion de capas durante el fine-tuning.
+El entrenamiento parte del modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b` y lo afina con 12.373 horas de habla tailandesa y 961 horas de ingles (LibriSpeech). El tokenizer resultante tiene 14.988 piezas: las 13.087 multilingues originales de NVIDIA mas 1.901 piezas nuevas especificas del tailandes. La version 2.1 anadio 6.000 pasos de entrenamiento adicionales con mas clips `th-mix` que contienen palabras en ingles, sin degradar la precision en tailandes (todas las pruebas quedan dentro de 0,3 puntos respecto a la 2.0). No se documentan en la informacion disponible detalles sobre RLHF, DPO ni composicion exacta del corpus tailandes.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en tailandes en tiempo real, con latencia configurable entre 80 y 1120 ms.
-- Transcripcion de audio en ingles (heredada del entrenamiento con LibriSpeech del modelo base).
-- Manejo de code-switching tailandes-ingles mediante prompts de idioma (`th-TH` frente a `th-mix`).
-- Procesamiento de audio de cualquier duracion cuando se segmenta en pausas (comportamiento del servidor incluido).
-- Decodificacion por lotes de ficheros completos o como flujo continuo en streaming.
-- Reconocimiento de habla leida, YouTube, television, reuniones con microfono de conferencia y dialecto isan (con precision variable).
-- Exportacion a ONNX (precision completa e int8) para despliegue fuera de NeMo.
+- Transcripcion de voz a texto en tailandes en tiempo real, con latencia configurable de 80, 320, 560 o 1120 ms.
+- Transcripcion por lotes de ficheros de audio completos (procesamiento offline).
+- Manejo de audio de cualquier duracion cuando se segmenta en pausas, como hace el servidor de referencia incluido.
+- Soporte de code-switching tailandes-ingles mediante prompts: `th-TH` produce salida integramente en escritura tailandesa; `th-mix` conserva palabras inglesas en caracteres latinos.
+- Procesamiento de audio mono a 16 kHz con 128 bandas log-mel.
+- Deteccion de pausas y etiquetado de hablantes en el servidor de referencia (segmentacion de grabaciones con silencios).
+- Ejecucion en GPU NVIDIA, GPU Apple (via `CHINDA_DEVICE=mps`) y CPU.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales: es un modelo puro de ASR.
 
 ## Casos de uso
 
-- Subtitulado en directo de retransmisiones y videos en tailandes: con 560 ms de latencia el modelo puede generar subtitulos casi simultaneos al habla, adecuado para emisiones de television o streaming web donde el retraso perceptible debe ser minimo.
-- Transcripcion de reuniones y actas automaticas: el rendimiento en LOTUSDIS (20,77% CER a 560 ms, frente a 28,91% de Typhoon) lo hace idoneo para grabar y transcribir reuniones con microfono de conferencia, generando actas o resumenes posteriores.
-- Atencion al cliente por voz en tailandes: integrado en un pipeline de telefonia o VoIP, permite transcribir llamadas en tiempo real para enrutamiento, analitica o asistencia al agente, con el prompt `th-mix` para preservar terminos tecnicos en ingles.
-- Indexacion y busqueda de archivos audiovisuales: procesando ficheros completos a 257x tiempo real en una H100, se puede transcribir un catalogo de videos o podcasts para hacerlo buscable por texto.
-- Asistencia a la accesibilidad: generacion de subtitulos en vivo para personas con discapacidad auditiva en eventos, clases o videoconferencias en tailandes.
-- Analisis de contenido en redes y medios: transcripcion masiva de clips de YouTube (GigaSpeech2, 15,35% CER) para monitorizacion de marca, moderacion o extraccion de temas.
-- Despliegue en edge o servidores modestos: con unos 6,5 GB de RAM en CPU y capacidad de mantener un stream en tiempo real a 560/320 ms con 8 hilos, es viable en servidores sin GPU o en un Apple M3 Max con un solo hilo.
+- Subtitulado en directo de retransmisiones y reuniones: con 560 ms de latencia el modelo puede generar subtitulos casi sincronizados en tailandes, adecuado para television, webinars o videoconferencias donde el publico necesita seguir el audio en tiempo real.
+- Transcripcion de reuniones y actas: el servidor de referencia segmenta por pausas y etiqueta hablantes, lo que permite generar transcripciones diarizadas de reuniones largas sin limite de duracion de audio.
+- Atencion al cliente por voz: integrado en un pipeline de telefonia o VoIP, transcribe las llamadas en streaming para alimentar sistemas de analisis, busqueda o agentes conversacionales, con la ventaja de que el modelo es pequeno (2,6 GB de pesos) y cabe en infraestructura modesta.
+- Generacion de subtitulos para archivos multimedia: procesamiento por lotes de videos y podcasts en tailandes, con la opcion `th-mix` para preservar terminos tecnicos en ingles tal como se pronuncian.
+- Investigacion linguistica y sociolinguistica: la variante `th-mix` y los resultados por dominio (FLEURS, GigaSpeech2, TVSpeech, LOTUSDIS, Isan) permiten estudiar el code-switching y el habla dialectal, incluido el isan.
+- Accesibilidad para personas con discapacidad auditiva: transcripcion en vivo de clases, charlas o eventos en tailandes, desplegable en CPU de servidor (8 hilos) a velocidad 4x tiempo real para audio pregrabado o en directo a 560/320 ms.
+- Analisis de contenido audiovisual a escala: con un H100 procesando ficheros a 257x tiempo real, se pueden transcribir grandes volumenes de archivo para indexacion, busqueda o moderacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de tasa de error de caracteres (CER, %; menor es mejor) a 560 ms, comparados con Typhoon ASR Streaming 0.6B (con y sin su modelo de lenguaje de 4 gramos):
+Resultados de porcentaje de caracteres erroneos (CER, menor es mejor) a 560 ms de latencia:
 
-| Conjunto de prueba | Tamano | OpenThai2.0-ASR-Streaming | Typhoon ASR Streaming 0.6B | Typhoon + LM 4-gramos |
-|---|---|---:|---:|---:|
-| FLEURS test (habla leida) | 1.021 clips | **8,47** | 11,28 | 11,73 |
-| GigaSpeech2 test (YouTube) | 8.823 clips, 32 grabaciones | **15,35** | 16,33 | 16,62 |
-| TVSpeech (TV y YouTube talk) | 570 clips, 18 videos | 12,41 | **10,84** | 11,05 |
-| LOTUSDIS (reuniones, micro de conferencia) | 5.516 turnos, 11 reuniones | **20,77** | 28,91 | 29,02 |
-| Dialecto isan | 500 clips | 34,90 | **34,15** | 35,79 |
+| Conjunto de prueba | v2.0 (`th-TH`) | v2.1 (`th-TH`) |
+|---|---:|---:|
+| FLEURS | 8,47 | 8,23 |
+| GigaSpeech2 | 15,35 | 15,42 |
+| TVSpeech | 12,41 | 12,36 |
+| LOTUSDIS | 20,77 | 20,56 |
+| Isan | 34,90 | 34,64 |
+| Media | — | 18,24 |
 
-A 1120 ms (`att_context_size` `[56,13]`):
+Escritura de palabras inglesas en caracteres latinos con `th-mix` (TVSpeech, 560 ms; recall / precision / F1):
 
-| Conjunto de prueba | Tamano | OpenThai2.0-ASR-Streaming | Typhoon ASR Streaming 0.6B | Typhoon + LM 4-gramos |
-|---|---|---:|---:|---:|
-| FLEURS test (habla leida) | 1.021 clips | **8,36** | 11,32 | 11,64 |
+| Modelo | Recall | Precision | F1 |
+|---|---:|---:|---:|
+| OpenThai 2.0 | 13,7% | 22,6% | 17,0 |
+| OpenThai 2.1 | 22,5% | 28,1% | 25,0 |
+| Typhoon (referencia) | 16,1% | 30,6% | 21,1 |
 
-Los intervalos de confianza al 95% publicados en la model card indican diferencias significativas a favor de OpenThai2.0 en FLEURS (−2,82 [−3,15, −2,48]), GigaSpeech2 (−0,98 [−1,31, −0,58]) y LOTUSDIS (−8,15 [−8,88, −7,46]); a favor de Typhoon en TVSpeech (+1,57 [+0,90, +2,52]); y empate estadistico en isan (+0,75 [−0,21, +1,69]). No se han publicado resultados de benchmarks adicionales (por ejemplo, WER en ingles o MMLU) en la informacion disponible.
+Rendimiento del servidor de referencia:
+
+| Plataforma | Ficheros (velocidad) | Streams en directo a 560 ms |
+|---|---|---|
+| NVIDIA H100 | ~257x tiempo real | 24 por proceso; 48 con `CHINDA_WORKERS=2` |
+| CPU de servidor, 8 hilos | ~4x tiempo real | 1 (sostenible a 560 y 320 ms) |
+| Apple M3 Max, 1 hilo | ~3x tiempo real | 1 (sostenible a 560 y 320 ms) |
+
+Tras la correccion del detector de pausas (23 de noviembre de 2026), con ruido blanco anadido sobre 12 grabaciones de TVSpeech: el CER paso de 38,4% a 23,0% a 5 dB SNR y de 78,7% a 35,8% a 0 dB SNR; sin ruido se mantuvo en 12,4%.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: aproximadamente 2,6 GB para los pesos; unos 6,5 GB de RAM total en CPU.
-- GPU recomendadas: NVIDIA H100 (referencia de rendimiento del autor, ~257x tiempo real en ficheros y ~20 streams simultaneos a 560 ms). No se especifican requisitos para otras GPU, pero por tamano cabe holgadamente en cualquier GPU con 8 GB o mas (RTX 3070/4060 en adelante).
-- Cabe en GPU de consumo: si, dado el tamano de 0,64B y 2,6 GB de pesos; una RTX 4090 o RTX 3090 lo ejecutaria con amplio margen.
-- CPU: un servidor limitado a 8 hilos procesa ficheros a ~4x tiempo real y mantiene un stream en vivo a 560 y 320 ms.
-- Apple Silicon: un M3 Max con 1 hilo procesa ficheros a ~3x tiempo real y mantiene un stream en vivo a 560 y 320 ms.
-- Opciones de despliegue: NeMo (libreria nativa, ficheros `.nemo`); ONNX Runtime mediante la exportacion int8 o precision completa del repo `iapp/OpenThai2.0-ASR-Streaming-ONNX`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR NeMo).
-- Latencia y throughput: latencias de 80, 320, 560 y 1120 ms configurables; throughput de referencia de ~257x tiempo real en H100 y ~20 streams concurrentes a 560 ms.
+- VRAM para inferencia: aproximadamente 2,6 GB solo para los pesos; en CPU el consumo total ronda los 6,5 GB de RAM.
+- GPU recomendadas: NVIDIA H100 para maximo throughput (24 streams por proceso a 560 ms); cualquier GPU NVIDIA con suficiente memoria para 2,6 GB de pesos sirve para uso individual.
+- GPU de consumo: cabe en GPUs consumer con al menos 4 GB de VRAM, aunque la model card no detalla modelos concretos; el modelo base de 0,6B es manejable en tarjetas como RTX 3060 o superiores.
+- Opciones de despliegue: NeMo (libreria nativa), servidor de referencia incluido (con variables `CHINDA_WORKERS` y `CHINDA_DEVICE`), exportacion ONNX (version 2.0) para otros runtimes. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 80-1120 ms de latencia segun ajuste; 257x tiempo real en H100 para ficheros; 4x en CPU de 8 hilos; 3x en Apple M3 Max con un hilo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Latencia streaming | CER medio (560 ms) | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| OpenThai2.0-ASR-Streaming | 0,64B | th, en | 80/320/560/1120 ms | 18,38 (media de 5 sets) | OpenMDW-1.1 | Hugging Face (NeMo + ONNX) |
-| Typhoon ASR Streaming 0.6B | 0,6B | th, en | streaming (configurable) | No disponible como media; ver tabla de benchmarks | No disponible en la informacion | Hugging Face |
-| Nemotron 3.5 ASR Streaming 0.6B (base) | 0,6B | multilingue (incluye en) | configurable | No disponible | OpenMDW-1.1 | Hugging Face (NVIDIA) |
+| Modelo | Parametros | Idiomas | Streaming | Licencia | Notas |
+|---|---|---|---|---|---|
+| OpenThai2.0-ASR-Streaming (2.1) | 0,64B | th, en | Si, 80-1120 ms | OpenThai Community 1.0 (comercial con limite de 10 M USD) | Fine-tune tailandes de Nemotron; CER medio 18,24 a 560 ms |
+| NVIDIA Nemotron 3.5 ASR Streaming 0.6B | 0,6B | Multilingue | Si | OpenMDW 1.1 | Modelo base; no especializado en tailandes |
+| Typhoon (referencia en la model card) | no disponible | th, en | no disponible | no disponible | Usado como comparacion en escritura de ingles con `th-mix` (F1 21,1 frente a 25,0) |
 
-Frente a Typhoon, el modelo de iApp es mas preciso en habla leida, YouTube y reuniones, y menos preciso en TV talk shows; en isan empatan. Frente a su base Nemotron, la diferencia principal es la adaptacion al tailandes (tokenizer ampliado, 12.373 horas de audio tailandes y prompts de idioma), aunque la model card no publica una comparacion numerica directa con el modelo base.
+No se dispone en la informacion proporcionada de mas alternativas comparables de ASR en streaming para tailandes.
 
 ## Limitaciones y advertencias
 
-- Al decodificar una grabacion completa como un unico stream, el modelo pierde palabras tras pausas silenciosas; es necesario cortar en pausas como hace el servidor incluido.
-- El rendimiento en dialecto isan es bajo (34,90% CER), similar al de Typhoon pero muy superior al de habla estandar; no es fiable para ese dialecto en produccion.
-- El rendimiento en TV talk shows es inferior al de Typhoon (12,41% frente a 10,84%), por lo que en ese dominio concreto la alternativa de Typhoon puede ser preferible.
-- El modelo esta especializado en tailandes e ingles; no debe esperarse calidad en otros idiomas pese a la base multilingue de NVIDIA.
-- La licencia OpenMDW-1.1 impone condiciones especificas; debe revisarse el texto completo (enlace en la model card) antes de uso comercial. La model card indica `license: other` con `license_name: openmdw-1.1`.
-- Riesgo de alucinacion y errores de transcripcion en audio con ruido, solapamiento de hablantes o acentos no representados en el corpus de entrenamiento; no se documentan sesgos especificos.
-- No se detalla la composicion del corpus de entrenamiento tailandes, lo que dificulta evaluar la cobertura de dominios y acentos.
-- El modelo no realiza diarizacion de hablantes ni puntuacion automatica segun la informacion disponible.
+- Precision desigual por dominio: el CER en habla dialectal isan (34,64) y en LOTUSDIS (20,56) es notablemente peor que en FLEURS (8,23), lo que limita su uso en contextos dialectales o de audio dificil.
+- Sensibilidad al ruido: aunque la correccion de noviembre de 2026 mejoro mucho el comportamiento con ruido (CER de 78,7% a 35,8% a 0 dB SNR), en condiciones muy ruidosas la precision sigue siendo baja.
+- Riesgo de alucinacion y errores de transcripcion: como todo modelo ASR, puede producir texto plausible pero incorrecto, especialmente con nombres propios, cifras o terminos tecnicos.
+- Cobertura limitada a tailandes e ingles; no soporta otros idiomas.
+- La licencia OpenThai Community 1.0 restringe el uso comercial a organizaciones con ingresos (o presupuesto, en el sector publico) de hasta 10 millones de USD anuales; por encima se requiere licencia Enterprise de pago.
+- La version 2.1 es la publicada, pero el servicio alojado OpenThai ASR Realtime de iApp sigue ejecutando la 2.0; la exportacion ONNX disponible corresponde tambien a la 2.0.
+- El etiquetado de hablantes puede dividir en exceso grabaciones con muchos silencios casi totales; no se probo con reuniones online reales.
+- Requiere audio mono a 16 kHz; el rendimiento en otras frecuencias de muestreo o canales no esta documentado.
+- No dispone de capacidades de razonamiento, tool calling ni agentes; su uso en pipelines debe combinarse con otros modelos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming
-- Exportacion ONNX: https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX
 - Modelo base NVIDIA: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Modelo comparable Typhoon: https://huggingface.co/typhoon-ai/typhoon-asr-streaming-nemotron-0.6b
+- Exportacion ONNX (version 2.0): https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX
 - Servicio alojado OpenThai ASR Realtime: https://iapp.co.th/docs/speech/speech-to-text/realtime
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
 - Paper de referencia (arXiv): https://arxiv.org/abs/2509.18722
+- Contacto para licencia Enterprise: sale@iapp.co.th

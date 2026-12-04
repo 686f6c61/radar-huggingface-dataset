@@ -2,61 +2,65 @@
 
 ## Resumen
 
-Swift-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF es una colección de cuantizaciones GGUF del modelo ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP, que a su vez es una versión "abliterated" (con la dirección de rechazo eliminada de los pesos) del fine-tune Swift-Qwen3.8-27B de UkisAI, derivado de Qwen3.8-27B. El autor del repositorio es ajgazin, y el pipeline declarado es image-text-to-text, lo que indica soporte multimodal de imagen y vídeo mediante un proyector separado.
+Swift-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF es una coleccion de cuantizaciones GGUF del modelo ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP, que a su vez es una version "abliterated" (con la direccion de rechazo eliminada) del fine-tune Swift-Qwen3.8-27B de UkisAI sobre Qwen3.8-27B de Alibaba. El autor, ajgazin, publica estas cuantizaciones para su uso en llama.cpp, con el objetivo de ofrecer una variante sin censura que mantenga la eficiencia de razonamiento del modelo original. El modelo esta pensado para desarrolladores que necesitan un LLM local capaz de manejar contenido que los modelos alineados rechazan, con soporte de vision y decodificacion especulativa integrada.
 
-El modelo resuelve el problema de desplegar un modelo de razonamiento de gran tamano en hardware de consumo: ofrece 11 cuantizaciones dinámicas (Unsloth Dynamic 3.0) desde 9,2 GiB hasta 29,3 GiB, más una versión BF16 de 50,9 GiB, con métricas de divergencia KL medidas token a token contra el BF16 de referencia. Incorpora una cabeza MTP (multi-token prediction) dentro del propio GGUF para decodificación autoespeculativa en llama.cpp, sin necesidad de un fichero draft separado.
+La relevancia actual del modelo reside en su combinacion de tres factores: la eliminacion de la censura mediante abliteration (15/100 rechazos frente a 98/100 del modelo Swift original, con divergencia KL de 0,0634), el uso del layout de cuantizacion dinamica Unsloth Dynamic 3.0 con matriz de importancia, y la inclusion de la cabeza MTP (Multi-Token Prediction) en cada GGUF principal para decodificacion auto-especulativa en llama.cpp. El repositorio ocupa 243,9 GB e incluye desde cuantizaciones de 9,2 GiB (para GPUs de 12 GB) hasta BF16 de 50,9 GiB.
 
-La relevancia actual reside en tres factores: la eliminación de rechazos medida (15/100 frente a 98/100 del modelo Swift original, con divergencia KL de 0,0634), el etiquetado dinámico por tensor con matriz de importancia de Unsloth, y la inclusión de visión. El repositorio acumula 2648 descargas y 50 likes desde su publicación en septiembre de 2026.
+El modelo se distribuye bajo la licencia swift-open-license-1.0 (etiquetada como "other" en Hugging Face) y esta orientado a inferencia local en llama.cpp. No se dispone de informacion sobre los idiomas soportados ni sobre el numero exacto de parametros activos, aunque el dato de safetensors del modelo base indica 460.730.096 parametros totales, lo que sugiere una arquitectura MoE con un numero de parametros activos muy inferior al total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8-27B) con cabeza MTP para decodificacion especulativa; proyector multimodal separado |
-| Parametros totales | 460.730.096 (dato de safetensors del repo base segun Hugging Face; la nomenclatura del modelo indica 27B, discrepancia no resuelta en la informacion disponible) |
-| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
-| Longitud de contexto | no disponible de forma explicita; los ejemplos de uso de llama.cpp emplean `-c 32768` |
+| Arquitectura | Transformer con cabeza MTP (Multi-Token Prediction) y proyector de vision; basado en Qwen3.8-27B, fine-tune de UkisAI, abliterated por ajgazin |
+| Parametros totales | 460.730.096 (dato de safetensors del modelo base) |
+| Parametros activos | no disponible (arquitectura MoE inferida por la discrepancia con el nombre "27B") |
+| Longitud de contexto | no disponible (los ejemplos de uso emplean `-c 32768`) |
 | Tipos de cuantizacion | UD-Q2_K_XL, UD-IQ3_XXS, UD-IQ3_S, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_S, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q6_K_XL, UD-Q8_K_XL, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (un fichero por cuantizacion); proyector `mmproj-BF16.gguf`; existe variante NVFP4 para vLLM y SGLang en otro repositorio |
+| Licencia | swift-open-license-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (llama.cpp); BF16 y cuantizaciones dinamicas Unsloth Dynamic 3.0 con imatrix |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el modelo como un transformer derivado de Qwen3.8-27B, sometido a un proceso de abliteration: se aplica la dirección de rechazo de orcarouter/Qwen3.8-27B-Uncensored (metodología de Arditi et al. 2024, una sola dirección) a los pesos del fine-tune Swift de UkisAI, modificando 131 tensores. El resultado declara 15/100 rechazos frente a los 98/100 del modelo Swift original, con una divergencia KL de 0,0634 respecto a Swift. No se especifican en la informacion proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el fine-tune de origen.
+El modelo base es un transformer derivado de Qwen3.8-27B, un fine-tune de UkisAI orientado a eficiencia de razonamiento. Sobre esa base, ajgazin aplico abliteration: la eliminacion de la direccion de rechazo tomada de orcarouter/Qwen3.8-27B-Uncensored, lo que reduce los rechazos de 98/100 a 15/100 con una divergencia KL de 0,0634 respecto al modelo Swift original. La arquitectura incluye una cabeza MTP (Multi-Token Prediction) que permite decodificacion auto-especulativa en llama.cpp mediante `--spec-type draft-mtp`, sin necesidad de un archivo draft separado. Tambien incorpora un proyector de vision (`mmproj-BF16.gguf`, 0,9 GiB) que habilita entrada de imagen y video, lo que explica el pipeline `image-text-to-text`.
 
-La innovación técnica principal del repositorio es la cuantización dinámica: cada tensor recibe el tipo que Unsloth eligió para su cuantización del mismo tamano, usando la matriz de importancia de Unsloth (imatrix). Además, cada GGUF principal incluye la cabeza MTP, lo que permite decodificación autoespeculativa en llama.cpp mediante `--spec-type draft-mtp` (requiere una build de llama.cpp con soporte MTP para `qwen35`); no hay fichero draft separado. El modelo piensa antes de responder por defecto, y la muestreo recomendado es temperature 1.0, top_p 0.95, top_k 20, min_p 0.
+Las cuantizaciones siguen el layout Unsloth Dynamic 3.0: cada tensor recibe el tipo que Unsloth eligio para su cuantizacion del mismo tamano, usando su matriz de importancia. El autor publica mediciones de calidad por cuantizacion (divergencia KL media, KL del percentil 99 y porcentaje de mismo top-1) calculadas token a token contra el BF16 del propio repositorio sobre el conjunto de test wikitext-2 (36 × 8192 tokens, cache KV f16, llama.cpp `94659b076`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento previo a la respuesta activado por defecto.
-- Entrada de imagen y vídeo mediante el proyector `mmproj-BF16.gguf` (pipeline image-text-to-text).
-- Generación de código y matemáticas (implícito en el linaje Qwen3.8-27B; no se aportan benchmarks específicos en la información disponible).
-- Decodificación autoespeculativa nativa gracias a la cabeza MTP incluida en el GGUF principal.
-- Comportamiento sin rechazos ("uncensored"): 15/100 rechazos medidos frente a 98/100 del modelo Swift.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el modo de pensamiento previo es compatible con flujos multi-paso.
+- Generacion de texto y razonamiento: el modelo "piensa" antes de responder por defecto (modo thinking con etiquetas think), heredado de Qwen3.8.
+- Entrada de vision: soporta imagenes y video a traves del proyector `mmproj-BF16.gguf`.
+- Contenido sin censura: 15/100 rechazos frente a 98/100 del modelo Swift original, orientado a contenido que los modelos alineados rechazan.
+- Decodificacion auto-especulativa: cabeza MTP integrada en cada GGUF principal para acelerar la generacion en llama.cpp.
+- Razonamiento eficiente: el fine-tune Swift de UkisAI esta disenado para reducir el coste de razonamiento respecto al Qwen3.8 base.
+- Sampling recomendado: temperature 1.0, top_p 0.95, top_k 20, min_p 0.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo de 12 GB: con UD-Q2_K_XL (9,2 GiB) o UD-IQ3_XXS (10,2 GiB) se puede ejecutar el modelo en tarjetas de 12 GB; el autor recomienda IQ3_XXS sobre Q2_K_XL por su mayor fidelidad al BF16 (KLD medio 0,1255 frente a 0,1796).
-- Estación de trabajo con 24 GB de VRAM: UD-Q4_K_XL (16,4 GiB) o UD-Q5_K_M (18,4 GiB) dejan espacio para contexto largo en una RTX 4090 o similar, con KLD medio de 0,0324 y 0,0207 respectivamente.
-- Servidor de inferencia con 32 GB: UD-Q6_K_XL (23,6 GiB) es el mejor encaje según el autor, con KLD medio de 0,0116 y 98,2 % de coincidencia en top-1, adecuado para servir texto e imagen vía llama-server.
-- Procesamiento de documentos con imagen: activando `--mmproj mmproj-BF16.gguf` se habilita la entrada de imagen y vídeo, útil para extracción de información de capturas, diagramas o fotogramas.
-- Generación de código asistida en local: el linaje Qwen3.8-27B y el modo de pensamiento previo lo hacen apto para autocompletado y revisión de código en entornos sin conectividad, aunque no hay benchmarks de código publicados en la información disponible.
-- Investigación sobre alineación y abliteration: el repositorio documenta la divergencia KL de la abliteration (0,0634) y las métricas por cuantización en `kld_results.csv`, lo que permite estudiar el impacto de la eliminación de la dirección de rechazo sobre la distribución de tokens.
-- Evaluación de cuantizaciones: `tensor_types.tsv` y `kld_results.csv` permiten reproducir y comparar el efecto de cada tamano sobre la fidelidad al BF16 (de 0,1796 de KLD medio en Q2 a 0,0060 en Q8).
+- Inferencia local en GPU de consumo: con UD-Q2_K_XL (9,2 GiB) o UD-IQ3_XXS (10,2 GiB) el modelo cabe en una GPU de 12 GB, lo que permite ejecutar un LLM de gran tamano en hardware asequible mediante llama.cpp.
+- Generacion de texto creativo sin restricciones: la abliteration reduce los rechazos a 15/100, adecuado para ficcion, guiones o contenido adulto donde los modelos alineados bloquean respuestas.
+- Procesamiento de imagenes y video en local: el proyector de vision permite describir imagenes, extraer texto de capturas o analizar fotogramas de video sin enviar datos a la nube.
+- Aceleracion de inferencia con MTP: la cabeza de prediccion multi-token integrada permite decodificacion especulativa en llama.cpp (`--spec-type draft-mtp`), reduciendo la latencia en generacion de texto largo.
+- Despliegue en estaciones de trabajo con 24 GB de VRAM: UD-Q4_K_XL (16,4 GiB) o UD-Q5_K_M (18,4 GiB) dejan espacio para contexto largo en una RTX 4090 o similar.
+- Investigacion sobre alineacion y censura: el modelo permite estudiar el efecto de la abliteration (divergencia KL de 0,0634) y comparar comportamientos con el modelo Swift original.
+- Prototipado de asistentes conversacionales locales: con temperatura 1.0 y modo thinking, sirve para construir chatbots multi-turno que requieren razonamiento previo a la respuesta.
+- Evaluacion de cuantizaciones: el repositorio incluye `kld_results.csv` y `tensor_types.tsv`, utiles para investigar el impacto de la cuantizacion dinamica en la calidad del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de calidad de cuantización medidas contra el BF16 del propio repositorio (wikitext-2, 36 × 8192 tokens, KV cache f16, llama.cpp `94659b076`):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica unicamente metricas de calidad de cuantizacion contra el BF16 del propio repositorio sobre wikitext-2:
 
-| Cuantizacion | GiB | KLD medio | KLD p99 | Mismo top-1 |
+| Cuantizacion | Tamano (GiB) | KLD media | KLD 99 % | Mismo top-1 |
 |---|---:|---:|---:|---:|
 | UD-Q2_K_XL | 9,2 | 0,1796 | 1,99 | 85,2 % |
 | UD-IQ3_XXS | 10,2 | 0,1255 | 1,20 | 87,9 % |
+| UD-IQ3_S | 11,2 | no medida | no medida | no medida |
 | UD-Q3_K_XL | 12,2 | 0,0726 | 0,58 | 91,8 % |
+| UD-IQ4_XS | 13,3 | no medida | no medida | no medida |
 | UD-Q4_K_S | 14,3 | 0,0521 | 0,45 | 94,1 % |
 | UD-Q4_K_XL | 16,4 | 0,0324 | 0,16 | 95,8 % |
 | UD-Q5_K_S | 17,4 | 0,0272 | 0,11 | 96,4 % |
@@ -64,53 +68,49 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | UD-Q6_K_XL | 23,6 | 0,0116 | 0,028 | 98,2 % |
 | UD-Q8_K_XL | 29,3 | 0,0060 | 0,012 | 98,8 % |
 
-UD-IQ3_S y UD-IQ4_XS no tienen métricas en el momento de la medición. El autor señala que el punto de inflexión está en UD-Q5_K_M: por encima, cada GiB adicional aporta poco; por debajo, cada GiB ahorrado cuesta aproximadamente el doble. La mediana de KLD es 0,0002 en Q8 y 0,003 en Q4_K_XL, lo que indica que la media la arrastra una minoría de tokens. Estas cifras miden solo cuantización contra el BF16 del repositorio, no calidad absoluta del modelo.
+Segun el autor, la calidad sigue el tamano del archivo sin excepciones; el punto de inflexion esta en UD-Q5_K_M (por encima, cada GiB aporta poco; por debajo, cada GiB ahorrado cuesta aproximadamente el doble). La KLD mediana es de 0,0002 en UD-Q8_K_XL y 0,003 en UD-Q4_K_XL, lo que indica que la mayoria de tokens apenas se ven afectados y la media la arrastra una minoria. Desde UD-Q3_K_XL hacia abajo el error se vuelve unilateral (0,4-1,3 % de probabilidad restada al token del BF16). Estas metricas miden solo cuantizacion, no calidad del modelo frente a otros LLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: 9,2 GiB (Q2_K_XL) hasta 29,3 GiB (Q8_K_XL); el BF16 requiere 50,9 GiB. El proyector de visión anade 0,9 GiB.
-- GPU de 12 GB: UD-Q2_K_XL y UD-IQ3_XXS.
-- GPU de 16 GB: UD-IQ3_S (11,2 GiB), UD-Q3_K_XL (12,2 GiB) y UD-IQ4_XS (13,3 GiB); UD-Q4_K_S (14,3 GiB) solo con contexto corto.
-- GPU de 20 GB: UD-Q4_K_S.
-- GPU de 24 GB: UD-Q4_K_XL (16,4 GiB), UD-Q5_K_S (17,4 GiB) y UD-Q5_K_M (18,4 GiB), con espacio para contexto largo.
-- GPU de 32 GB: UD-Q6_K_XL (23,6 GiB); UD-Q8_K_XL requiere offload parcial a CPU.
-- GPU de 48 GB: UD-Q8_K_XL (29,3 GiB) sin offload.
-- Despliegue: llama.cpp (`llama-server`), con soporte de `--spec-type draft-mtp` para decodificación especulativa; para vLLM y SGLang existe la variante NVFP4 en otro repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (segun cuantizacion): 9,2 GiB (UD-Q2_K_XL), 10,2 GiB (UD-IQ3_XXS), 11,2 GiB (UD-IQ3_S), 12,2 GiB (UD-Q3_K_XL), 13,3 GiB (UD-IQ4_XS), 14,3 GiB (UD-Q4_K_S), 16,4 GiB (UD-Q4_K_XL), 17,4 GiB (UD-Q5_K_S), 18,4 GiB (UD-Q5_K_M), 23,6 GiB (UD-Q6_K_XL), 29,3 GiB (UD-Q8_K_XL), 50,9 GiB (BF16).
+- GPU recomendadas: 12 GB (RTX 3060, RTX 4070) para UD-Q2_K_XL o UD-IQ3_XXS; 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super) para UD-Q3_K_XL o UD-IQ4_XS; 20 GB para UD-Q4_K_S; 24 GB (RTX 3090, RTX 4090) para UD-Q4_K_XL, UD-Q5_K_S o UD-Q5_K_M; 32 GB para UD-Q6_K_XL; 48 GB (A6000, A100 40 GB con margen) para UD-Q8_K_XL; A100/H100 80 GB para BF16.
+- Cabe en GPU de consumo: si, desde una GPU de 12 GB con las cuantizaciones mas agresivas; UD-Q8_K_XL requiere offload parcial a CPU en una GPU de 32 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de vision via `--mmproj` y decodificacion especulativa via `--spec-type draft-mtp`. Para vLLM y SGLang el autor remite a la version NVFP4 del modelo base.
+- Latencia y throughput estimados: no disponibles; la cabeza MTP esta pensada para reducir la latencia mediante decodificacion auto-especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF (este) | 27B (nomenclatura) | no disponible | Abliterated + cuantización dinámica + MTP + visión | swift-open-license-1.0 | GGUF |
-| Swift-Qwen3.8-27B (UkisAI) | 27B | no disponible | Fine-tune de razonamiento eficiente | swift-open-license-1.0 | no disponible |
-| ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP | 27B | no disponible | Abliterated con MTP, sin cuantizar | no disponible | safetensors (repo base) |
-| ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF | 27B | no disponible | Versión 1.5 del mismo linaje | no disponible | GGUF |
-| Qwen3.8-27B (Qwen) | 27B | no disponible | Modelo base original | no disponible | no disponible |
+| Swift-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF (este) | 460.730.096 totales (MoE) | no disponible | swift-open-license-1.0 | GGUF en Hugging Face | Abliterated, vision, MTP, cuantizaciones dinamicas Unsloth |
+| ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP | mismos | no disponible | swift-open-license-1.0 | safetensors en Hugging Face | Modelo base sin cuantizar del que derivan estos GGUF |
+| ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF | mismos | no disponible | swift-open-license-1.0 | GGUF en Hugging Face | Version 1.5 con todos los layouts medidos, incluidos UD-IQ3_S y UD-IQ4_XS |
+| ukisai/Swift-Qwen3.8-27b | mismos | no disponible | swift-open-license-1.0 | safetensors en Hugging Face | Fine-tune eficiente de Qwen3.8-27B, alineado (98/100 rechazos) |
+| Qwen/Qwen3.8-27B | mismos | no disponible | no disponible | Hugging Face | Modelo base original de Alibaba |
 
-La información disponible no incluye benchmarks comparativos entre estos modelos, por lo que no es posible comparar rendimiento de forma cuantitativa.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la dirección de rechazo pero no garantiza la ausencia de contenido nocivo; el propio autor mide 15/100 rechazos, lo que implica que el modelo puede generar contenido sensible. Requiere filtros y políticas de uso en producción.
-- La divergencia KL de 0,0634 respecto al modelo Swift indica que la abliteration altera la distribución de salida; puede degradar capacidades en tareas que dependían del comportamiento alineado original.
-- Las métricas de KLD publicadas miden solo cuantización contra el BF16 del repositorio y solo sobre prosa (wikitext-2); código y texto con formato de chat no fueron medidos, por lo que la calidad en esos dominios es desconocida.
-- La perplexity incluida en `kld_results.csv` no ordena los ficheros de forma fiable: varias cuantizaciones puntúan por debajo del BF16.
-- Existe una discrepancia entre la nomenclatura "27B" del modelo y el recuento de parámetros de safetensors (460.730.096) del repo base; conviene verificar antes de dimensionar hardware.
-- La licencia swift-open-license-1.0 está etiquetada como `other`; no se detallan en la información disponible las restricciones para uso comercial, por lo que es imprescindible revisar el enlace de licencia antes de desplegar en producción.
-- Los idiomas soportados no están documentados; el comportamiento multilingüe es desconocido.
-- La decodificación MTP requiere una build específica de llama.cpp con soporte para `qwen35`; no funciona en versiones estándar.
-- El modelo piensa antes de responder por defecto, lo que incrementa la latencia y el consumo de tokens frente a modelos sin modo de pensamiento.
-- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo abliterated, la ausencia de rechazos puede aumentar la confianza en respuestas incorrectas.
+- La abliteration elimina la direccion de rechazo pero no garantiza la ausencia de contenido danino; el modelo puede generar respuestas inapropiadas, ofensivas o factualmente incorrectas sin advertir.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni benchmarks de factualidad; el modo thinking por defecto puede producir cadenas de razonamiento largas que no corrigen errores de hecho.
+- Las metricas de calidad publicadas miden solo el efecto de la cuantizacion contra el BF16 del propio repositorio sobre prosa de wikitext-2; no se midieron codigo ni texto con formato de chat, por lo que el comportamiento en esos dominios puede diferir.
+- Las cuantizaciones UD-IQ3_S y UD-IQ4_XS no fueron medidas en este repositorio; el autor remite a la version 1.5 para sus datos.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado fuera del ingles y el chino, idiomas tipicos de la familia Qwen.
+- Longitud de contexto no disponible; los ejemplos de uso emplean 32768 tokens, pero no se confirma el maximo soportado.
+- La licencia swift-open-license-1.0 esta etiquetada como "other"; es necesario revisar sus terminos en el enlace del autor antes de cualquier uso comercial.
+- El uso de `--spec-type draft-mtp` requiere una build de llama.cpp con soporte MTP para `qwen35`; sin ella, la cabeza MTP no aporta aceleracion.
+- El repositorio ocupa 243,9 GB; descargar todas las cuantizaciones no es practico y conviene seleccionar solo la variante adecuada al hardware.
+- El modelo base tiene 460.730.096 parametros totales segun safetensors, muy por debajo de los "27B" del nombre; conviene verificar la arquitectura y los parametros activos antes de dimensionar el despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ajgazin/Swift-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF
-- Modelo base (abliterated, sin cuantizar): https://huggingface.co/ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP
-- Modelo Swift original de UkisAI: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Modelo Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante NVFP4 para vLLM y SGLang: https://huggingface.co/ajgazin/Swift-Qwen3.8-27B-Uncensored-NVFP4
-- Versión Swift 1.5: https://huggingface.co/ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF
-- Dirección de rechazo de origen: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- Licencia: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
-- Paper de referencia (Arditi et al. 2024): arXiv:2406.11717
+- Modelo base (safetensors): https://huggingface.co/ajgazin/Swift-Qwen3.8-27B-Uncensored-MTP
+- Version 1.5 con todos los layouts medidos: https://huggingface.co/ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-Dynamic-MTP-GGUF
+- Version NVFP4 para vLLM y SGLang: https://huggingface.co/ajgazin/Swift-Qwen3.8-27B-Uncensored-NVFP4
+- Fine-tune Swift de UkisAI: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
+- Modelo Qwen3.8-27B original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Fuente de la direccion de rechazo: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+- Licencia swift-open-license-1.0: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
+- Paper de referencia (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

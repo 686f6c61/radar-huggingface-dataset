@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Thinkingless-i1-GGUF es un conjunto de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Spark-X2.6-4B-Thinkingless, publicado por Ash-Eriga. Se trata de un derivado de un modelo de lenguaje de aproximadamente 4 mil millones de parametros, segun indica el nombre del repositorio original, aunque la informacion disponible en Hugging Face no confirma las especificaciones completas del modelo base. La variante "Thinkingless" sugiere una version sin modo de razonamiento explicito, orientada a generacion directa de respuestas.
+Spark-X2.6-4B-Thinkingless-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Ash-Eriga/Spark-X2.6-4B-Thinkingless, un modelo de lenguaje de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) orientado a generacion de texto conversacional y razonamiento eficiente. El autor del modelo base aplica tecnicas de edicion de pesos (weight editing) para producir una variante "Thinkingless", es decir, un modelo entrenado o modificado para razonar sin recurrir a cadenas de pensamiento explicitas, lo que reduce la latencia y el consumo de tokens en produccion.
 
-El repositorio es un trabajo de cuantizacion, no un modelo original. mradermacher aplica tecnicas de cuantizacion con imatrix (importance matrix) y pesos ponderados para producir versiones comprimidas del modelo que puedan ejecutarse en hardware con recursos limitados. El conjunto incluye un amplio rango de cuantizaciones, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que permite desplegar el modelo en escenarios que van desde GPUs de gama baja hasta configuraciones con mayor presupuesto de VRAM.
+Este repositorio concreto no contiene los pesos originales en safetensors, sino las versiones cuantizadas en formato GGUF con metodos i1 (imatrix) y estaticos, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales, y el conjunto de cuantizaciones cubre desde 1,3 GB (IQ1_S) hasta 3,5 GB (Q6_K), lo que abarca desde entornos con recursos muy limitados hasta despliegues con mayor fidelidad numerica.
 
-La relevancia de esta ficha es limitada por la escasez de metadatos: no se especifican licencia, idiomas, arquitectura ni resultados de benchmarks. La fecha de creacion del repositorio (2026-11-26) y el hecho de que no tenga descargas ni likes indican que se trata de una publicacion reciente y de nicho. Los datos tecnicos disponibles se limitan al numero de parametros reportado en los safetensors del modelo base (1.772.280, cifra que probablemente corresponde a tensores o a un conteo parcial y no al total de parametros) y a la lista de cuantizaciones incluidas.
+La relevancia actual del modelo radica en su enfoque en "efficient-reasoning": mantener capacidades de razonamiento sin el coste computacional asociado a los modos de pensamiento extendido, algo especialmente util en aplicaciones de atencion al cliente, generacion de codigo en pipelines y agentes que requieren respuestas rapidas con contexto limitado. El repo acumula 1928 descargas y fue actualizado por ultima vez el 26 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre indica ~4B; el dato de safetensors reporta 1.772.280, probablemente conteo parcial o de tensores) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (decoder-only), segun tags del modelo base; detalles no disponibles |
+| Parametros totales | 4.112.079.360 (4,1 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix y pesos ponderados); el modelo base se distribuye en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-IQ4_XS, i1-Q3_K_L, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas imatrix |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Spark-X2.6-4B-Thinkingless. El nombre sugiere un transformer de aproximadamente 4 mil millones de parametros, pero no se confirma si emplea atencion estandar, atencion lineal, arquitectura hibrida o Mixture of Experts. Tampoco se conocen los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones.
+La informacion disponible no detalla la arquitectura interna del modelo base. Los tags indican que se trata de un transformer de generacion de texto (pipeline text-generation, libreria transformers) con 4,1 mil millones de parametros. El rasgo distintivo es la etiqueta "weight-editing": el autor del modelo base, Ash-Eriga, aplico edicion de pesos sobre un modelo previo para obtener la variante "Thinkingless", que segun la nomenclatura suprime o modifica el comportamiento de razonamiento explicito (cadenas de pensamiento) manteniendo las capacidades de razonamiento latente.
 
-Respecto al proceso de cuantizacion, la model card del repositorio indica que se trata de cuantizaciones "weighted/imatrix", es decir, generadas con una matriz de importancia para preservar los pesos mas relevantes durante la compresion. El repositorio incluye tanto cuantizaciones K-quant (Q2_K a Q6_K) como I-quant (IQ1_S a IQ4_XS), lo que permite elegir entre mayor compresion o mayor fidelidad. No se documenta el proceso de calibracion ni el dataset empleado para construir la imatrix.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. Las cuantizaciones de este repositorio se generaron con el metodo i1 (imatrix) de mradermacher, que utiliza un fichero imatrix de 0,1 GB para ponderar la cuantizacion por importancia de pesos, y con cuantizaciones estaticas equivalentes disponibles en un repositorio hermano.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un modelo de lenguaje, por lo que la capacidad principal es la generacion de texto autoregresiva.
-- Modo "Thinkingless": la variante sugiere ausencia de modo de razonamiento explicito (sin cadena de pensamiento visible), orientada a respuestas directas.
-- Razonamiento y matematicas: no confirmado en la informacion disponible.
-- Generacion de codigo: no confirmado en la informacion disponible.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible; el nombre indica explicitamente la ausencia de thinking mode.
+- Generacion de texto conversacional en ingles, con soporte multi-turno.
+- Razonamiento eficiente sin cadenas de pensamiento explicitas (variante "Thinkingless"), lo que reduce tokens de salida y latencia.
+- Capacidades de razonamiento derivadas del modelo base, aunque no se documenta su alcance en matematicas, codigo o logica formal.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
+- Capacidades especiales (vision, audio, modo thinking explicito): no disponibles; el modelo es text-only y precisamente prescinde del modo thinking.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama baja: las cuantizaciones IQ1_S, IQ2_XXS e IQ2_M permiten ejecutar un modelo de ~4B en GPUs con 4-6 GB de VRAM o incluso en CPU, lo que facilita prototipos y pruebas en equipos consumer.
-- Inferencia en local con llama.cpp u Ollama: al estar en formato GGUF, el modelo puede cargarse directamente en estas herramientas para asistentes personales, pruebas de generacion de texto y experimentacion sin conexion.
-- Evaluacion comparativa de cuantizaciones: el amplio rango de variantes (de IQ1_S a Q6_K) permite medir la degradacion de calidad segun la compresion en tareas concretas, util para investigacion sobre cuantizacion.
-- Generacion de texto en entornos con restricciones de memoria: la variante Q4_K_M o Q5_K_M ofrece un equilibrio razonable entre calidad y tamano para aplicaciones de chat o resumen en dispositivos con 8 GB de VRAM.
-- Fine-tuning o experimentacion sobre el modelo base: al ser un derivado cuantizado, sirve como referencia para comparar el rendimiento del modelo original frente a sus versiones comprimidas en tareas de generacion.
-- Integracion en pipelines de CI/CD para pruebas de regresion: un modelo pequeno cuantizado puede ejecutarse en runners con recursos limitados para validar cambios en prompts o en logica de aplicaciones, aunque la falta de benchmarks publicados limita la confianza en la calidad.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles con respuestas directas y sin cadenas de pensamiento visibles, lo que reduce la latencia y el coste por consulta en comparacion con modelos que razonan de forma explicita.
+- Generacion de texto en produccion con recursos limitados: las cuantizaciones Q4_K_M (2,7 GB) e IQ4_XS (2,5 GB) permiten desplegar el modelo en GPUs de consumo o incluso en CPU con llama.cpp, manteniendo una calidad aceptable para tareas de redaccion y resumen.
+- Prototipado rapido de asistentes conversacionales: al pesar menos de 3 GB en cuantizaciones medias, se puede integrar en entornos de desarrollo locales (Ollama, llama.cpp) para iterar sobre prompts y flujos sin depender de APIs externas.
+- Clasificacion y extraccion de informacion: tareas de etiquetado, resumen y extraccion de entidades en ingles donde no se requiere razonamiento profundo pero si baja latencia y coste reducido.
+- Sistemas de respuesta en tiempo real: la ausencia de modo thinking explicito reduce el numero de tokens generados, lo que mejora el throughput en servicios con alta concurrencia y contexto corto.
+- Despliegue en el borde (edge) o en dispositivos con poca VRAM: las cuantizaciones IQ2 e IQ3 (1,5-2,3 GB) permiten ejecutar el modelo en GPUs integradas o en CPU, util para demos y aplicaciones offline.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~4B, estimacion orientativa):
-  - IQ1_S / IQ2_XXS: aproximadamente 1,5-2,5 GB.
-  - Q2_K / IQ3_XXS: aproximadamente 2,5-3,5 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 3,5-4,5 GB.
-  - Q5_K_M / Q6_K: aproximadamente 4,5-6 GB.
-- GPU recomendadas: no disponibles de forma especifica; por tamano, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB puede alojar cualquier cuantizacion; una RTX 3050 de 8 GB cubre hasta Q6_K; GPUs de 4-6 GB (GTX 1650, RTX 3050 de 4 GB) cubren las variantes IQ1-IQ3.
-- Cabe en GPU consumer: si, practicamente todas las cuantizaciones caben en GPUs consumer modernas con 6 GB o mas; las variantes IQ1/IQ2 pueden ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). No se confirma soporte para vLLM o TGI, que requieren formatos distintos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 1,5 GB (IQ2_XXS) y 3,5 GB (Q6_K) solo para los pesos; anadir overhead de contexto KV cache (tipicamente 0,5-2 GB segun longitud de contexto y configuracion).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones medias (Q4_K_M, IQ4_XS); RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano y permitiran contextos largos y mayor throughput.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4-6 GB de VRAM; tambien en CPU via llama.cpp con rendimiento aceptable en cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion fiable con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Spark-X2.6-4B-Thinkingless (este repo, GGUF) | 4,1 B | no disponible | Apache 2.0 | GGUF | Razonamiento eficiente sin thinking, solo ingles |
+| Modelo base Ash-Eriga/Spark-X2.6-4B-Thinkingless | 4,1 B | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar |
+| Cuantizaciones estaticas mradermacher/Spark-X2.6-4B-Thinkingless-GGUF | 4,1 B | no disponible | Apache 2.0 | GGUF | Mismo modelo, cuantizaciones estaticas sin imatrix |
+
+No se dispone de informacion sobre modelos comparables de otros autores (por ejemplo, variantes de 4B con razonamiento eficiente) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base (Ash-Eriga/Spark-X2.6-4B-Thinkingless) antes de cualquier despliegue en produccion.
-- Idiomas no especificados: se desconoce la cobertura linguistica y la calidad en castellano u otros idiomas.
-- Falta de benchmarks: no hay evidencia publicada sobre calidad, razonamiento, codigo o matematicas, lo que impide garantizar un rendimiento minimo.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion no se puede estimar su magnitud.
-- Degradacion por cuantizacion: las variantes IQ1 e IQ2 pueden perder calidad de forma notable; se recomienda Q4_K_M o superior para uso practico.
-- Contexto desconocido: no se conoce la longitud de contexto soportada, lo que limita el diseno de aplicaciones con conversaciones largas o documentos extensos.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en comunidad ni de validacion independiente.
-- Sesgos: no documentados; al desconocerse los datos de entrenamiento, no se pueden evaluar sesgos conocidos.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Al ser una variante "Thinkingless" obtenida por edicion de pesos, puede haber perdido capacidades de razonamiento complejo respecto al modelo original; no hay benchmarks que lo verifiquen.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de conocimiento factual y matematicas.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K) degradan notablemente la coherencia; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- No se documentan sesgos conocidos, pero al entrenarse presumiblemente con datos en ingles, heredara sesgos de ese corpus.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base y sus datos de entrenamiento no estan documentados, lo que limita la trazabilidad para entornos regulados.
+- No hay informacion sobre contexto maximo, tool calling ni soporte de agentes; no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Spark-X2.6-4B-Thinkingless-i1-GGUF
 - Modelo base: https://huggingface.co/Ash-Eriga/Spark-X2.6-4B-Thinkingless
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Spark-X2.6-4B-Thinkingless-GGUF
+- Pagina de overview del autor: https://hf.tst.eu/model#Spark-X2.6-4B-Thinkingless-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,91 +2,95 @@
 
 ## Resumen
 
-WeMM-Ecom-0.8B-GPTQ es la versión cuantizada en GPTQ W4A16 del modelo multimodal WeMM-Ecom-0.8B, desarrollado por WeChat Vision (Tencent) para la comprensión de contenido en el contexto del comercio electrónico de WeChat. El modelo resuelve la necesidad de procesar y entender de forma conjunta texto, imágenes, múltiples imágenes y vídeo en escenarios de e-commerce: atributos de producto, moderación de contenido, OCR, recuperación, grounding y razonamiento sobre fichas de producto.
+WeMM-Ecom-0.8B-GPTQ es la versión cuantizada en GPTQ W4A16 del modelo multimodal WeMM-Ecom-0.8B, desarrollado por WeChat Vision en Tencent. Se trata de un modelo denso de aproximadamente 853 millones de parámetros orientado a la comprensión de contenido multimodal en el ámbito del comercio electrónico, con capacidad para procesar texto, imágenes, múltiples imágenes y vídeo. Forma parte de una familia que abarca desde 0.8B hasta 35B-A3B y se distribuye bajo licencia Apache 2.0.
 
-Se trata de un modelo denso de 0,8 mil millones de parámetros (852.985.920 exactos según los pesos safetensors) construido sobre la arquitectura `qwen3_5` y publicado con una ventana de contexto de 262.144 tokens. La variante GPTQ reduce el peso de los pesos a 4 bits con activaciones de 16 bits, lo que facilita el despliegue en hardware más modesto manteniendo el codificador visual y determinadas proyecciones sensibles en su precisión original.
+El modelo resuelve el problema del análisis fino de productos y contenido comercial: atributos de producto, moderación, OCR, recuperación, grounding, razonamiento y conocimiento de catálogo. Según la model card, supera a Qwen3.5-0.8B en 16,43 puntos y a MiniCPM-V-4.7-1B en 13,03 puntos en la media de benchmarks de comercio electrónico, manteniendo además capacidades generales competitivas.
 
-Su relevancia actual radica en que forma parte de una familia completa (0.8B, 2B, 4B, 9B y 35B-A3B) que, según el autor, supera a Qwen3.5-0.8B en 16,43 puntos y a MiniCPM-V-4.7-1B en 13,03 puntos en la media de benchmarks de e-commerce, manteniendo capacidades generales competitivas. La licencia Apache 2.0 y la disponibilidad en múltiples formatos (BF16, FP8, GPTQ, GGUF) lo hacen apto tanto para investigación como para producción.
+La relevancia de esta variante concreta reside en su formato cuantizado a 4 bits, que reduce el peso del repositorio a 1,0 GB y facilita el despliegue en infraestructura modesta, manteniendo una ventana de contexto de 262.144 tokens y un modo de razonamiento híbrido (instruct y thinking). Está pensado para servir con vLLM mediante el backend `compressed-tensors`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Densa, familia `qwen3_5` (transformer multimodal) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso multimodal (visión-lenguaje), familia qwen3_5 |
+| Parametros totales | 852.985.920 (~0,85B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | GPTQ W4A16 (4 bits pesos, 16 bits activaciones); disponibles también BF16, FP8 y GGUF en la familia |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | GPTQ W4A16 (4 bits pesos, 16 bits activaciones), grupos de 128 con cuantización simétrica; también existen BF16, FP8 y GGUF en la familia |
+| Idiomas soportados | chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato `compressed-tensors` (grupos de 128, cuantización simétrica) |
+| Formato de pesos | Safetensors empaquetados en formato `compressed-tensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal denso de 0,8B parámetros que acepta entradas de texto, imagen, múltiples imágenes y vídeo, y genera texto. La arquitectura se etiqueta como `qwen3_5`, lo que indica que reutiliza el diseño base de la familia Qwen 3.5 adaptado a un pipeline `image-text-to-text`. Incorpora un codificador visual y un cabezal de salida que, en esta variante GPTQ, se mantienen en su precisión original junto con determinadas proyecciones sensibles, mientras que el resto de pesos se cuantizan a 4 bits con grupos de 128 valores y cuantización simétrica.
+WeMM-Ecom-0.8B es un modelo denso de 0,8B parámetros con arquitectura transformer multimodal de la familia qwen3_5, capaz de aceptar entradas de texto, imagen, múltiples imágenes y vídeo. La variante GPTQ aplica cuantización de solo pesos a 4 bits con activaciones en 16 bits (W4A16), agrupando 128 valores por grupo con cuantización simétrica y almacenando los pesos en Safetensors empaquetados mediante `compressed-tensors`. El codificador visual, la cabeza de salida y determinadas proyecciones sensibles conservan su precisión original.
 
-El autor no detalla en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card menciona un informe técnico (arXiv:2611.30662) que contiene la evaluación completa sobre 28 benchmarks de e-commerce en ocho escenarios y 64 benchmarks generales en ocho categorías, pero los datos concretos de entrenamiento no se especifican. Una innovación destacable es el soporte de *hybrid thinking*, es decir, modos de instrucción y de razonamiento explícito, evaluados por separado en los benchmarks publicados.
+La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se documenta una evaluación extensa: 28 benchmarks de comercio electrónico repartidos en ocho escenarios y 64 benchmarks generales en ocho categorías, con puntuaciones en escala 0-100 y resultados separados para modo instruct y modo thinking. La innovación destacable es el modo de razonamiento híbrido, que permite alternar entre respuestas directas y cadenas de razonamiento (etiquetas think) según la tarea.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes, múltiples imágenes y vídeo.
-- Comprensión fina de e-commerce: atributos de producto, moderación de contenido, OCR, recuperación, grounding y conocimiento de producto.
-- Modo de razonamiento híbrido (*thinking mode*) además del modo instrucción directa.
-- Conversación multi-turno con ventana de contexto de 262.144 tokens.
-- Capacidades generales de VQA, comprensión de documentos y gráficos, razonamiento STEM, comprensión espacial, grounding y conteo, comprensión multi-imagen y seguimiento de instrucciones.
-- Soporte multilingüe limitado a chino e inglés.
-- No se documenta en la información disponible soporte explícito de tool calling o function calling, ni de audio.
+- Comprensión multimodal de comercio electrónico: atributos de producto, moderación de contenido, OCR, recuperación, grounding y razonamiento sobre catálogo.
+- Procesamiento de texto, imagen única, múltiples imágenes y vídeo como entradas.
+- Modo de razonamiento híbrido: instruct (respuesta directa) y thinking (razonamiento paso a paso con etiquetas think).
+- Comprensión general de imágenes: VQA, documentos, gráficos, razonamiento STEM, comprensión espacial, grounding y conteo.
+- Comprensión multi-imagen e instrucciones complejas.
+- Tareas centradas en texto (text-centric).
+- Conversación multi-turno con contexto largo (262.144 tokens).
+- Servicio mediante API compatible con OpenAI a través de vLLM, incluyendo streaming.
+- Capacidades multilingües limitadas a chino e inglés.
 
 ## Casos de uso
 
-- Moderación de contenido en marketplaces: el modelo puede analizar imágenes y texto de anuncios para detectar productos prohibidos o contenido inapropiado, apoyándose en sus benchmarks específicos de moderación y en la ventana de 262.144 tokens para procesar lotes grandes.
-- Extracción de atributos de producto: a partir de fotos de producto y descripciones, el modelo genera fichas estructuradas con color, material, talla y categoría, usando el modo instrucción para respuestas deterministas.
-- OCR y digitalización de etiquetas: lectura de texto en imágenes de envases y etiquetas para poblar catálogos, aprovechando las capacidades de OCR evaluadas por el autor.
-- Búsqueda y recuperación multimodal: generación de descripciones y representaciones textuales de imágenes de producto para alimentar motores de búsqueda o sistemas de recomendación.
-- Asistencia al vendedor: chatbot multi-turno que responde dudas sobre productos a partir de imágenes y texto, con contexto largo para conservar el historial de la conversación.
-- Análisis de vídeo de producto: revisión de vídeos cortos de demostración para verificar que el contenido coincide con la descripción y detectar inconsistencias.
-- Enriquecimiento de catálogo a gran escala: despliegue con vLLM y el backend `compressed-tensors` para procesar lotes de imágenes y textos en pipelines de ingesta.
+- Catalogación automática de productos: el modelo extrae atributos (color, talla, material, categoría) a partir de imágenes y descripciones, aprovechando su entrenamiento específico en atributos de producto y su ventana de contexto para procesar fichas completas.
+- Moderación de listados en marketplaces: analiza imágenes y texto de anuncios para detectar contenido prohibido o engañoso, apoyándose en los benchmarks de moderación incluidos en su suite de evaluación.
+- OCR y digitalización de etiquetas: extrae texto de envases, etiquetas y documentos comerciales, útil en logística y control de calidad, gracias a su capacidad OCR evaluada específicamente.
+- Búsqueda visual y recuperación: genera representaciones y descripciones para motores de búsqueda por imagen en catálogos, usando las capacidades de retrieval y grounding del modelo.
+- Asistente de atención al cliente: gestiona conversaciones multi-turno sobre pedidos, devoluciones y productos con contexto largo, desplegado con vLLM y API compatible con OpenAI.
+- Análisis de vídeo promocional: procesa vídeos de producto para generar descripciones, resúmenes o verificar el cumplimiento de políticas de contenido.
+- Enriquecimiento de fichas de producto: combina múltiples imágenes de un mismo artículo para generar descripciones coherentes y completas, aprovechando la entrada multi-imagen.
+- Despliegue en edge o infraestructura modesta: con solo 1,0 GB de pesos cuantizados, puede servirse en GPUs de gama media para tareas de clasificación y extracción a gran escala.
 
 ## Benchmarks y rendimiento
 
-La model card incluye comparativas en forma de gráficos e imágenes (no tablas de texto) para el checkpoint BF16 de WeMM-Ecom-0.8B. Los únicos datos numéricos textuales proporcionados son las diferencias medias frente a modelos comparables:
+La model card presenta los resultados del checkpoint BF16 (WeMM-Ecom-0.8B) en forma de gráficos e imágenes, no como tablas de texto extraíbles. Los datos numéricos concretos por benchmark no están disponibles en la información proporcionada. Sí se indican los siguientes agregados:
 
-| Comparación | Diferencia media (escala 0-100) |
+| Comparativa | Diferencia media (puntos, escala 0-100) |
 |---|---|
-| E-commerce vs. Qwen3.5-0.8B | +16,43 puntos |
-| E-commerce vs. MiniCPM-V-4.7-1B | +13,03 puntos |
-| General vs. Qwen3.5-0.8B | +6,93 puntos |
-| General vs. MiniCPM-V-4.7-1B | +1,09 puntos |
+| E-commerce vs Qwen3.5-0.8B | +16,43 |
+| E-commerce vs MiniCPM-V-4.7-1B | +13,03 |
+| General vs Qwen3.5-0.8B | +6,93 |
+| General vs MiniCPM-V-4.7-1B | +1,09 |
 
-No se han publicado en la información disponible los valores absolutos por benchmark (MMLU, HumanEval, GSM8K u otros) ni los resultados específicos de esta variante GPTQ; el autor indica que las cifras corresponden al checkpoint BF16.
+No se han publicado en la información disponible los valores absolutos por benchmark (MMLU, HumanEval, GSM8K u otros), por lo que no se presentan cifras individuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 1,0 GB, por lo que la cuantización W4A16 cabe holgadamente en GPUs con 4-8 GB de VRAM, dejando margen para caché KV con contextos largos.
-- GPU recomendadas: A100, H100 o L40S para serving de producción con vLLM; RTX 4090, RTX 3090 o incluso GPUs consumer de gama media para desarrollo y pruebas.
-- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB de VRAM para contextos moderados; contextos cercanos a 262.144 tokens requieren más memoria por la caché KV.
-- Opciones de despliegue: vLLM (>= 0.31.0) con backend `compressed-tensors` es la vía documentada; la familia ofrece también GGUF para llama.cpp/Ollama.
+- VRAM estimada para inferencia: el repositorio pesa 1,0 GB en GPTQ W4A16; con overhead de activaciones, KV cache y codificador visual, se estima un consumo en torno a 2-4 GB para contextos moderados, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores. Para contextos de 262.144 tokens el KV cache exige GPUs con más memoria (A100, H100 o RTX 4090).
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con al menos 4-8 GB de VRAM para contextos cortos.
+- Opciones de despliegue: vLLM (>= 0.31.0) con backend `compressed-tensors` es la vía documentada; la familia ofrece también GGUF para llama.cpp/Ollama y FP8/BF16 para otros motores.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| WeMM-Ecom-0.8B-GPTQ | 0,85B | 262.144 | Apache 2.0 | Safetensors GPTQ, BF16, FP8, GGUF | Especializado en e-commerce |
-| Qwen3.5-0.8B | 0,8B (aprox.) | No disponible | No disponible | No disponible | Referencia del autor; superado en +16,43 (e-commerce) y +6,93 (general) |
-| MiniCPM-V-4.7-1B | 1B (aprox.) | No disponible | No disponible | No disponible | Referencia del autor; superado en +13,03 (e-commerce) y +1,09 (general) |
+| WeMM-Ecom-0.8B-GPTQ | ~0,85B | 262.144 | Apache 2.0 | GPTQ, BF16, FP8, GGUF | Multimodal especializado en e-commerce |
+| Qwen3.5-0.8B | ~0,8B | no disponible | no disponible | no disponible | Referencia de comparación en la model card; superado en +16,43 (e-commerce) y +6,93 (general) |
+| MiniCPM-V-4.7-1B | ~1B | no disponible | no disponible | no disponible | Referencia de comparación; superado en +13,03 (e-commerce) y +1,09 (general) |
 
-Los datos de contexto, licencia y formatos de los modelos comparables no se detallan en la información proporcionada; solo se conocen las diferencias medias de rendimiento reportadas por el autor.
+Los datos de contexto, licencia y formatos de los modelos comparables no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al estar entrenado sobre datos de e-commerce de WeChat, puede reflejar sesgos del dominio y de la plataforma.
-- Alucinación: como todo modelo generativo multimodal, puede producir atributos de producto o descripciones inexactas; conviene validar en producción.
-- Contexto: aunque la ventana es de 262.144 tokens, el uso de contextos muy largos incrementa la memoria de la caché KV y puede degradar la latencia.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar el fichero LICENSE del repositorio y las condiciones de los datos de entrenamiento no especificadas.
-- Cuantización: la variante GPTQ puede presentar una ligera pérdida de precisión frente al checkpoint BF16; el autor no publica la degradación exacta por benchmark.
-- Tool calling y agentes: no se documenta soporte explícito, por lo que no debe asumirse en pipelines de agentes.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Modelo de 0,8B parámetros: capacidad de razonamiento general acotada frente a modelos mayores, aunque compensada en el dominio de comercio electrónico.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en descripciones de producto o atributos no visibles en la imagen.
+- La cuantización GPTQ W4A16 puede introducir degradación de precisión respecto al checkpoint BF16; la model card no cuantifica esta pérdida.
+- Sesgos no documentados: no se detallan sesgos conocidos ni procesos de mitigación.
+- Aunque la licencia es Apache 2.0, conviene revisar el archivo LICENSE del repositorio para confirmar términos de uso comercial.
+- El despliegue cuantizado requiere versiones recientes de vLLM (>= 0.31.0) con soporte de `compressed-tensors`; motores más antiguos pueden no cargar el checkpoint.
+- La información de benchmarks se presenta solo como imágenes en la model card, lo que dificulta la verificación numérica independiente.
 
 ## Enlaces
 
@@ -94,9 +98,13 @@ Los datos de contexto, licencia y formatos de los modelos comparables no se deta
 - Modelo base BF16: https://huggingface.co/tencent/WeMM-Ecom-0.8B
 - Variante FP8: https://huggingface.co/tencent/WeMM-Ecom-0.8B-FP8
 - Variante GGUF: https://huggingface.co/tencent/WeMM-Ecom-0.8B-GGUF
-- Colección de la familia: https://huggingface.co/collections/tencent/wemm-ecom
+- Familia 2B: https://huggingface.co/tencent/WeMM-Ecom-2B
+- Familia 4B: https://huggingface.co/tencent/WeMM-Ecom-4B
+- Familia 9B: https://huggingface.co/tencent/WeMM-Ecom-9B
+- Familia 35B-A3B: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B
+- Colección en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Ecom
 - Informe técnico (arXiv): https://arxiv.org/abs/2611.30662
 - Paper en Hugging Face: https://huggingface.co/papers/2611.30662
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Ecom
-- Licencia: https://huggingface.co/tencent/WeMM-Ecom-0.8B-GPTQ/blob/main/LICENSE
 - Documentación de vLLM: https://docs.vllm.ai/en/latest/getting_started/installation/gpu/

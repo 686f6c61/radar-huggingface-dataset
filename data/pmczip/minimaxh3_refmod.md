@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MiniMaxH3_RefMod es una colección de adaptadores LoRA (RefMods) publicada por el usuario pmczip sobre el modelo base MiniMaxAI/MiniMax-H3, un modelo de generación de vídeo a partir de texto con audio integrado. Cada adaptador está entrenado para reproducir el parecido facial y la identidad de una persona famosa concreta (actrices, cantantes y deportistas), de modo que el modelo base genere clips fotorrealistas de esa persona a partir de una descripción textual. El repositorio pesa 0,2 GB, lo que confirma que se trata de pesos de adaptadores y no del modelo completo.
+MiniMaxH3_RefMod es una colección de módulos LoRA (RefMods) para el modelo de generación de vídeo MiniMax-H3 de MiniMaxAI, publicada por el usuario pmczip en Hugging Face. Cada módulo está entrenado para reproducir la identidad visual y, en la mayoría de los casos, la voz de una persona famosa concreta, de modo que el modelo base genere vídeo con audio a partir de texto (t2v) o a partir de una referencia (ref2vid). La ficha del repositorio enumera 28 identidades distintas, entre ellas Billie Eilish, Salma Hayek, Sandra Bullock o Jennifer Love Hewitt.
 
-El problema que resuelve es el control fino de identidad en text-to-video: en lugar de describir a una persona con prompts y confiar en la generación, el LoRA ancla la apariencia a una identidad concreta. La mayoría de los adaptadores generan vídeo y audio de forma conjunta (la etiqueta "Video + Audio" aparece en casi todos); solo el de Bettie Page es únicamente vídeo. La model card lista 24 identidades, entre ellas Billie Eilish, Sandra Bullock, Christina Ricci, Zooey Deschanel o Katherine Heigl.
+El repositorio no contiene un modelo fundacional, sino adaptadores de bajo rango que se cargan sobre MiniMaxAI/MiniMax-H3 mediante la librería diffusers. El tamaño total del repo es de 0,2 GB, coherente con un conjunto de LoRAs de pequeño tamaño frente a los pesos completos del modelo base. La licencia declarada es la bespoke-lora-trained-license de Civitai, vinculada a la plataforma multimodal.art.
 
-Es relevante ahora por dos motivos. Primero, demuestra la madurez del ecosistema de personalización sobre modelos de vídeo con audio (MiniMax-H3). Segundo, plantea de forma explícita el debate sobre el likeness de personas reales: el propio autor etiqueta el modelo con "celebrity" y "likeness", y la licencia es una licencia LoRA a medida (bespoke-lora-trained-license) enlazada a los términos de Civitai, no una licencia de código abierto estándar.
+Su relevancia práctica es doble: por un lado, demuestra el flujo de trabajo de personalización de identidad sobre un generador de vídeo con audio nativo; por otro, plantea de forma explícita los problemas legales y éticos del uso de la imagen y la voz de personas reales sin su consentimiento, algo que condiciona por completo su viabilidad en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptadores LoRA sobre el modelo de difusion MiniMax-H3 (text-to-video con audio) |
-| Parametros totales | no disponible (el repo de 0,2 GB contiene los pesos LoRA; los del modelo base no se detallan) |
-| Parametros activos | no disponible |
+| Arquitectura | LoRA (RefMod) sobre el modelo de difusión de vídeo MiniMax-H3; arquitectura interna del modelo base no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | bespoke-lora-trained-license (enlace a multimodal.art/civitai-licenses) |
-| Formato de pesos | diffusers (libreria declarada); formatos de fichero concretos no disponibles |
+| Idiomas soportados | en (inglés) |
+| Licencia | bespoke-lora-trained-license (other) |
+| Formato de pesos | diffusers (pesos LoRA; repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3 es un generador de vídeo condicionado por texto que produce vídeo y audio de forma conjunta; la model card lo etiqueta como t2v y ref2vid. Sobre esa base, cada RefMod es un LoRA entrenado de forma independiente para una identidad concreta. No se detallan en la informacion disponible el rango del LoRA, el numero de pasos de entrenamiento, el dataset de imagenes o clips utilizado por identidad, ni si hubo regularizacion o tecnicas de preservacion de identidad especificas.
+El repositorio contiene adaptadores LoRA entrenados sobre MiniMaxAI/MiniMax-H3, un modelo de difusión texto-a-vídeo con generación de audio. La model card no documenta la arquitectura del modelo base, el número de parámetros, el rango de los adaptadores ni los hiperparámetros de entrenamiento. Tampoco se indica el volumen de datos, la composición del dataset ni si se emplearon técnicas de regularización o de prevención de sobreajuste.
 
-La innovacion practica es el empaquetado multi-identidad en un unico repositorio: el autor mantiene 24 adaptadores con nombres ofuscados (por ejemplo `bi11i33i1i5h` para Billie Eilish o `54ndr4bu110ck` para Sandra Bullock) y publica ejemplos de salida en la carpeta `mmh3_mp4/`. No se documenta la composicion del dataset de entrenamiento ni el proceso de curacion de las imagenes de referencia.
+Lo que sí se describe es el resultado funcional: cada RefMod está asociado a una identidad concreta y se invoca mediante un token de activación (por ejemplo, `541m4h4y3k` para Salma Hayek o `bi11i33i1i5h` para Billie Eilish). La mayoría de los módulos generan vídeo con audio sincronizado; Bettie Page aparece marcada explícitamente como "Video Only". No se detalla si el entrenamiento usó imágenes, vídeo, audio o una combinación, ni si hubo ajuste fino del módulo de audio de forma separada.
 
 ## Capacidades
 
-- Generacion de video fotorrealista a partir de texto (text-to-video) mediante el modelo base MiniMax-H3.
-- Generacion conjunta de video y audio en la mayoria de adaptadores; el de Bettie Page es solo video.
-- Control de identidad y parecido facial (likeness) de una persona famosa concreta por adaptador.
-- Condicionamiento por referencia de video (ref2vid) segun las etiquetas del repositorio.
-- Soporte de prompts en ingles.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros modos especiales, al ser un modelo generativo de video.
+- Generación de vídeo texto-a-vídeo (t2v) con el modelo base MiniMax-H3, condicionada por el token de activación de cada RefMod.
+- Generación de vídeo guiada por referencia (ref2vid), según la etiqueta del repositorio.
+- Generación de audio asociada al vídeo en la mayoría de los módulos (diálogo o voz), salvo Bettie Page, limitada a vídeo.
+- Reproducción de la identidad facial y corporal de 28 personas concretas del ámbito del espectáculo.
+- Salida fotorrealista ("photorealistic") orientada a retratos y escenas con figura humana.
+- Soporte de prompt en inglés.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni otras modalidades distintas de vídeo y audio.
 
 ## Casos de uso
 
-- Prototipado de dobles digitales en preproduccion audiovisual: cargar el LoRA de una actriz concreta para generar planos de prueba de vestuario, iluminacion o encuadre antes del rodaje, sin necesidad de convocar al talento.
-- Creacion de contenido promocional de fans o parodia: generar clips cortos con audio de una figura publica para campanas virales, siempre que se cuente con derechos de imagen.
-- Investigacion sobre deteccion de deepfakes: usar los adaptadores como generador controlado de videos sinteticos etiquetados para entrenar y evaluar clasificadores forenses de identidad.
-- Postproduccion y doblaje visual: sustituir planos de una actriz por una generacion sintetica coherente con su apariencia cuando no hay metraje disponible, integrado en un pipeline diffusers.
-- Demostraciones de personalizacion de modelos de video: ilustrar en charlas o articulos como un LoRA sobre un modelo t2v con audio permite fijar identidad y estilo con pocos pesos (0,2 GB).
-- Pruebas de concepto de video musical o narrativa corta: generar secuencias con una cantante concreta como protagonista para validar guion y ritmo antes de producir.
-- Evaluacion comparativa de tecnicas de preservacion de identidad: medir la fidelidad de likeness entre distintos adaptadores del mismo repositorio sobre el mismo modelo base.
+- Prototipado de dobles digitales autorizados: si se dispone del consentimiento de la persona, el RefMod permite generar material de prueba para previsualizar escenas antes de rodar, con el modelo base y el adaptador cargados en diffusers.
+- Investigación sobre personalización de identidad en modelos de vídeo: sirve como caso de estudio de cómo un LoRA de bajo rango condiciona la generación de rostro y voz sobre un generador t2v.
+- Evaluación de sesgos y riesgos en generación de personas reales: el conjunto de 28 identidades permite analizar la fidelidad de la reproducción y los fallos típicos (deriva facial, artefactos en manos, desincronización de audio).
+- Demostraciones artísticas y de divulgación: para ilustrar el estado del arte en vídeo generativo con audio en charlas y talleres, siempre con material claramente etiquetado como sintético.
+- Pruebas de pipelines de moderación: el repositorio es útil para construir y validar detectores de deepfakes y clasificadores de contenido no consentido.
+- Benchmarking de infraestructura de inferencia de vídeo: permite medir tiempos de generación, consumo de VRAM y throughput al combinar un modelo base grande con adaptadores pequeños.
+- No se recomienda su uso para publicidad, doblaje, suplantación de identidad ni ningún fin comercial sin autorización expresa de la persona representada.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base MiniMax-H3, no del LoRA. Los adaptadores ocupan 0,2 GB en disco.
-- GPU recomendadas: no disponible para el modelo base en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible; los LoRA son ligeros, pero el modelo base de video con audio requiere presumiblemente hardware de gama alta.
-- Opciones de despliegue: libreria diffusers (declarada en el repositorio). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no aplican a un modelo de difusion de video.
+- VRAM estimada para inferencia: no disponible para el modelo base. Los adaptadores LoRA ocupan muy poco (repo de 0,2 GB), pero el coste real lo determina MiniMax-H3, cuyos requisitos no se documentan en la información proporcionada.
+- GPU recomendadas: no disponible. Por el perfil típico de los modelos de vídeo de gran tamaño, se esperaría necesitar GPUs de centro de datos (A100, H100) o, como mínimo, tarjetas de gama alta con 24 GB o más, pero esto no se confirma en la ficha.
+- ¿Cabe en GPU de consumo? No disponible; depende enteramente del modelo base.
+- Opciones de despliegue: la librería declarada es diffusers, por lo que el flujo natural es cargar MiniMax-H3 y aplicar el LoRA con `load_lora_weights`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas pensadas para LLM, no para difusión de vídeo).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMaxH3_RefMod (este) | LoRA de identidad sobre MiniMax-H3 | no disponible (repo de 0,2 GB) | no disponible | bespoke-lora-trained-license | Hugging Face, 1634 descargas |
-| MiniMaxAI/MiniMax-H3 | Modelo base t2v con audio | no disponible | no disponible | no disponible | Hugging Face |
-| Otros LoRA de identidad sobre modelos de video | LoRA de personalizacion | no disponible | no disponible | variable | no disponible |
+| MiniMaxH3_RefMod (este repo) | LoRA de identidad sobre MiniMax-H3 | no disponible | no disponible | bespoke-lora-trained-license | Hugging Face, 2.557 descargas |
+| MiniMaxAI/MiniMax-H3 | Modelo base t2v con audio | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Otros LoRA de identidad para vídeo (p. ej. sobre Wan, HunyuanVideo) | LoRA de identidad | no disponible | no disponible | variable | Civitai, Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones tecnicas de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo legal y etico elevado: el modelo genera el parecido de personas reales identificables (celebrities), lo que puede vulnerar derechos de imagen, publicity rights y normativa sobre deepfakes en la UE y otros territorios.
-- La licencia bespoke-lora-trained-license remite a los terminos de Civitai; no es una licencia open source estandar y las condiciones de uso comercial deben revisarse en el enlace oficial antes de cualquier despliegue en produccion.
-- Solo se declara soporte de ingles; no hay evidencia de funcionamiento correcto con prompts en castellano u otros idiomas.
-- No se documentan sesgos, tasa de alucinacion visual, artefactos temporales ni limites de duracion o resolucion de los clips generados.
-- El repositorio no incluye informacion sobre el dataset de entrenamiento, por lo que no puede evaluarse el consentimiento de las personas representadas ni la procedencia de las imagenes.
-- Al ser adaptadores sobre un modelo base, cualquier limitacion del modelo MiniMax-H3 (coherencia temporal, sincronizacion audio-video, resolucion) se hereda.
-- El autor es un usuario individual (pmczip), no el desarrollador del modelo base; no hay garantias de mantenimiento ni soporte.
+- Uso de imagen y voz de personas reales sin consentimiento documentado: el repositorio no incluye pruebas de autorización, lo que supone un riesgo legal grave en la UE (RGPD, derecho a la propia imagen) y en Estados Unidos (derecho de publicidad).
+- Riesgo elevado de deepfakes y suplantación de identidad; la licencia de Civitai impone restricciones adicionales que deben revisarse antes de cualquier uso.
+- Licencia "bespoke-lora-trained-license": no es una licencia open source estándar; conviene leer los términos completos en multimodal.art/civitai-licenses antes de usar el modelo con fines comerciales.
+- Idioma limitado al inglés en los prompts.
+- Fidelidad de identidad no garantizada: no se publican métricas de similitud facial ni de calidad de audio.
+- Riesgo de alucinación visual y artefactos propios de los modelos de difusión de vídeo (deriva de rasgos, manos deformes, desincronización labial).
+- El modelo base MiniMax-H3 no está documentado en esta ficha (parámetros, contexto, licencia), lo que impide evaluar su comportamiento en producción.
+- No apto para contextos periodísticos, judiciales o de verificación de hechos sin un etiquetado claro de contenido sintético.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pmczip/MiniMaxH3_RefMod
+- Repositorio en Hugging Face: https://huggingface.co/pmczip/MiniMaxH3_RefMod
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: https://multimodal.art/civitai-licenses
+- Licencia Civitai: https://multimodal.art/civitai-licenses
+- Documentación de diffusers (carga de LoRA): https://huggingface.co/docs/diffusers

@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Sefaria/BeRTevot",
+  "slug": "sefaria-bertevot",
+  "author": "Sefaria",
+  "url": "https://huggingface.co/Sefaria/BeRTevot",
+  "created_at": "2026-11-20T00:27:01.000Z",
+  "updated_at": "2026-12-04T09:33:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "he",
+    "arc"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "feature-extraction",
+    "hebrew",
+    "abbreviations",
+    "roshei-tevot",
+    "sefaria",
+    "he",
+    "arc",
+    "base_model:dicta-il/BEREL_3.0",
+    "base_model:finetune:dicta-il/BEREL_3.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 82,
+  "trending_score": 0,
+  "parameters": 183754752,
+  "parameters_human": "183.8M",
+  "storage_bytes": 4950597200,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "dicta-il/BEREL_3.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sefaria: a Living Library of Jewish Texts Online",
+      "url": "https://www.sefaria.org/",
+      "snippet": "Sefaria is home to 3,000 years of Jewish texts. We are a nonprofit organization offering free access to texts, translations, and …Read more"
+    },
+    {
+      "title": "Tanakh | The Sefaria Library",
+      "url": "https://www.sefaria.org/texts/Tanakh",
+      "snippet": "The Tanakh, or Hebrew Bible, is Judaism’s foundational text. “Tanakh” is an acronym for the three sections of the canon, the Torah …Read more"
+    },
+    {
+      "title": "Sefaria",
+      "url": "https://kehot.sefaria.org/",
+      "snippet": "Sefaria ... Sefaria"
+    },
+    {
+      "title": "Sefaria - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Sefaria",
+      "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …Read more"
+    },
+    {
+      "title": "Log in to Sefaria",
+      "url": "https://voices.sefaria.org/login",
+      "snippet": "Log in to your Sefaria account to make source sheets, write notes, and follow other Sefaria users."
+    }
+  ]
+}

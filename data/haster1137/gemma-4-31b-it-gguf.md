@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`Haster1137/gemma-4-31B-it-GGUF` es un repositorio de cuantizaciones en formato GGUF del modelo `TrevorJS/gemma-4-31B-it-uncensored`, que a su vez es una version "abliterated" (sin mecanismos de rechazo) del modelo `google/gemma-4-31B-it`. El autor del repositorio, Haster1137, se limita a publicar los pesos cuantizados; el trabajo de abliteracion y el modelo base original corresponden a TrevorJS y a Google, respectivamente. El modelo resuelve el problema de ejecutar un modelo de 31B parametros en hardware de consumo o en entornos con memoria limitada, ofreciendo a la vez un comportamiento sin rechazos para casos de uso que requieren respuestas sin filtros de seguridad.
+Gemma-4-31B-it-GGUF es una cuantización en formato GGUF del modelo Gemma 4 de 31 mil millones de parámetros en su variante instruction-tuned, publicada por el usuario Haster1137. La model card lo etiqueta explícitamente como "abliterated" y "uncensored", lo que indica que se ha aplicado una técnica de abliteración (eliminación de la dirección de rechazo en el espacio de activaciones) para reducir las negativas del modelo ante peticiones que el modelo original rechazaría.
 
-La relevancia de este repositorio es doble: por un lado, pone a disposicion un modelo de 31B en cuantizaciones Q4_K_M (18,7 GB) y Q8_0 (32,6 GB), lo que permite su despliegue en GPUs de consumo de gama alta o en configuraciones multi-GPU modestas; por otro, el caracter "uncensored" del modelo base lo hace atractivo para investigacion sobre alineacion, red-teaming y generacion de contenido sin restricciones. La licencia declarada es Apache 2.0, aunque conviene contrastarla con la licencia del modelo original de Google.
+El repositorio contiene un único archivo de pesos en cuantización Q8_0 de 32,6 GB, pensado para ejecutarse con llama.cpp (llama-server) con una ventana de contexto configurada de 8192 tokens en el ejemplo de uso. El modelo base declarado es el propio repositorio (relación "quantized"), sin que la model card enlace al Gemma 4 original de Google DeepMind.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion) ni sobre el proceso de entrenamiento, mas alla de que se trata de un modelo Gemma 4 de 31B parametros con variante instruct (`-it`). Tampoco se han publicado datos de benchmarks ni de rendimiento en la informacion disponible.
+La relevancia de esta ficha es doble: por un lado documenta una cuantización Q8 de un modelo de ~30,7 mil millones de parámetros (según los safetensors del repo base), y por otro advierte de que se trata de una modificación no oficial de pesos con fines de desbloqueo de contenido, lo que tiene implicaciones claras de licencia, seguridad y trazabilidad para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4); detalles internos no disponibles |
-| Parametros totales | 31B (segun el nombre del modelo) |
+| Arquitectura | Transformer decoder-only (Gemma 4, segun el nombre del modelo; detalles no disponibles en la model card) |
+| Parametros totales | 30.697.345.596 (~30,7 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 8192`, pero no confirma el maximo del modelo) |
-| Tipos de cuantizacion | Q4_K_M (18,7 GB), Q8_0 (32,6 GB) |
+| Longitud de contexto | 8192 tokens en el ejemplo de uso; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
 | Idiomas soportados | en (segun la model card) |
-| Licencia | apache-2.0 (declarada; verificar compatibilidad con la licencia del modelo Google original) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-31B-it`, un transformer de 31B parametros de la familia Gemma 4 en variante instruct. Sobre el se aplico una tecnica de "abliteration" mediante *norm-preserving biprojected abliteration*, un metodo que elimina el comportamiento de rechazo modificando las direcciones de activacion asociadas a la negativa, preservando la norma de los pesos para minimizar el dano en las capacidades generales. El autor del modelo abliterated (TrevorJS) documenta el metodo, las tasas de rechazo antes y despues, y validaciones cruzadas en el repositorio del modelo en bf16 y en el codigo fuente del proyecto de abliteracion.
+La model card no aporta información sobre la arquitectura interna más allá del nombre "gemma-4" y la etiqueta "text-generation". Por el nombre y el tamaño se infiere un transformer decoder-only de ~31B parámetros, pero no se documentan número de capas, dimensión oculta, mecanismo de atención (global/local, GQA, etc.) ni si incorpora innovaciones como atención lineal o decodificación especulativa. Tampoco se detallan los datos de entrenamiento del modelo base (número de tokens, composición del corpus, fases de RLHF/DPO) ni el proceso exacto de abliteración aplicado.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo original de Google. Tampoco se detallan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) en la informacion proporcionada. Las cuantizaciones GGUF de este repositorio no introducen cambios arquitectonicos: son conversiones de los pesos bf16 a precision reducida para su uso con llama.cpp y derivados.
+Lo único verificable es que el repositorio es una cuantización Q8_0 del modelo base declarado, con relación "quantized", y que las etiquetas "abliteration" y "uncensored" indican una modificación de los pesos orientada a eliminar el comportamiento de rechazo. No se especifica qué capas se modificaron, con qué dataset de direcciones de rechazo se calculó el vector de abliteración ni si se preservaron las capacidades originales tras la intervención.
 
 ## Capacidades
 
-- Generacion de texto en ingles (unico idioma declarado).
-- Comportamiento sin rechazos (uncensored) gracias a la abliteracion: el modelo no activa mecanismos de negativa ante peticiones que el modelo original rechazaria.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo Gemma 4 instruct de 31B, aunque no se documentan resultados concretos.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo "thinking" o vision: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés (pipeline text-generation, tag "conversational").
+- Modo instruction-tuned heredado del sufijo "-it" del modelo base.
+- Comportamiento "uncensored": menor probabilidad de rechazar peticiones que el modelo original rechazaría, según la etiqueta del autor.
+- Compatibilidad con endpoints (tag "endpoints_compatible") para despliegue vía API.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: la model card solo declara inglés; no se documentan otros idiomas.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion comparando respuestas con el modelo original de Google, util para analizar que direcciones de activacion codifican el rechazo.
-- Red-teaming y evaluacion de robustez: sirve como modelo "sin filtros" para generar casos adversariales y probar la eficacia de clasificadores de seguridad en pipelines propios.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que el modelo original rechazaria por politicas de contenido, con la advertencia legal correspondiente.
-- Despliegue local en hardware de consumo: la cuantizacion Q4_K_M (18,7 GB) permite ejecutar un modelo de 31B en una GPU con 24 GB de VRAM (por ejemplo, RTX 4090) mediante llama.cpp, con contexto reducido.
-- Experimentacion con llama.cpp y ecosistema GGUF: el repositorio sirve para probar el rendimiento de un modelo de 31B cuantizado en Q4_K_M y Q8_0 con `llama-server`, tal como documenta el autor.
-- Fine-tuning o destilacion sobre un modelo sin sesgo de rechazo: util como base para experimentos de adaptacion (LoRA) en dominios donde el rechazo del modelo original es un obstaculo, como analisis de contenido sensible en entornos controlados.
+- Experimentación en investigación sobre alineación y abliteración: el modelo permite estudiar cómo cambia la distribución de respuestas al eliminar la dirección de rechazo, comparando con el Gemma 4 original en tareas controladas.
+- Generación creativa sin filtros: escritura de ficción, guiones o narrativa con temáticas sensibles que el modelo base tendería a rechazar, ejecutado localmente con llama.cpp.
+- Despliegue local en estación de trabajo: con 32,6 GB en Q8_0 requiere una GPU con al menos ~34-36 GB de VRAM o ejecución en CPU con RAM suficiente; útil para prototipos offline sin dependencia de la nube.
+- Evaluación de robustez y red teaming: banco de pruebas para medir la eficacia de filtros de seguridad externos (guardrails) sobre un modelo deliberadamente desbloqueado.
+- Generación de texto en inglés para pipelines de datos sintéticos: producción de corpus de entrenamiento o aumentación de datos donde se busca diversidad estilística y baja tasa de rechazo.
+- Servicio de chat local vía llama-server: el ejemplo de la model card levanta una interfaz web en http://localhost:8080 con contexto de 8192 tokens, adecuado para uso personal o interno en una LAN.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18,7 GB para Q4_K_M y 32,6 GB para Q8_0, mas el overhead del contexto y de la cache KV (que crece con la longitud de contexto configurada).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con contexto moderado; A100 40/80 GB o H100 para Q8_0 y contextos largos; configuraciones multi-GPU para Q8_0 en consumer.
-- Cabe en GPU de consumo: si, Q4_K_M en RTX 4090, RTX 3090 (24 GB) o GPUs con 24 GB o mas; Q8_0 requiere 32 GB o mas, por lo que no cabe en una unica GPU de consumo de 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (previa importacion del GGUF), y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que su uso requeriria los pesos bf16 del modelo base.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para Q8_0: aproximadamente 34-36 GB solo para los pesos, más overhead de contexto KV; con 8192 tokens de contexto el consumo adicional depende de la arquitectura (no documentada).
+- GPU recomendadas para Q8_0: A100 40GB, A100 80GB, H100, L40S 48GB, RTX A6000 48GB. No cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en Q8_0.
+- Para consumer GPU sería necesario re-cuantizar a Q4_K_M (~18-19 GB) o Q5_K_M, lo que sí cabría en una RTX 4090/3090 con contexto reducido.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Haster1137/gemma-4-31B-it-GGUF (este) | 31B | no disponible | apache-2.0 (declarada) | GGUF (Q4_K_M, Q8_0) | Abliterated, solo ingles |
-| TrevorJS/gemma-4-31B-it-uncensored | 31B | no disponible | no disponible | bf16 (safetensors) | Modelo fuente de la abliteracion |
-| google/gemma-4-31B-it | 31B | no disponible | Gemma license (no disponible en detalle) | safetensors | Modelo original con rechazos |
+| Gemma-4-31B-it-GGUF (este) | ~30,7B | 8192 (ejemplo) | apache-2.0 | GGUF Q8_0 | Abliterado/uncensored, solo inglés declarado |
+| Gemma 4 31B-it original | ~30,7B | no disponible | licencia Gemma (no verificada aquí) | safetensors | Modelo base alineado; no se enlaza en la card |
+| Alternativas de ~30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de rendimiento para comparar cuantitativamente con alternativas de la misma categoria.
+No se dispone de información suficiente para comparar rendimiento (benchmarks) con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina el rechazo, pero no garantiza la ausencia de contenido danino, sesgado o inexacto; el riesgo de alucinacion persiste y puede aumentar en dominios sensibles.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y puede degradarse.
-- La licencia declarada es Apache 2.0, pero el modelo deriva de `google/gemma-4-31B-it`, sujeto a la licencia Gemma de Google; es imprescindible verificar la compatibilidad antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria ni resultados reproducibles publicados.
-- No se documentan sesgos especificos, pero al eliminar los filtros de rechazo el modelo puede reproducir sesgos presentes en los datos de entrenamiento originales sin atenuacion.
-- El uso de `-c 8192` en el ejemplo no confirma la longitud de contexto maxima del modelo; configurar contextos mayores puede degradar la calidad o exceder la VRAM.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al bf16; para tareas que requieran maxima fidelidad se recomienda Q8_0 o los pesos originales.
+- Modelo modificado no oficial: la abliteración altera los pesos del Gemma 4 original; no hay garantía de que se preserven las capacidades de razonamiento, código o matemáticas del modelo base.
+- Riesgo elevado de contenido dañino: al estar etiquetado como "uncensored", puede generar contenido que el modelo original rechazaría; requiere guardrails externos en cualquier despliegue expuesto a usuarios.
+- Sesgos: no documentados, pero hereda los del modelo base (no especificados en la card).
+- Alucinación: no se han publicado evaluaciones de factualidad tras la abliteración; se espera un comportamiento similar o peor que el base.
+- Idioma: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea inferior.
+- Licencia: la card declara apache-2.0, pero al derivar de Gemma 4 conviene verificar los términos reales del modelo base de Google antes de uso comercial; la declaración del autor puede no ser vinculante.
+- Contexto: el ejemplo usa 8192 tokens, pero no se confirma el contexto nativo del modelo base; no asumir ventanas mayores sin probar.
+- Trazabilidad: el modelo base declarado es el propio repositorio (referencia circular), lo que dificulta auditar el origen exacto de los pesos.
+- Producción: no recomendado para aplicaciones de cara al público sin revisión legal y de seguridad; sin benchmarks publicados no hay evidencia de calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Haster1137/gemma-4-31B-it-GGUF
-- Modelo base (bf16): https://huggingface.co/TrevorJS/gemma-4-31B-it-uncensored
-- Modelo original de Google: https://huggingface.co/google/gemma-4-31B-it
-- Codigo del proyecto de abliteracion: https://github.com/TrevorS/gemma-4-abliteration
+- Hugging Face: https://huggingface.co/Haster1137/gemma-4-31B-it-GGUF
+- Repositorio base declarado: https://huggingface.co/Haster1137/gemma-4-31B-it-GGUF (referencia circular en la model card)
+- llama.cpp (runtime recomendado por la card): https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repos adicionales.

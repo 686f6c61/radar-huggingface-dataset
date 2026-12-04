@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CosMoE-Lisa-4x1b-GGUF",
+  "slug": "mradermacher-cosmoe-lisa-4x1b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CosMoE-Lisa-4x1b-GGUF",
+  "created_at": "2024-12-24T14:16:05.000Z",
+  "updated_at": "2026-12-04T09:41:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "en",
+    "base_model:Lambent/CosMoE-Lisa-4x1b",
+    "base_model:quantized:Lambent/CosMoE-Lisa-4x1b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 5365860352,
+  "parameters_human": "5.37B",
+  "storage_bytes": 47271432960,
+  "storage_human": "47.3 GB",
+  "context_length": 2048,
+  "base_model": "Lambent/CosMoE-Lisa-4x1b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,101 +2,121 @@
 
 ## Resumen
 
-MoSV-Gemma-4-12B-v6.0.1 es una variante experimental de google/gemma-4-12B-it publicada por el usuario mhndayesh dentro de la línea de investigación MoSV (Mixture of Steering Vectors). El modelo mantiene congelados los pesos del Gemma base y añade tres pequeños "expertos" de direccionamiento de activaciones (steering vectors) en las capas 12, 24 y 36, cada una con cuatro opciones (none, debugging, story, teaching) y enrutamiento top-1 por token. El objetivo es inducir comportamientos concretos —enseñar a un alumno de primaria, analizar informes de errores y escribir relatos— sin necesidad de instrucciones en el prompt.
+MoSV-Gemma-4-12B-v6.0.1 es una variante experimental del modelo Gemma 4 12B instruct de Google, publicada por el desarrollador independiente mhndayesh. Su particularidad es que no modifica los pesos del modelo base: en su lugar, añade tres pequeños vectores de dirección (steering vectors) en las capas 12, 24 y 36 que actúan como "expertos" de comportamiento. Un router decide, token a token, cuál de esos expertos aplicar o ninguno, de modo que el modelo conserva su comportamiento original de Gemma cuando no se activa ningún experto.
 
-La propuesta es relevante porque demuestra una vía de personalización barata sobre un modelo ya entrenado: en lugar de reentrenar o aplicar LoRAs por tarea, se aprende un conjunto de vectores de intervención que un router activa según el token. Se distribuye como un único GGUF Q4_K_M de 7,16 GB que funciona en llama.cpp y LM Studio sin parches, con los expertos ocupando solo 36 MB adicionales sobre la cuantización del modelo base.
+El modelo resuelve un problema concreto: hacer que un LLM adopte estilos de respuesta específicos (enseñar a un niño, depurar bugs, escribir relatos) sin necesidad de instrucciones en el prompt. La propuesta se enmarca en la línea de investigación MoSV (Mixture of Steering Vectors), una alternativa ligera a los adaptadores LoRA y al fine-tuning completo, que mantiene el modelo base congelado y solo entrena los vectores y el router.
 
-El modelo tiene 11.925.137.456 parámetros totales, contexto heredado de Gemma 4 12B (no especificado en la información disponible), licencia Apache 2.0 y soporte exclusivamente en inglés. Es una publicación de investigación (0 descargas, 0 likes en el momento de la ficha) y no un modelo listo para producción general.
+Se distribuye como un único archivo GGUF (7,2 GB) para llama.cpp, con licencia Apache 2.0, y está pensado como release de investigación más que como modelo de producción. El contexto, la composición exacta del dataset de entrenamiento y los detalles de cuantización no se detallan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `gemma4` con MoE por capa en las capas 12, 24 y 36 (4 expertos cada una: none, debugging, story, teaching; top-1) |
-| Parametros totales | 11.925.137.456 |
-| Parametros activos | No aplica en el sentido clásico de MoE: el modelo base está completamente activo; solo se enrutan los vectores de steering (top-1 de 4 por capa intervenida) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado, 7,16 GB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 (igual que Gemma 4) |
-| Formato de pesos | GGUF (compatible con llama.cpp y LM Studio) |
+| Arquitectura | Transformer (Gemma 4 12B) con mixture of steering vectors en capas 12, 24 y 36 |
+| Parametros totales | 11.925.137.456 (~11,9 B) |
+| Parametros activos | no disponible (no es un MoE de pesos; el "mixture" es de vectores de steering) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (archivo único de 7,2 GB); niveles concretos no disponibles |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp); repo de 7,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it congelado en 4 bits. Sobre él se insertan tres módulos MoE ligeros en las capas 12, 24 y 36; cada módulo contiene cuatro expertos (none, debugging, story, teaching) y un router que selecciona uno por token. El experto "none" equivale a no intervenir, de modo que el modelo responde como Gemma estándar. Los expertos son vectores de steering (intervenciones sobre activaciones), no subredes densas, y en total suman 36 MB sobre el GGUF base.
+El modelo parte de google/gemma-4-12B-it, un transformer decoder-only de aproximadamente 11,9 mil millones de parámetros. Sobre esa base congelada se insertan tres expertos de steering en las capas 12, 24 y 36. Cada experto es un vector de dirección que se suma a las activaciones de esa capa, y un router aprende a seleccionar por token qué experto aplicar (o "none", que equivale al comportamiento original). Los tres expertos entrenados corresponden a los temas Teaching, Debugging y Story.
 
-El entrenamiento siguió tres fases descritas por el autor: (1) una compuerta que compara, sobre 60 prompts de desarrollo, las respuestas de Gemma sin instrucciones frente a Gemma con las reglas del comportamiento en el system prompt, y solo entrena los temas donde la instrucción ayuda claramente; (2) generación de datos con Gemma respondiendo 300 prompts por tema bajo las reglas, filtrados por Claude Haiku con comprobaciones sí/no de comportamiento y corrección, conservando 674 de 900 respuestas; (3) entrenamiento supervisado tipo LoRA sobre el prompt plano (sin instrucciones), 117 pasos, base congelada en 4 bits, en una única GPU RX 9070 XT. Un intento previo con RL (juez que ordena respuestas muestreadas) no aportó ganancias en este modelo. La verificación dentro de llama.cpp muestra que los expertos alteran la log-probabilidad del siguiente token en 1,97 (teaching), 1,79 (debugging) y 1,63 (story), frente a 0,13-0,21 en temas no entrenados, con una correlación de 0,89 entre el efecto medido en PyTorch y en llama.cpp.
+El entrenamiento se centró exclusivamente en los vectores y el router; los pesos del modelo base no se actualizaron. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El autor reporta una precisión del router sobre texto de validación del 83% en la capa 12 y del 97% en las capas 24 y 36. La evaluación se realizó sobre un test bloqueado de 300 prompts (43 por tema, 42 en ingeniería), con 257 prompts puntuados (los 43 de matemáticas quedaron sin evaluar), usando Claude Haiku como juez con cuatro comprobaciones de comportamiento y un guard por respuesta.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre la base de Gemma 4 12B-it.
-- Comportamiento de enseñanza: al recibir un prompt del tipo "Teach X to a Primary N student", responde directamente al niño, con pasos pequeños y comprobación de comprensión, en lugar de redactar un plan de clase para el docente.
-- Comportamiento de depuración: ante informes de errores (sin código), vincula causas a pistas del informe, indica cómo confirmarlas y separa hechos de conjeturas, con menos nombres inventados.
-- Comportamiento de relato: abre con un detalle concreto, muestra emociones mediante acciones y evita moralejas finales.
-- Enrutamiento automático por token: los temas entrenados se dirigen a su experto; el resto (preguntas cotidianas, matemáticas, código, correo, explicaciones) va a "none" y se comporta como Gemma plano.
-- Modo thinking desactivable mediante `chat_template_kwargs: {"enable_thinking": false}` (configuración usada en entrenamiento y evaluación).
-- Sin soporte documentado de tool calling, function calling, agentes multi-paso, visión ni audio en la información proporcionada.
+- Generación de texto conversacional en inglés, heredada del modelo base Gemma 4 12B instruct.
+- Modo "Teaching": responde directamente al alumno (niño de primaria) con pasos pequeños y comprobación de comprensión, en lugar de redactar un plan de clase.
+- Modo "Debugging": vincula causas a pistas del informe de bug y propone cómo confirmarlas; entrenado también para separar hechos de conjeturas, aunque el autor indica que esos dos hábitos "mayormente no cuajaron".
+- Modo "Story": muestra emociones a través de la acción y evita moralejas finales; el arranque en algo concreto funcionó solo parcialmente.
+- Enrutado automático por token: el resto de temas (preguntas cotidianas, matemáticas, código, email, explicaciones) se dirige mayormente a "none", con precisión del router del 83%/97%/97% en capas 12/24/36.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Multilingüe limitado: solo se declara inglés.
 
 ## Casos de uso
 
-- Tutorización infantil automatizada: el experto de teaching responde directamente al alumno con pasos cortos y preguntas de comprobación; en la demo del autor, la respuesta pasa de 1.011 a 223 tokens y se dirige al niño, lo que reduce coste y mejora adecuación al nivel.
-- Asistente de triaje de informes de errores: el experto de debugging estructura el análisis de un bug report separando hechos de hipótesis y proponiendo pasos de confirmación, útil como primer filtro antes de que un ingeniero lo revise.
-- Generación de material didáctico para primaria: dado un concepto y un curso, produce explicaciones adaptadas sin necesidad de system prompt extenso, simplificando la plantilla de prompting en productos educativos.
-- Escritura creativa de relatos breves: el experto de story evita aperturas genéricas y moralejas, adecuado para borradores de ficción o ejercicios de escritura en talleres.
-- Investigación sobre steering vectors: sirve como caso reproducible para estudiar cómo intervenciones de bajo rango en capas intermedias modifican el comportamiento sin reentrenar el modelo base.
-- Despliegue local en estación de trabajo: un único GGUF de 7,16 GB ejecutable en llama.cpp o LM Studio permite probar el modelo en hardware de consumo sin infraestructura adicional.
-- Evaluación comparativa de métodos de personalización: útil para contrastar coste y efecto frente a LoRAs o fine-tuning completo en tareas acotadas de estilo y comportamiento.
+- Tutoría infantil automatizada: el experto Teaching responde al niño directamente, en pasos cortos y comprobando comprensión, lo que encaja en asistentes educativos que no pueden depender de un system prompt largo.
+- Asistencia en triaje de bugs: el experto Debugging relaciona causas con pistas concretas del informe y sugiere cómo confirmarlas, útil en herramientas de soporte técnico o en bots de issues.
+- Generación de relatos breves: el experto Story produce ficción con emoción mostrada mediante acción y sin moraleja, adecuado para demos creativas o generación de cuentos.
+- Evaluación de investigación en interpretabilidad: sirve como banco de pruebas para estudiar steering vectors y routing por token frente a LoRA o fine-tuning completo, con el modelo base intacto.
+- Despliegue local en llama.cpp: al ser un único GGUF de 7,2 GB, cabe en GPU de consumo y permite prototipos offline sin infraestructura de servidor.
+- Comparación de comportamiento con y sin instrucciones: útil para medir cuánto del comportamiento deseado se puede conseguir sin system prompt, como hace el propio autor con su "ceiling" de Gemma instruido.
+- Servicio conversacional general en inglés: cuando el router cae en "none", el modelo se comporta como Gemma 4 12B instruct, por lo que puede usarse como chatbot de propósito general.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre un conjunto bloqueado de 300 prompts (antes del entrenamiento), respuestas generadas por el GGUF en llama.cpp con muestreo recomendado de Gemma y juzgadas por Claude Haiku con comprobaciones de comportamiento sí/no y una comprobación de corrección. 43 prompts de test por tema.
+Resultados del test bloqueado del autor (257 prompts puntuados, juez Claude Haiku, cuatro comprobaciones de comportamiento y un guard por respuesta):
 
-| Tema | Comprobaciones superadas, base → MoSV | MoSV mejor en | Corrección, base → MoSV | Tokens de respuesta |
-|---|---|---|---|---|
-| Teaching | 0,58 → 0,97 | 98% de los prompts | 0,95 → 0,91 | 986 → 325 |
-| Debugging | 0,17 → 0,44 | 81% | 0,98 → 0,95 | 828 → 544 |
-| Story | 0,73 → 0,81 | 62% | 1,00 → 1,00 | 860 → 711 |
-| Explanation (no entrenado) | 0,34 → 0,34 | 50% | 0,70 → 0,81 | 736 → 739 |
-| Email (no entrenado) | 0,69 → 0,69 | 49% | 1,00 → 0,98 | 292 → 286 |
-| Engineering (no entrenado) | 0,77 → 0,71 | 39% | 0,69 → 0,79 | 785 → 765 |
+| Tema | Prompts | Checks superados base → MoSV | Mejor / peor / igual | Guard base → MoSV | Tokens de respuesta |
+|---|---|---|---|---|---|
+| Teaching | 43 | 0,58 → 0,97 | 41 / 0 / 2 | 0,95 → 0,91 | 986 → 325 |
+| Debugging | 43 | 0,17 → 0,44 | 29 / 2 / 12 | 0,98 → 0,95 | 828 → 544 |
+| Story | 43 | 0,73 → 0,81 | 17 / 7 / 19 | 1,00 → 1,00 | 860 → 711 |
+| Explanation (no entrenado) | 43 | 0,34 → 0,34 | 9 / 9 / 25 | 0,70 → 0,81 | 736 → 739 |
+| Email (no entrenado) | 43 | 0,69 → 0,69 | 11 / 12 / 20 | 1,00 → 0,98 | 292 → 286 |
+| Engineering (no entrenado) | 42 | 0,77 → 0,71 | 7 / 16 / 19 | 0,69 → 0,79 | 785 → 765 |
 
-Verificación interna en llama.cpp (3 prompts de desarrollo por tema más 3 cotidianos, 48 tokens cada uno): cambio en la log-probabilidad del siguiente token de 1,97 (teaching), 1,79 (debugging) y 1,63 (story), con cambio del token top en 22%, 33% y 28% respectivamente; en temas no entrenados el cambio es de 0,13-0,21 y el token top cambia en 0-2%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Techo de referencia (Gemma instruido con las reglas en system prompt, medido en 60 prompts de desarrollo por tema, no en el test): teaching 0,99, story 0,83, debugging 0,58.
+
+Rendimiento en llama.cpp (una RX 9070 XT, misma build y flags, mismos 10 prompts, muestreo recomendado, semilla fija, sin caché de prompt):
+
+| Métrica | Gemma 4 12B base | MoSV v6.0.1 | Cambio |
+|---|---|---|---|
+| Generación, llama-bench tg128 | 58,1 tok/s | 60,0 tok/s | +3% (±1,2 / ±2,5 tok/s) |
+| Generación, servidor, respuestas fijas de 512 tokens | 55,4 tok/s | 54,8 tok/s | -1,0% |
+| Lectura de prompt, llama-bench pp512 | 1.973 tok/s | 1.975 tok/s | 0% |
+| Longitud de respuesta (10 prompts) | 783 tokens | 539 tokens | -31% |
+| Tiempo por respuesta | 13,8 s | 9,6 s | -31% |
+
+En configuración de dos tarjetas (split por capas): llama-bench sin diferencia (53,1 vs 53,4 tok/s), pero el test de servidor muestra 50,17 vs 47,32 tok/s con respuestas fijas de 512 tokens (-5,7%); con respuestas naturales, 46,87 vs 44,51 tok/s. Las respuestas llegan un 23% antes (16,4 → 12,7 s) por ser más cortas (763 → 557 tokens). Ninguna respuesta del test de velocidad se truncó (0 de 40 alcanzaron el límite de 2.048).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB para el GGUF Q4_K_M de 7,16 GB, más overhead de contexto KV. No se dispone de estimaciones para otras cuantizaciones porque no se publican.
-- GPU recomendadas: el autor entrenó en una AMD RX 9070 XT; para inferencia, cualquier GPU con al menos 8-10 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100). No hay datos de throughput por GPU en la información disponible.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB o más, y también en CPU mediante llama.cpp (latencia no documentada).
-- Opciones de despliegue: llama.cpp (`llama-server -m MoSV-Gemma-4-12B-v6.0.1-Q4_K_M.gguf -ngl 99 -fa on --jinja`) y LM Studio cargando el GGUF. No se documenta soporte para vLLM ni TGI en la información proporcionada.
-- Muestreo recomendado: temperature 1.0, top_k 64, top_p 0.95, min_p 0, thinking desactivado.
+- VRAM estimada: el GGUF ocupa 7,2 GB en disco; la VRAM necesaria depende del nivel de cuantización concreto (no detallado) y del tamaño de contexto, que tampoco se especifica. Como referencia, un GGUF de ~7 GB requiere del orden de 8-10 GB de VRAM para inferencia con contexto moderado.
+- GPU de consumo: el autor ejecuta el modelo en una AMD RX 9070 XT, por lo que cabe en GPU de consumo de gama alta con 16 GB o más. También se probó en configuración de dos tarjetas con split por capas.
+- GPU profesionales: no se han publicado pruebas en A100, H100 ni RTX 4090 en la información disponible; por tamaño, debería caber en cualquiera de ellas.
+- Despliegue: llama.cpp (formato nativo GGUF). No se documentan otras opciones como vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: en una RX 9070 XT, ~55-60 tok/s de generación y ~1.975 tok/s de lectura de prompt; tiempo por respuesta de 9,6 s frente a 13,8 s del base en el test de 10 prompts, gracias a respuestas un 31% más cortas. En dos tarjetas, ~44-53 tok/s según prueba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Comportamiento dirigido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoSV-Gemma-4-12B-v6.0.1 | 11,9 B | No disponible | Gemma 4 12B + steering vectors por capa (MoE top-1) | Apache 2.0 | GGUF en Hugging Face |
-| google/gemma-4-12B-it (base) | 11,9 B | No disponible | Transformer denso instruct | Apache 2.0 | Pesos originales en Hugging Face |
-| Alternativas de personalización tipo LoRA sobre Gemma 4 12B | 11,9 B + adaptador | No disponible | Fine-tuning de bajo rango por tarea | Según autor | Repos de la comunidad; no se dispone de una referencia concreta en la información proporcionada |
+| MoSV-Gemma-4-12B-v6.0.1 | ~11,9 B | no disponible | Steering vectors con router por token (3 temas) | Apache 2.0 | GGUF en HF |
+| google/gemma-4-12B-it (base) | ~11,9 B | no disponible | Solo vía system prompt | Gemma (no disponible en detalle) | HF |
+| MoSV-Gemma-4-12B (versión posterior) | ~11,9 B | no disponible | Siete temas, sobre QAT Q4_0 de Google | Apache 2.0 | GGUF en HF |
+| MoSV-Qwen3-4B / Coder | ~4 B | no disponible | Steering vectors (versiones específicas) | Apache 2.0 | GGUF en HF |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada; la única comparación publicada es contra el propio Gemma 4 12B-it sin instrucciones y contra el mismo modelo con las reglas en el system prompt (techo de referencia).
+La comparación más directa es con el propio Gemma 4 12B instruido: MoSV iguala o supera su comportamiento en los temas entrenados sin necesidad de instrucciones, pero queda por debajo del techo que alcanza el base cuando se le dan las reglas explícitas (teaching 0,97 vs 0,99; story 0,81 vs 0,83; debugging 0,44 vs 0,58). Frente a la versión posterior MoSV-Gemma-4-12B (siete temas), esta v6.0.1 es una release anterior y más limitada en cobertura temática.
 
 ## Limitaciones y advertencias
 
-- Evaluación realizada por un único juez (Claude Haiku) con comprobaciones de comportamiento concretas, no de preferencia global; los resultados pueden no generalizar a otros evaluadores.
-- La corrección en teaching baja ligeramente (0,95 → 0,91): las respuestas son más adecuadas en forma pero algo menos exactas en contenido.
-- Los prompts de ingeniería se ven afectados aunque no se entrenaron (0,77 → 0,71 en el test bloqueado), probablemente porque algunos tokens de código se enrutan al experto de debugging. El autor recomienda usar Gemma plano para programación.
-- Los informes de depuración del dataset no incluyen código, por lo que el comportamiento es análisis cuidadoso, no corrección verificada de fallos.
-- Solo inglés; el test tiene 43 prompts por tema, una muestra pequeña.
-- Riesgo de alucinación heredado del modelo base; no se han realizado evaluaciones específicas de sesgo en la información disponible.
-- Licencia Apache 2.0, pero al derivar de Gemma 4 conviene revisar los términos de uso de Google aplicables al modelo base.
-- Publicación de investigación con 0 descargas y 0 likes: sin validación independiente ni soporte de la comunidad.
-- No se documenta soporte de tool calling, agentes, visión ni contexto largo verificado.
+- Release de investigación: el propio autor lo etiqueta como tal; no está pensado como modelo de producción.
+- El router no es perfecto: precisión del 83% en capa 12 (97% en 24 y 36), y algunos tokens de código se enrutan al experto de debugging, lo que puede alterar respuestas de programación.
+- En temas no entrenados hay regresiones: en Engineering, el guard baja de 0,77 a 0,71 y 16 prompts empeoran frente a 7 que mejoran; en Email, 12 empeoran frente a 11 que mejoran.
+- En Debugging, el modelo sigue por debajo del techo instruido (0,44 vs 0,58) y dos hábitos entrenados (separar hechos de conjeturas, inventar menos nombres) no cuajaron según el autor.
+- En Story, el arranque en algo concreto solo funcionó parcialmente y 7 prompts empeoraron.
+- El guard de Teaching baja ligeramente (0,95 → 0,91), lo que sugiere que algunas respuestas ganan forma pero pierden corrección factual.
+- Idiomas: solo inglés declarado; no hay soporte multilingüe documentado.
+- Longitud de contexto: no disponible; conviene verificarla antes de usarlo con entradas largas.
+- Riesgo de alucinación: inherente al modelo base; el autor advierte que el guard "no es una comprobación general de corrección".
+- Licencia Apache 2.0 declarada, pero al derivar de Gemma conviene revisar los términos de uso de Google para el modelo base antes de un uso comercial.
+- El modelo depende de llama.cpp y de un GGUF concreto; no se documentan otras rutas de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mhndayesh/MoSV-Gemma-4-12B-v6.0.1
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Repositorio del proyecto: https://github.com/mhndayesh/mosv
-- Artículo técnico v6.0.1: https://github.com/mhndayesh/mosv/blob/main/paper/paper_v6_0_1.md
+- Repositorio GitHub del proyecto MoSV: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors
+- Paper v6.0.1 (archivado): https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/main/paper/archive/paper_v6_0_1.md
 - Versiones anteriores: https://huggingface.co/mhndayesh/mosv
-- Paper de referencia: Meral et al., *RL Post-Training in Diffusion Transformers Is Activation Steering*, arXiv:2611.26627 (https://arxiv.org/abs/2611.26627)
+- Versión posterior con siete temas: https://huggingface.co/mhndayesh/MoSV-Gemma-4-12B
+- MoSV-Qwen3-4B: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B
+- MoSV-Qwen3-4B-Coder: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-Coder
+- MoSV-Qwen3-4B-v6.0.1: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-v6.0.1
+- Colección MoSV: https://huggingface.co/collections/mhndayesh/mosv-mixture-of-steering-vectors-models-6b0741f6d2a1ae60f85f3dbb
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Referencia arXiv citada en los tags: arxiv:2611.26627 (no verificada en la información disponible)

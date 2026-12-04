@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-27B-ARA-heretic-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo richardyoung/Qwen3.8-27B-ARA-heretic, publicada por mradermacher. Se trata de una variante "abliterated" o "decensored" de un modelo de la familia Qwen de tercera generacion (segun la nomenclatura del autor), con aproximadamente 26.900 millones de parametros totales segun los tensores en safetensors del modelo base. El trabajo de mradermacher consiste en la conversion y cuantizacion estatica del modelo original a multiples precisiones para su uso con llama.cpp y ecosistemas compatibles.
+Qwen3.8-27B-ARA-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Qwen3.8-27B-ARA-heretic, un derivado "abliterated" (eliminacion de rechazos) del modelo base Qwen3.8-27B. El trabajo de cuantizacion lo realiza mradermacher, un conocido publicador de cuantizaciones GGUF en Hugging Face, y distribuye el modelo en multiples niveles de compresion (desde Q2_K hasta Q8_0) para facilitar su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El modelo aborda el problema del alineamiento restrictivo: las tecnicas de "abliteration" buscan eliminar o atenuar los rechazos aprendidos durante el ajuste por refuerzo, de modo que el modelo responda a peticiones que un modelo alineado convencional rechazaria. Esto lo hace relevante para investigadores que estudian el comportamiento de modelos sin censura, para tareas de generacion creativa con tematicas sensibles y para analisis de robustez y seguridad de sistemas.
+El modelo subyacente pertenece a la familia Qwen3.8, con aproximadamente 26.900 millones de parametros (26,9 B) en formato safetensors. La variante "heretic" implica que se ha aplicado una tecnica de eliminacion de rechazos (refusal removal) para que el modelo no decline peticiones que el modelo original rechazaria, lo que lo orienta a investigacion en seguridad de IA, red-teaming y evaluacion. El autor original, Richard J. Young, lo libera con acceso restringido (gated) y lo publica bajo licencia Apache 2.0, aunque con condiciones de uso orientadas a investigacion.
 
-La ficha cubre la distribucion GGUF: incluye cuantizaciones desde Q2_K (10,8 GB) hasta Q8_0 (28,7 GB), ademas de dos ficheros mmproj (Q8_0 y f16) que indican soporte multimodal, presumiblemente de vision. La licencia declarada es Apache 2.0, aunque las etiquetas del repositorio mencionan tambien openrail++.
+La relevancia actual radica en que ofrece un modelo de ~27 B en formato GGUF listo para desplegar en estaciones de trabajo con GPU de consumo, con soporte multimodal (se incluyen ficheros mmproj) y una ventana de contexto no especificada en la informacion disponible. Es una opcion practica para quienes necesitan un modelo sin filtros de rechazo para pruebas de robustez y evaluacion de alineamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen 3, segun nomenclatura del autor); detalles no disponibles |
+| Arquitectura | Transformer (familia Qwen3.8); detalles especificos no disponibles |
 | Parametros totales | 26.895.998.464 (~26,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
-| Idiomas soportados | en (segun model card) |
-| Licencia | apache-2.0 (etiquetas adicionales: openrail++) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors |
-| Tamano del repo | 187,9 GB |
-| Cuantizado por | mradermacher (quantize_version 2, output_tensor_quantised 1) |
-| Modelo base | richardyoung/Qwen3.8-27B-ARA-heretic |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | en (ingles) segun la model card; resto no disponible |
+| Licencia | apache-2.0 (con acceso restringido/gated en el modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por la nomenclatura ("Qwen3.8-27B") y el tamano de parametros, se trata de un transformer denso de aproximadamente 27.000 millones de parametros, coherente con la familia Qwen 3. El sufijo "ARA" y la etiqueta "heretic" indican que el modelo base fue sometido a un proceso de abliteration o decensoring, una tecnica que identifica y modifica las direcciones del espacio de activaciones asociadas al rechazo para reducir la tasa de respuestas negativas del modelo.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.8-27B (numero de capas, dimensiones, tipo de atencion, etc.). Se sabe que es un transformer de aproximadamente 26,9 B de parametros y que el modelo original ha sido sometido a un proceso de "abliteration" o eliminacion de rechazos por parte de richardyoung, que da lugar a la variante "heretic". Este proceso tipicamente implica modificar los pesos para suprimir la direccion de activacion asociada a rechazos, sin reentrenar desde cero.
 
-La model card de esta distribucion no aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo original. Tampoco se documenta ninguna innovacion arquitectonica especifica (atencion lineal, decodificacion especulativa, etc.). La aportacion de mradermacher es puramente de infraestructura: conversion de formato HF a GGUF y generacion de cuantizaciones estaticas reproducibles, con una variante adicional de cuantizaciones ponderadas con imatrix publicada en un repositorio separado (i1-GGUF).
-
-La presencia de ficheros mmproj (multi-modal supplement) sugiere que el modelo base incorpora un proyector multimodal, probablemente para entrada de imagenes, aunque la model card no describe la arquitectura de vision ni el entrenamiento asociado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion realizada por mradermacher es de tipo estatico (quantize_version 2, output_tensor_quantised 1) y se ofrecen tambien cuantizaciones con imatrix en un repositorio separado (i1-GGUF). La presencia de ficheros mmproj indica soporte multimodal (vision) en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con comportamiento "uncensored" o "decensored" derivado del proceso de abliteration.
-- Capacidades multimodales indicadas por los ficheros mmproj (Q8_0 y f16), presumiblemente entrada de imagenes; la model card no detalla la naturaleza exacta de la modalidad.
-- Razonamiento y generacion de codigo: no documentado explicitamente en la informacion disponible, aunque es esperable en un modelo de esta familia y tamano.
-- Soporte de tool calling / function calling: no disponible en la documentacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion.
-- Capacidades multilingues: la model card solo declara ingles (en).
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a instrucciones sin filtros de rechazo (modelo "uncensored"/"abliterated").
+- Capacidades multimodales (vision) segun la presencia de ficheros mmproj en el repositorio.
+- Compatible con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs compatibles con OpenAI.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo se declara ingles; resto no disponible.
+- Modo thinking explicito: no disponible en la informacion.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como varia la tasa de rechazo tras la abliteration, comparando respuestas con el modelo base alineado para analizar que comportamientos se suprimen y con que coste en calidad.
-- Generacion creativa sin restricciones tematicas: util para escritura de ficcion con violencia, contenido adulto o temas controvertidos donde un modelo alineado introduciria rechazos o evasivas; el formato GGUF permite ejecutarlo en local con llama.cpp.
-- Analisis de robustez de filtros: emplear el modelo como generador adversarial para probar clasificadores de contenido y sistemas de moderacion en pipelines de produccion.
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (16,6 GB) y Q5_K_M (19,3 GB) permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, como la RTX 4090, sin depender de servicios en la nube.
-- Procesamiento de documentos con imagenes: los ficheros mmproj habilitan entrada multimodal en llama.cpp, lo que permite tareas de descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once precisiones distintas, lo que facilita estudios de degradacion de perplejidad y calidad segun el nivel de cuantizacion, siguiendo las graficas de referencia de ikawrakow.
-- Experimentacion en entornos aislados: al ser un modelo sin censura y con licencia permisiva, encaja en laboratorios que necesitan un generador de texto controlado y autoalojado para pruebas de red teaming.
+- Investigacion en seguridad de IA: el modelo, al tener eliminados los rechazos, permite estudiar como responde ante peticiones que el modelo original declinaria, facilitando analisis de alineamiento y robustez.
+- Red-teaming y evaluacion: util para generar respuestas adversariales controladas y medir la eficacia de filtros de seguridad en pipelines de moderacion.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (16,6 GB) y Q5_K_M (19,3 GB), puede ejecutarse en GPUs de consumo con 24 GB de VRAM mediante llama.cpp u Ollama.
+- Prototipado de asistentes conversacionales sin restricciones: para entornos de investigacion donde se necesita explorar respuestas sin sesgo de rechazo, con la advertencia de que requiere supervision humana.
+- Procesamiento multimodal en local: los ficheros mmproj permiten experimentar con entrada de imagenes junto a texto en entornos con recursos limitados.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantizacion, lo que permite medir el impacto de la compresion en calidad (perplejidad) para un modelo de ~27 B.
+- Docencia y cursos sobre modelos de lenguaje: permite a estudiantes ejecutar un modelo grande en hardware asequible y estudiar tecnicas de cuantizacion y abliteration.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye una grafica externa de ikawrakow comparando la perplejidad de distintos tipos de cuantizacion, sin valores numericos concretos para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~10,8 GB; Q3_K_M ~13,4 GB; Q4_K_S ~15,7 GB; Q4_K_M ~16,6 GB; Q5_K_M ~19,3 GB; Q6_K ~22,2 GB; Q8_0 ~28,7 GB. A estas cifras hay que sumar el espacio de contexto KV cache y, si se usa la modalidad multimodal, el fichero mmproj (0,7-1,0 GB).
-- GPU recomendadas: para Q8_0 se necesita una GPU de 32 GB o mas (A100 40 GB, H100, RTX 5090 si se dispone de 32 GB); para Q5_K_M y Q6_K basta una RTX 4090 o RTX 3090 de 24 GB; para Q4_K_M cabe en 24 GB con contexto moderado.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con cuantizaciones Q4_K_M o Q5_K_M; en tarjetas de 16 GB solo con Q2_K o Q3_K_S y contexto reducido, o mediante offload parcial a RAM.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que para esos motores habria que usar el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (aproximada, segun tamano del fichero y overhead de contexto):
+  - Q2_K: ~11-12 GB
+  - Q3_K_M: ~14-15 GB
+  - Q4_K_M: ~17-18 GB
+  - Q5_K_M: ~20-21 GB
+  - Q6_K: ~23-24 GB
+  - Q8_0: ~29-30 GB
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q8_0 y contextos largos.
+- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090, RTX 5090 (si dispone de 32 GB) para cuantizaciones Q4 y Q5; en GPUs de 16 GB solo caben Q2_K y Q3_K_S con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con endpoints (tag endpoints_compatible). Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-ARA-heretic-GGUF (este) | ~26,9 B | no disponible | apache-2.0 | GGUF (11 cuantizaciones) | Variante abliterated, multimodal via mmproj |
-| richardyoung/Qwen3.8-27B-ARA-heretic | ~26,9 B | no disponible | apache-2.0 | safetensors | Modelo base sin cuantizar |
-| mradermacher/Qwen3.8-27B-ARA-heretic-i1-GGUF | ~26,9 B | no disponible | apache-2.0 | GGUF (imatrix) | Cuantizaciones ponderadas del mismo modelo |
-| Modelos Qwen 3 densos de ~27 B alineados | ~27 B | no disponible | variable | safetensors/GGUF | Alternativa alineada para comparar tasa de rechazo |
+| Qwen3.8-27B-ARA-heretic-GGUF (este) | ~26,9 B | no disponible | apache-2.0 (gated en base) | GGUF | Variante sin rechazos, multimodal |
+| Qwen3.8-27B (base) | ~26,9 B | no disponible | apache-2.0 | safetensors | Modelo original con rechazos |
+| Otras variantes heretic de Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos concretos |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas. La comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration degrada el alineamiento de seguridad: el modelo puede generar contenido danino, ilegal o eticamente problematico sin rechazo, lo que lo hace inadecuado para aplicaciones de cara al publico sin moderacion externa.
-- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) y en temas sobre los que el modelo no tiene conocimiento fiable; no hay benchmarks que cuantifiquen esta degradacion.
-- La model card solo declara soporte de ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- La licencia presenta ambiguedad: el campo license indica apache-2.0, pero las etiquetas del repositorio incluyen openrail++, que impone restricciones de uso adicionales. Conviene verificar la licencia del modelo base antes de un uso comercial.
-- El modelo base es a su vez una modificacion de un modelo Qwen; es necesario revisar los terminos de la licencia original de Qwen para uso comercial.
-- No hay informacion sobre la longitud de contexto soportada, lo que impide planificar aplicaciones con ventanas largas sin pruebas previas.
-- El repositorio ocupa 187,9 GB, lo que exige espacio en disco considerable si se descargan varias cuantizaciones.
-- No se documentan sesgos especificos, pero al derivar de un modelo entrenado principalmente en ingles y sin ajuste de seguridad, es esperable que reproduzca y amplifique sesgos presentes en los datos de entrenamiento.
+- Modelo "abliterated": la eliminacion de rechazos puede producir respuestas daninas, sesgadas o inapropiadas; no debe desplegarse en produccion sin filtros y supervision.
+- Acceso restringido en el modelo base: el repositorio original exige solicitud manual y aceptacion de condiciones de uso (investigacion en seguridad, red-teaming, docencia, experimentacion personal).
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas para esta variante.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado.
+- Contexto: no se especifica la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
+- Licencia: Apache 2.0 en la cuantizacion, pero el modelo base tiene condiciones adicionales (gated) que deben respetarse.
+- Uso comercial: la licencia Apache 2.0 lo permite tecnicamente, pero las condiciones del autor original orientan el uso a investigacion; consultar antes de un despliegue comercial.
+- Sin benchmarks publicados: no hay datos objetivos de calidad que permitan comparar con alternativas.
 
 ## Enlaces
 
@@ -92,7 +93,10 @@ No se dispone de datos de rendimiento comparativo entre estas variantes en la in
 - Modelo base: https://huggingface.co/richardyoung/Qwen3.8-27B-ARA-heretic
 - Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3.8-27B-ARA-heretic-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.8-27B-ARA-heretic-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- CV del autor original: https://cv.deepneuro.ai
+- Perfil del autor original: https://huggingface.co/richardyoung
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Grafico de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

@@ -2,90 +2,105 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-QSA-GGUF es una conversión no oficial a formato GGUF del modelo multimodal SenseNova-Loop-9B, desarrollada por el usuario MistVVK. El modelo base, publicado por SenseNova, emplea una arquitectura de transformer con capas "looped" (reutilización iterativa de capas), en la que 32 capas decodificadoras distintas se ejecutan 56 veces, lo que permite un razonamiento más profundo sin incrementar el número de parámetros. Sobre esa base, esta versión añade indexadores QSA (Qwen Sparse Attention) entrenados específicamente para las 14 ejecuciones de atención completa, lo que introduce un mecanismo de atención dispersa por bloques de 4 tokens con un presupuesto de 2048 tokens.
+SenseNova-Loop-9B-QSA-GGUF es una conversión no oficial del modelo multimodal SenseNova-Loop-9B (desarrollado por SenseNova) a formato GGUF, publicada por el usuario MistVVK. Sobre los pesos oficiales se han añadido 70 tensores FP32 de indexadores QSA entrenados específicamente para este modelo, lo que habilita atención dispersa por bloques en las 14 ejecuciones de atención completa del modelo. El resultado es una familia de cuatro cuantizaciones (BF16, Q8_0, Q5_K_M y Q4_K_M) con unos 9.236 millones de parámetros totales y licencia Apache-2.0.
 
-El modelo resuelve el problema de la eficiencia en el contexto largo: en lugar de atender densamente a toda la secuencia, el runtime selecciona los 512 mejores bloques completos (2048 tokens) junto con el bloque causal actual. Esto reduce el coste computacional de la atención sin degradar la calidad, según las comprobaciones del autor, que verifican logits bit-idénticos entre QSA y atención densa en varios escenarios.
+El modelo base emplea una arquitectura de transformer con bucles ("looped transformer"): ejecuta 32 capas decodificadoras distintas un total de 56 veces, lo que le permite profundidad efectiva elevada con un coste de parámetros contenido. Es multimodal (image-text-to-text), soporta inglés y chino, y está pensado para conversación y generación de texto con entrada de imagen.
 
-Es relevante ahora porque demuestra que es posible aplicar atención dispersa entrenada a un modelo de 9.236.945.536 parámetros con licencia Apache-2.0, en un momento en que la comunidad busca alternativas eficientes a la atención cuadrática para modelos multimodales de tamaño medio. La conversión incluye cuantizaciones BF16, Q8_0, Q5_K_M y Q4_K_M, lo que facilita el despliegue en hardware consumer.
+La relevancia de esta conversión radica en el trabajo de ingeniería: los indexadores QSA permiten seleccionar los mejores 512 bloques de 4 tokens (2048 tokens) más el bloque causal actual, reduciendo el coste de atención en contextos largos. Además, incluye un fichero de calibración Twindex (.twx) para descarga opcional de índices comprimidos, con ganancias medidas de hasta 1,84x en barridos de atención a 262K tokens. Todo el proceso de exportación está verificado byte a byte y los scripts son públicos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas looped (32 capas ejecutadas 56 veces) + QSA (atención dispersa por bloques) |
-| Parametros totales | 9.236.945.536 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de atención QSA: 2048 tokens en 512 bloques de 4 tokens) |
-| Tipos de cuantizacion | BF16, Q8_0, Q5_K_M, Q4_K_M |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer con bucles (looped transformer), multimodal image-text-to-text, con indexadores QSA de atención dispersa |
+| Parámetros totales | 9.236.945.536 (9,24B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 262K tokens en las pruebas de barrido de atención; ventana operativa no especificada explícitamente en la información disponible |
+| Tipos de cuantización | BF16, Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (también disponible el modelo base en transformers/safetensors) |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Loop-9B emplea una arquitectura de transformer con "looping": 32 capas decodificadoras distintas que se ejecutan 56 veces en secuencia, lo que multiplica la profundidad efectiva sin aumentar el número de parámetros. De esas 56 ejecuciones, 14 corresponden a atención completa, y es en cada una de ellas donde esta conversión añade un indexador QSA entrenado por separado. Cada indexador puntúa bloques de 4 tokens y el runtime selecciona los 512 mejores bloques completos (2048 tokens) junto con el bloque causal actual. Los pesos `q_norm`, `k_norm` y `k_block_norm` se almacenan como `1 + w`, y los 70 tensores FP32 del indexador se añaden como `blk.<execution>.indexer.*` en orden de ejecución.
+El modelo base es un transformer con bucles: 32 capas decodificadoras distintas se ejecutan 56 veces, de las cuales 14 corresponden a ejecuciones de atención completa. Sobre esas 14 ejecuciones se ha añadido un indexador QSA independiente por ejecución, entrenado desde la atención densa del modelo de referencia BF16. Cada indexador puntúa bloques de 4 tokens y el runtime selecciona los 512 mejores bloques completos (2048 tokens) junto con el bloque causal actual. Los tensores del indexador se almacenan como `blk.<execution>.indexer.*` en orden de ejecución, con los pesos `q_norm`, `k_norm` y `k_block_norm` guardados como `1 + w`. Los metadatos registran cuatro cabezas de indexador, ancho de clave 128, ancho RoPE del indexador 64, bloque de 4 tokens, presupuesto de 2048 tokens y el SHA-256 del indexador.
 
-Los indexadores QSA se entrenaron a partir de la atención densa del modelo de referencia BF16, usando el dataset fineweb-edu sample-10BT (ODC-By 1.0) como datos de entrenamiento. No son copias de los indexadores del modelo Qwen3.8-27B-QSA, sino que se entrenaron específicamente para SenseNova-Loop-9B. La metodología QSA proviene de la investigación de Qwen y del código del repositorio higa2515/Qwen3.8-27B-QSA-BF16. El autor verificó la conversión comparando tensores byte a byte, comprobando la selección de índices en 896 posiciones (14 ejecuciones × 64) y confirmando logits bit-idénticos entre QSA y atención densa en varios escenarios. También se validó la decodificación especulativa: con `--spec 3` se aceptaron 66 de 120 borradores (55,0%), aunque está desactivada por defecto.
+Los indexadores se entrenaron con datos de fineweb-edu sample-10BT (ODC-By 1.0) y no son copias de los indexadores de otros modelos QSA. El método QSA proviene de la investigación de Qwen y del código `research/qsa/` del repositorio higa2515/Qwen3.8-27B-QSA-BF16, mientras que el método Twindex se describe en el paper arXiv:2611.25078. La calibración Twindex emplea PCA equilibrada con Hadamard sobre la métrica de consulta, con `reg = 1e-6` y una varianza explicada media del 98,21%. El proceso de exportación y calibración está documentado y verificado: cada fichero se generó dos veces y se comparó byte a byte, y la selección de índices se contrastó con registros de referencia en 896 posiciones (14 ejecuciones × 64), con solo cinco discrepancias menores aceptadas como límite conocido.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Procesamiento multimodal image-text-to-text: acepta imágenes y texto combinados (requiere el proyector oficial `mmproj-SenseNova-Loop-9B-F16.gguf`).
-- Razonamiento profundo gracias al bucle de 56 ejecuciones sobre 32 capas.
-- Atención dispersa QSA para contextos largos con coste reducido.
-- Decodificación especulativa opcional (`--spec 3`), con una tasa de aceptación medida del 55,0% en una prueba de 128 tokens.
-- Soporte de atención densa alternativa mediante la variable `XESTRATA_SENSENOVA_QSA_DENSE=1`.
-- Capacidades multilingües limitadas a inglés (en) y chino (zh).
-- No se documenta soporte de tool calling, function calling ni agentes multi-step en la información disponible.
+- Generación de texto y conversación multi-turno en inglés y chino.
+- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), usando el proyector oficial `mmproj-SenseNova-Loop-9B-F16.gguf`.
+- Atención dispersa por bloques mediante indexadores QSA, con selección de los mejores 512 bloques de 4 tokens más el bloque causal actual.
+- Decodificación especulativa opcional (`--spec 3`), con una tasa de aceptación medida del 55,0% (66 de 120 borradores) en un caso de 128 tokens.
+- Descarga opcional de índices comprimidos con Twindex (`XESTRATA_TWINDEX=1`), con fichero de calibración `.twx`.
+- Modo de atención densa alternativo sobre el mismo fichero (`XESTRATA_SENSENOVA_QSA_DENSE=1`).
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imágenes: el modelo puede analizar informes, facturas o capturas que combinen texto e imagen, usando el presupuesto de 2048 tokens de atención QSA para mantener el contexto relevante sin coste cuadrático.
-- Asistentes conversacionales multimodales: integrable en aplicaciones de chat que reciban capturas de pantalla o fotografías junto con preguntas en inglés o chino, con cuantización Q4_K_M para despliegue en hardware modesto.
-- Análisis de imágenes técnicas o diagramas: el pipeline image-text-to-text permite describir, resumir o extraer información de figuras y gráficos en entornos de documentación técnica.
-- Investigación sobre atención dispersa: sirve como banco de pruebas para estudiar el impacto de QSA en un modelo looped de 9B, comparando QSA frente a atención densa con logits verificados bit-idénticos.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones Q4_K_M (5,97 GB) y Q5_K_M (6,82 GB) permiten ejecutar el modelo en GPUs consumer de 8-12 GB.
-- Evaluación de decodificación especulativa: el flag `--spec 3` permite medir la aceleración y tasa de aceptación en cargas de trabajo reales, con datos de referencia ya publicados por el autor.
-- Prototipado de aplicaciones multilingües en inglés y chino: adecuado para demos y pruebas de concepto donde no se requiera español u otros idiomas.
+- Conversación multimodal de contexto largo: el modelo puede procesar imágenes junto con texto en conversaciones extensas, y los indexadores QSA reducen el coste de atención cuando el contexto crece, lo que lo hace adecuado para asistentes que acumulan historial largo.
+- Procesamiento de documentos con imágenes: al aceptar entradas image-text-to-text, puede emplearse para extraer información de capturas, diagramas o páginas escaneadas combinadas con instrucciones textuales.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (5,97 GB) y Q5_K_M (6,82 GB) permiten ejecutar el modelo en GPUs consumer con VRAM moderada, usando el motor XeStrata o llama.cpp.
+- Servicio de inferencia con contexto de 128K-262K: las pruebas de Twindex muestran barridos de atención de 1,41x a 128K y 1,84x a 262K en una AMD Radeon RX 9060 XT, lo que resulta útil para servir ventanas largas con menor latencia.
+- Investigación sobre atención dispersa: el repositorio incluye scripts de exportación y calibración, lo que permite reproducir y validar el proceso QSA y Twindex sobre el modelo base.
+- Evaluación comparativa de cuantizaciones: al ofrecer BF16, Q8_0, Q5_K_M y Q4_K_M con hashes verificados, sirve para medir el impacto de la cuantización en la calidad de salida y en la selección de índices.
+- Generación de texto bilingüe inglés-chino: adecuado para aplicaciones de traducción o atención al cliente en esos dos idiomas, aunque no cubre otras lenguas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos de rendimiento proporcionados son mediciones internas del proceso de conversión y de Twindex:
+
+| Prueba | Resultado |
+|---|---|
+| Aceptación de decodificación especulativa (128 tokens) | 66/120 borradores aceptados (55,0%) |
+| Coincidencia de selección de índices QSA | 891/896 posiciones exactas; 5 con un bloque de más y otro de menos |
+| RMS relativo de puntuaciones del indexador | 4,640e-6 a 4,457e-5 |
+| Varianza explicada media (PCA Twindex) | 98,21% |
+| Masa de atención retenida @1280 con Q4_K_M | 99,53% (fp16/int8) y 99,44% (nvfp4) a 128K; 99,97% y 99,96% a 64K |
+| Aceleración Twindex en barrido de atención (RX 9060 XT, nq=1) | 1,41x a 128K (1,886 → 1,338 ms); 1,84x a 262K (3,185 → 1,729 ms) |
+| Barrido QSA en vivo a 262K | 3,729 → 2,954 ms con +410 MiB de VRAM libre |
+| KL media a 128K (128 filas) | 0,003066 (97,66% de coincidencia top-1) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: BF16 ~18,6 GB; Q8_0 ~9,9 GB; Q5_K_M ~6,8 GB; Q4_K_M ~6,0 GB (tamaños de archivo; la VRAM real incluye overhead del runtime y del proyector multimodal).
-- GPU recomendadas: A100 o H100 para BF16; RTX 4090 (24 GB) para Q8_0 o BF16 con margen; RTX 3090/4080 para Q5_K_M; RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4_K_M.
-- Cabe en GPU consumer: sí, con Q4_K_M y Q5_K_M en GPUs de 8-12 GB; Q8_0 requiere 12-16 GB.
-- Opciones de despliegue: motor XeStrata (LGPL-3.0-or-later) mediante `./setup.sh --family sensenova-loop-qsa --model Q4_K_M`; compatible con endpoints (tag `endpoints_compatible`). No se documenta soporte para llama.cpp, Ollama, vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles. La decodificación especulativa (`--spec 3`) aceptó 66 de 120 borradores (55,0%) en una prueba de 128 tokens, pero no se publican cifras de velocidad.
+- VRAM estimada para inferencia: BF16 requiere unos 18,6 GB solo para pesos; Q8_0 unos 9,9 GB; Q5_K_M unos 6,8 GB; Q4_K_M unos 6,0 GB. Hay que añadir el proyector multimodal y la caché KV, que crece con el contexto.
+- GPU recomendadas: para BF16, GPUs de 24 GB o más (RTX 4090, A100 40GB, H100). Para Q8_0, GPUs de 12-16 GB. Para Q5_K_M y Q4_K_M, GPUs de 8-10 GB pueden ser suficientes para contextos moderados.
+- Cabe en GPU consumer: sí, con Q4_K_M o Q5_K_M en tarjetas de 8 GB o más, siempre que el contexto no sea muy largo.
+- Opciones de despliegue: el motor XeStrata (LGPL-3.0-or-later) con `./setup.sh --family sensenova-loop-qsa --model Q4_K_M`; al ser GGUF, también es compatible con llama.cpp y presumiblemente con Ollama, aunque la información solo documenta XeStrata y llama.cpp implícitamente.
+- Latencia y throughput: las mediciones de Twindex en una AMD Radeon RX 9060 XT muestran barridos de atención de 1,338 ms a 128K y 1,729 ms a 262K con `nq=1`. No se proporcionan cifras de throughput de generación (tokens/s).
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparación se limita a características estructurales:
+
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SenseNova-Loop-9B-QSA-GGUF | 9,24B | no disponible (QSA 2048 tokens) | Apache-2.0 | GGUF | Conversión no oficial con QSA; multimodal |
-| SenseNova-Loop-9B (base) | 9,24B | no disponible | Apache-2.0 | safetensors, GGUF | Modelo oficial sin QSA; referencia densa |
-| Qwen3.8-27B-QSA-BF16 | 27B (aprox.) | no disponible | Apache-2.0 | BF16 | Origen de la metodología QSA; mayor tamaño |
+| SenseNova-Loop-9B-QSA-GGUF | 9,24B | Hasta 262K en pruebas | Apache-2.0 | GGUF | Conversión no oficial con QSA y Twindex |
+| SenseNova-Loop-9B (oficial) | 9,24B | No disponible | Apache-2.0 | Safetensors, GGUF | Modelo base sin indexadores QSA |
+| Qwen3.8-27B-QSA-BF16 | 27B (aproximado por el nombre) | No disponible | Apache-2.0 | BF16 | Fuente del método QSA; no es comparable en tamaño |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estos modelos. La comparativa se limita a parámetros, licencia y formato según la información disponible.
+No se dispone de información sobre otros modelos de 9B multimodales con atención dispersa para una comparación más detallada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial: el autor no es el desarrollador del modelo base y no hay garantía de soporte o mantenimiento.
-- Idiomas limitados a inglés y chino; no se documenta soporte de español ni de otros idiomas.
-- La longitud máxima de contexto no se especifica; el presupuesto QSA de 2048 tokens puede limitar el rendimiento en secuencias muy largas si se compara con atención densa completa.
-- Se detectaron cinco discrepancias menores en la selección de índices (en las ejecuciones 15, 23, 31 y 47), aceptadas como límite conocido; la causa (diferencias de 1 ulp en `pow` entre dispositivo y CPU) no se estableció como única explicación.
-- La decodificación especulativa está desactivada por defecto y su tasa de aceptación (55,0%) se midió en un único caso de 128 tokens.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de sesgo o robustez.
-- El uso comercial está permitido por la licencia Apache-2.0, pero el motor XeStrata es LGPL-3.0-or-later, lo que impone obligaciones adicionales si se modifica o distribuye.
-- El proyector multimodal debe descargarse por separado (`mmproj-SenseNova-Loop-9B-F16.gguf`); sin él no funcionan las capacidades de imagen.
-- Solo 8 descargas y 0 likes en el momento de la ficha: ecosistema muy reducido y poca validación comunitaria.
+- Es una conversión no oficial: no está respaldada por SenseNova y los indexadores QSA fueron entrenados por el autor de la conversión, no por el equipo original.
+- Solo soporta inglés y chino; no hay cobertura de otros idiomas.
+- No se documentan capacidades de tool calling, function calling ni agentes; no deben asumirse.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad.
+- La selección de índices QSA presenta cinco discrepancias menores en 896 posiciones, aceptadas como límite conocido; la causa (diferencias de `pow` entre dispositivo y CPU) no se estableció con certeza.
+- La decodificación especulativa está desactivada por defecto y su tasa de aceptación medida (55,0%) es moderada.
+- El uso comercial está permitido por la licencia Apache-2.0, pero el motor XeStrata es LGPL-3.0-or-later, lo que impone obligaciones adicionales si se distribuye modificado.
+- El repositorio ocupa 41,3 GB, lo que exige espacio de almacenamiento considerable para descargar todas las cuantizaciones.
+- No se han publicado benchmarks estándar, por lo que la calidad del modelo base y del efecto de QSA en tareas downstream no está cuantificada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MistVVK/SenseNova-Loop-9B-QSA-GGUF
-- Modelo base SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- GGUF oficial de SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
-- Repositorio de investigación QSA (Qwen3.8-27B-QSA-BF16): https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
+- Modelo base oficial: https://huggingface.co/sensenova/SenseNova-Loop-9B
+- GGUF oficial del modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
 - Motor XeStrata: https://github.com/MistVVK/XeStrata
+- Scripts de exportación y calibración: https://github.com/MistVVK/llm-weight-tools
+- Repositorio QSA de referencia: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
+- Paper Twindex: arXiv:2611.25078
+- Paper del modelo base: arXiv:2611.25078 (referenciado en los tags; no se dispone de enlace directo adicional)

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Inkling-2-Mini-26B-The-DECKARD es una distribución en formato GGUF del modelo Inkling-2-Mini de Thinking Machines Lab, publicada por el usuario atrezonator en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidad multimodal nativa (entrada de texto e imagen, salida de texto), concebido para aplicaciones de propósito general que incluyen agentes, uso de herramientas y asistentes de código. El modelo base original procede de Thinking Machines y ha sido sucesivamente modificado: primero por DavidAU, que aplicó un proceso de "abliteración" (eliminación de rechazos) y su sistema de instrucciones Turbo Brilliance 50X V2 AGI, y después por atrezonator, que añade la receta de cuantización Q8_0_L, el proyector multimodal y un drafter para decodificación especulativa.
+Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI es una distribución en formato GGUF del modelo Inkling 2 Mini de Thinking Machines Lab, un modelo de mezcla de expertos (MoE) de 26.070.385.152 parámetros totales con capacidad multimodal nativa (entrada de texto e imagen, salida de texto) y una longitud de contexto que el autor declara de hasta 1 millón de tokens. Sobre el modelo original, DavidAU aplicó un proceso de "abliteración" o "heretización" que elimina las capas de rechazo del modelo, y añadió su sistema propietario Turbo Brilliance V2 50X AGI, que introduce modos de razonamiento e instrucción predefinidos ("constructs") invocados mediante etiquetas en el prompt.
 
-La relevancia de esta ficha radica en que documenta una cadena de derivaciones sobre un modelo MoE de aproximadamente 26 mil millones de parámetros con contexto declarado de hasta un millón de tokens y procesamiento en bucle ("looping processing"). Es un ejemplo típico del ecosistema de modelos derivados no oficiales: el repositorio no incluye la model card original completa, no publica resultados de benchmarks propios y no especifica con precisión el número de parámetros activos ni la composición del dataset de entrenamiento.
+El repositorio de atrezonator no contiene los pesos en formato original, sino una conversión a GGUF pensada para llama.cpp: incluye el modelo principal en BF16 y una cuantización híbrida Q8_0_L (Q8_0 con tensores sensibles en BF16), un proyector multimodal `mmproj` para la entrada de imagen y un drafter DSpark en Q8_0 para decodificación especulativa. El tamaño total del repositorio es de 82,8 GB.
 
-Conviene subrayar que esta distribución es una versión "uncensored" (abliterada) que no aplica rechazos a la mayoría de peticiones, lo que la hace inadecuada para despliegues en producción sin capas adicionales de moderación. La licencia declarada es Apache 2.0, aunque el modelo base remite a una política de uso aceptable propia de Thinking Machines que debe respetarse.
+La relevancia de esta ficha es doble: por un lado, documenta una de las pocas conversiones GGUF de un MoE multimodal con soporte de decodificación especulativa y contexto muy largo; por otro, advierte de que se trata de un modelo sin censura, con licencia Apache 2.0 pero derivado de un modelo base con política de uso aceptable propia, lo que exige una evaluación de riesgos específica antes de cualquier despliegue en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con "looping processing"; multimodal texto+imagen |
-| Parametros totales | 26B (según el nombre del modelo; no confirmado en la información disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 1 millón de tokens (declarado por el autor); ejemplos de uso con 32768 |
-| Tipos de cuantizacion | Q8_0_L (Q8_0 con tensores sensibles en BF16); drafter en Q8_0; mmproj en F16 y BF16 |
-| Idiomas soportados | en, ru, zh (según metadatos); el modelo base declara uso general en inglés y otros idiomas |
-| Licencia | apache-2.0 (sujeta a la política de uso aceptable del modelo base) |
-| Formato de pesos | GGUF (modelo principal, drafter y proyector multimodal); el modelo base usa safetensors/bfloat16 |
+| Arquitectura | Mezcla de expertos (MoE) con "looping processing" (según model card); multimodal texto+imagen |
+| Parámetros totales | 26.070.385.152 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | hasta 1.000.000 de tokens (según model card); ejemplo de uso con 32.768 |
+| Tipos de cuantización | BF16 (modelo principal), Q8_0_L (Q8_0 con tensores clave en BF16), Q8_0 (drafter), F16 y BF16 (mmproj) |
+| Idiomas soportados | inglés (en), ruso (ru), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo principal, drafter y proyector multimodal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura Mixture of Experts con una innovación denominada "looping processing", que según la información disponible permite extender el contexto hasta un millón de tokens. Es nativamente multimodal: acepta entradas de texto e imagen y genera texto, con la visión implementada mediante un proyector multimodal separado (`mmproj`) en formato GGUF. La información disponible no detalla el número de expertos, la proporción de parámetros activos por token ni la dimensión de las capas.
+El modelo base Inkling 2 Mini es un transformer de mezcla de expertos (MoE) de 26.070 millones de parámetros totales, desarrollado por Thinking Machines Lab. La model card menciona explícitamente "looping processing", un mecanismo de procesamiento iterativo o recurrente que, combinado con atención de contexto largo, permite alcanzar ventanas de hasta 1 millón de tokens. Es nativamente multimodal: acepta texto e imágenes como entrada y genera texto, con la visión implementada mediante un proyector separado (`mmproj`) en la conversión GGUF.
 
-En cuanto al entrenamiento, no se dispone de datos sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. Lo que sí está documentado es la cadena de modificaciones posteriores: DavidAU aplicó un proceso de abliteración ("Heretic'ed") para eliminar los comportamientos de rechazo, y sobre él superpuso su sistema Turbo Brilliance 50X V2 AGI, que introduce modos de razonamiento e instrucción predefinidos (27 modos de razonamiento, 27 modos de instrucción y constructos de IA etiquetados como "AGI"). atrezonator añade la cuantización Q8_0_L, que mantiene en BF16 los tensores de embedding, salida, proyección de atención y proyección down de las FFN, y un drafter DSpark (derivado de `mtp.safetensors`) para decodificación especulativa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original dentro de la información proporcionada. La variante distribuida aquí ha sufrido dos transformaciones adicionales: una abliteración ("Heretic") que elimina el comportamiento de rechazo, y la inyección del sistema Turbo Brilliance V2 50X AGI de DavidAU, que no modifica los pesos de forma sustancial sino que opera a través de instrucciones de sistema y modos predefinidos. La conversión a GGUF incluye un drafter DSpark (derivado de `mtp.safetensors`) para decodificación especulativa, una innovación relevante para reducir la latencia en inferencia local.
 
 ## Capacidades
 
-- Generación de texto general, razonamiento y modo "thinking" (el razonamiento "high" se activa automáticamente cuando no se usan los sistemas Turbo Brilliance).
-- Entrada de imágenes con salida de texto (image-text-to-text) mediante el proyector multimodal.
-- Generación de código en múltiples lenguajes de programación, según declara el modelo base.
-- Uso de herramientas y function calling, orientado a sistemas agénticos (declarado en la model card del modelo base).
-- Modos de razonamiento e instrucción preconfigurados del sistema Turbo Brilliance (27 modos de razonamiento, 27 de instrucción, 15 constructos de IA, 5 "Super AI Constructs" y 21 "AGI Constructs", incluyendo constructos de brainstorm, enseñanza universal, agente y coder).
-- Escritura creativa y roleplay en múltiples géneros, según las etiquetas del repositorio.
-- Capacidades multilingües en inglés, ruso y chino según los metadatos (el modelo base declara cobertura más amplia).
-- Decodificación especulativa mediante el drafter DSpark incluido.
+- Generación de texto generalista en inglés, ruso y chino, con soporte adicional para múltiples lenguajes de programación según la model card del modelo base.
+- Razonamiento explícito con modos "thinking": el modelo activa por defecto un razonamiento de nivel "high" cuando no se usan los sistemas Turbo Brilliance.
+- Modos de razonamiento e instrucción predefinidos: 27 modos de razonamiento, 27 modos de instrucción y 9 modos de razonamiento "Xhigh", invocables mediante etiquetas como `{REASON:agi-musk-curie}`.
+- Constructs especializados: 15 AI Constructs, 5 Super AI Constructs y 21 AGI Constructs, entre ellos Brainstorm AI, Brainstorm Business, Universal Teacher, Agent y Coder.
+- Capacidad multimodal de entrada: procesa imágenes junto con texto mediante el proyector `mmproj` (F16 o BF16).
+- Escritura creativa y roleplay: la model card declara soporte para todos los géneros, ficción, relatos y roleplaying.
+- Decodificación especulativa mediante el drafter DSpark, que acelera la generación en llama.cpp.
+- No se documenta en la información disponible soporte explícito de tool calling o function calling nativo; el construct "Agent" sugiere flujos agénticos vía prompting, no una API estructurada verificada.
 
 ## Casos de uso
 
-- Asistencia de código en producción: el modelo puede integrarse en pipelines de CI/CD o en editores para autocompletado y revisión de código, apoyándose en el soporte declarado de tool calling y en los modos "Coder AI Construct" del sistema Turbo Brilliance.
-- Atención al cliente automatizada: su ventana de contexto declarada de hasta un millón de tokens permite mantener conversaciones multi-turno con historiales extensos y documentación de producto adjunta sin truncamiento agresivo.
-- Procesamiento de documentos con imágenes: al aceptar entrada visual, puede extraer información de capturas, diagramas o formularios y generar resúmenes o respuestas textuales, usando el proyector `mmproj` junto al modelo principal.
-- Generación de ficción y escritura creativa: las etiquetas del repositorio y los modos de escritura creativa lo orientan a la producción de relatos, guiones y roleplay en varios géneros, con control mediante los modos de instrucción predefinidos.
-- Sistemas agénticos multi-paso: el soporte de function calling y los constructos "Agent AI Construct" permiten orquestar flujos con llamadas a herramientas, planificación y ejecución secuencial.
-- Despliegue local con llama.cpp: los archivos GGUF y el drafter permiten servir el modelo en estaciones de trabajo con GPU de consumo, útil para prototipado e investigación sin depender de infraestructura en la nube.
-- Investigación sobre alineación y abliteración: al ser una versión sin rechazos, sirve para estudiar el comportamiento de modelos abliterados y diseñar capas de moderación externas.
+- Asistencia a desarrolladores con contexto largo: el modelo puede cargar repositorios completos o documentación extensa en una ventana de hasta 1 millón de tokens y responder preguntas transversales sobre el código, algo inviable en modelos con contexto de 32K o 128K.
+- Generación de código en pipelines locales: al ejecutarse en llama.cpp con el drafter DSpark, permite autocompletado y generación de funciones en estaciones de trabajo sin GPU de datacenter, reduciendo la latencia mediante decodificación especulativa.
+- Análisis de documentos con imágenes: gracias al `mmproj`, puede extraer información de capturas, diagramas o documentos escaneados combinándolos con texto, útil en tareas de auditoría documental.
+- Escritura creativa y narrativa larga: los modos de escritura creativa y roleplay, junto con el contexto extendido, permiten mantener coherencia en novelas, guiones o campañas de rol de múltiples sesiones.
+- Investigación sobre alineación y seguridad: al ser un modelo abliterado, sirve como objeto de estudio para medir cómo la eliminación de rechazos afecta a la tasa de contenido dañino, la calibración y la fidelidad factual.
+- Prototipado de asistentes multilingües: con soporte de inglés, ruso y chino, permite construir demos de atención al cliente o traducción asistida en esos mercados sin depender de APIs externas.
+- Experimentación con modos de razonamiento: los 27 modos de razonamiento y los constructs AGI permiten comparar estrategias de prompting estructurado sobre un mismo modelo base en tareas de planificación o análisis de negocio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo de 26B en Q8_0 requiere del orden de 26-28 GB solo para los pesos, a lo que se suman el proyector multimodal y el drafter; el archivo Q8_0_L es algo mayor que un Q8_0 estándar por los tensores en BF16.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría esperar viabilidad en A100 40/80 GB, H100 y configuraciones multi-GPU; en GPU de consumo solo con cuantizaciones más agresivas, que no se distribuyen en este repositorio.
-- ¿Cabe en GPU de consumo? Con los archivos publicados (Q8_0_L), no en tarjetas de 24 GB o menos sin offloading a RAM/CPU; no se ofrecen quants de 4 o 5 bits en este repositorio.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte para modelos en bucle y para el drafter DSpark en versiones recientes; no se documenta compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles. La decodificación especulativa con el drafter DSpark está pensada para reducir latencia, pero no se publican cifras.
+- VRAM estimada: el modelo principal en BF16 ocupa aproximadamente 52 GB; la cuantización Q8_0_L, algo mayor que un Q8_0 estándar por los tensores en BF16, se sitúa en torno a 28-30 GB; el drafter Q8_0 añade unos pocos GB y el `mmproj` es marginal.
+- GPU recomendadas: para BF16, una A100 80 GB o H100 80 GB; para Q8_0_L, una RTX 6000 Ada (48 GB), A6000 (48 GB) o dos RTX 4090 (24 GB cada una) con reparto de capas.
+- GPU de consumo: Q8_0_L no cabe en una RTX 4090 de 24 GB en su totalidad; requeriría cuantizaciones menores no incluidas en este repositorio o descarga parcial a RAM/CPU. El drafter y el `mmproj` sí caben con holgura.
+- Opciones de despliegue: llama.cpp (`llama-server`) es el backend documentado; requiere una versión reciente por el soporte de modelos con "looping" y del drafter DSpark. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: no disponibles. El uso del drafter DSpark está pensado para mejorar el throughput en generación autoregresiva, pero no se aportan cifras.
+- Ajustes de muestreo sugeridos por el autor: temperatura 1, repetition penalty 1 (desactivado), top-p 0,95, min-p 0,05, top-k 64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-26B-The-DECKARD (este) | 26B (MoE) | hasta 1M (declarado) | Apache 2.0 | GGUF | Abliterado, multimodal, con drafter |
-| DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI | 26B (MoE) | hasta 1M (declarado) | Apache 2.0 | safetensors/GGUF (repo propio) | Modelo base directo de esta derivación; sin receta Q8_0_L ni drafter de atrezonator |
-| thinkingmachines/Inkling-2-Mini | 26B (MoE) | hasta 1M (declarado) | no disponible en la información | safetensors | Modelo original con alineación de seguridad; benchmarks en su model card |
-| Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI | 27B (denso, según nombre) | no disponible | no disponible | GGUF (repo de DavidAU) | Alternativa de tamaño similar con el mismo sistema Turbo Brilliance, no multimodal según la información disponible |
+| Inkling-2-Mini-26B-The-DECKARD (este) | 26,07 B (MoE) | hasta 1 M (según model card) | texto + imagen | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini (original, Thinking Machines) | 26,07 B (MoE) | hasta 1 M (según model card) | texto + imagen | Apache 2.0 (con política de uso aceptable) | pesos originales en HF |
+| Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI (DavidAU) | 26,07 B (MoE) | hasta 1 M (según model card) | texto + imagen | Apache 2.0 | safetensors y GGUF en HF |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento efectivo frente a alternativas de la misma categoría, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado ("uncensored"): no aplica rechazos a la mayoría de peticiones y puede generar contenido inexacto, ofensivo o inseguro; requiere moderación externa en cualquier despliegue real.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks que cuantifiquen su precisión.
-- Falta de transparencia: el repositorio no documenta parámetros activos, número de expertos, datos de entrenamiento ni resultados de evaluación; el nombre "AGI" y los "constructos" son etiquetas de marketing del autor, no capacidades verificadas.
-- Idiomas: los metadatos declaran solo en, ru y zh; el rendimiento en castellano no está evaluado y probablemente sea inferior al del inglés.
-- Contexto: el millón de tokens es una declaración del autor, no verificada; los ejemplos de uso del repositorio emplean 32768 tokens, y el rendimiento real en contextos muy largos no está medido.
-- Compatibilidad: el soporte de llama.cpp para modelos en bucle y para el drafter DSpark es reciente y varía según la compilación; pueden aparecer fallos con versiones antiguas.
-- Licencia: aunque se declara Apache 2.0, el modelo base remite a la política de uso aceptable de Thinking Machines, que debe respetarse en uso comercial.
-- Procedencia: es una derivación de terceros no oficial; los errores introducidos por la cuantización o por las modificaciones de DavidAU no están documentados.
+- Modelo abliterado ("uncensored"): no rechazará la mayoría de peticiones y puede generar contenido inexacto, ofensivo o inseguro; el autor lo advierte explícitamente en la model card.
+- Riesgo de alucinación elevado: la eliminación de capas de rechazo y la modificación del comportamiento instructivo pueden degradar la fidelidad factual y la calibración.
+- La licencia Apache 2.0 del repositorio no exime de cumplir la política de uso aceptable del modelo base de Thinking Machines Lab, que el autor enlaza en el disclaimer.
+- Idiomas limitados a inglés, ruso y chino; no se documenta soporte de castellano, lo que puede degradar la calidad en ese idioma.
+- El contexto de 1 millón de tokens es una declaración del autor; no se aportan mediciones de rendimiento ni de degradación de calidad a longitudes extremas.
+- Compatibilidad frágil con llama.cpp: el soporte de modelos con "looping" y del drafter DSpark varía según la build, lo que puede romper el despliegue en versiones no recientes.
+- No se documenta soporte verificado de tool calling estructurado ni de APIs de agentes; los constructs "Agent" funcionan por prompting.
+- El repositorio mezcla pesos, drafter y proyector en un solo espacio de 82,8 GB; conviene descargar solo los archivos necesarios para evitar consumo de disco innecesario.
+- Los tags del repositorio incluyen afirmaciones de marketing ("AGI", "50X", "Turbo Brilliance") sin respaldo en benchmarks públicos; deben tratarse como nombres comerciales, no como métricas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/atrezonator/Inkling-2-Mini-26B-The-DECKARD-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
-- Modelo base de esta derivación (DavidAU): https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
-- Repositorio GGUF de DavidAU con instrucciones Turbo Brilliance: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI-NEO-GGUF
-- Modelo original de Thinking Machines: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base de la variante Heretic/Turbo Brilliance: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
+- Modelo original de Thinking Machines Lab: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio GGUF de DavidAU con instrucciones de modos y constructs: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI-NEO-GGUF
+- Repositorio GGUF de referencia Turbo Brilliance 50x AGI (Qwen3.8-27B): https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
 - Playground de Thinking Machines: https://tinker.thinkingmachines.ai/playground
 - Tinker Cookbook (GitHub): https://github.com/thinking-machines-lab/tinker-cookbook
 - Política de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Perfil del autor en Hugging Face: https://huggingface.co/atrezonator
-- Repositorio alternativo con el mismo sistema Turbo Brilliance (Qwen3.8-27B): https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Perfil del autor de la conversión GGUF: https://huggingface.co/atrezonator

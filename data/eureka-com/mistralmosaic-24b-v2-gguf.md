@@ -2,102 +2,102 @@
 
 ## Resumen
 
-MistralMosaic-24B-v2-GGUF es la distribucion en formato GGUF del modelo MistralMosaic-24B-v2, desarrollado por Eureka-COM. Se trata de un modelo de generacion de texto de arquitectura propietaria denominada `mistral-mosaic`, que incorpora un mecanismo de "memoria larga" (long memory) y "memoria de cluster" (cluster memory) orientado a la investigacion en gestion de contexto. El repositorio GGUF incluye cuatro cuantizaciones (Q8_0, Q6_K, Q4_K_M y Q3_K_M) generadas con una importance matrix (imatrix) calculada sobre articulos de Wikipedia en ingles y japones.
+MistralMosaic-24B-v2-GGUF es la distribucion en formato GGUF del modelo base MistralMosaic-24B-v2, publicado por Eureka-COM. Se trata de un modelo de generacion de texto de aproximadamente 31.100 millones de parametros totales (segun los pesos en safetensors del modelo base), pese a la denominacion comercial "24B" del nombre. Incorpora una arquitectura propietaria denominada `mistral-mosaic`, que requiere un parche especifico sobre llama.cpp y no es cargable por el llama.cpp upstream.
 
-La relevancia de esta publicacion es doble. Por un lado, ofrece pesos cuantizados para llama.cpp de un modelo de aproximadamente 31.145 millones de parametros (pese al "24B" del nombre), con mediciones detalladas de perdida por token, coincidencia de top-1 y velocidad en una RTX 5090. Por otro, advierte de una limitacion critica: la arquitectura `mistral-mosaic` no existe en el llama.cpp upstream, por lo que es necesario aplicar un parche (`patch/mistral-mosaic.patch`) sobre un commit concreto (`patch/BASE`) y compilar llama.cpp manualmente.
+El modelo se distribuye exclusivamente para inferencia con llama.cpp mediante binarios precompilados con el parche (rama `mosaic` del repositorio Eureka-COM/llama.cpp-mosaic). Los idiomas declarados son ingles y japones, la licencia es Apache 2.0 y el repositorio ocupa 92,2 GB, con cuatro cuantizaciones publicadas (Q8_0, Q6_K, Q4_K_M y Q3_K_M) generadas con importance matrix.
 
-El modelo esta pensado para investigacion (tag `research`), es un modelo base (no instruct) y solo declara soporte para ingles y japones. Su licencia es Apache-2.0. El consumo de memoria de la memoria larga es notable: aproximadamente 0,78 MiB por token de contexto, lo que condiciona fuertemente el despliegue en produccion.
+Es relevante ahora porque representa un caso poco habitual de arquitectura modificada sobre llama.cpp, con metricas de degradacion por cuantizacion publicadas de forma detallada (perdida por token, coincidencia top-1 y diferencias de log-probabilidad frente a bf16), lo que permite evaluar con rigor el coste de comprimir el modelo. Se trata de un modelo base, no ajustado a instrucciones, orientado a investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `mistral-mosaic` (transformer con memoria larga y memoria de cluster; parche propio de llama.cpp) |
+| Arquitectura | `mistral-mosaic` (transformer, requiere parche sobre llama.cpp) |
 | Parametros totales | 31.145.308.800 (segun safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como maximo declarado; en pruebas se uso `-c 8192` y llama.cpp eligio 14.848 tokens por defecto; consumo de ~0,78 MiB por token de contexto |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 4.096 tokens en la configuracion por defecto del script de lanzamiento (variable `MOSAIC_CTX`) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, Q3_K_M (publicadas); IQ2_M e IQ3_M medidas pero no publicadas |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con imatrix); el modelo base en safetensors |
+| Idiomas soportados | Ingles (en), japones (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con importance matrix `imatrix.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se denomina `mistral-mosaic` y no forma parte del llama.cpp upstream: requiere aplicar `patch/mistral-mosaic.patch` sobre el commit indicado en `patch/BASE`. El modelo incorpora dos mecanismos diferenciados: una "memoria larga" (long memory) que consume aproximadamente 0,78 MiB por token de contexto, y una "memoria de cluster" que permite procesar varios documentos por secuencia mediante la funcion C `llama_memory_mosaic_set_doc_starts` y la variable de entorno `LLAMA_MOSAIC_CLUSTER=1`. Los valores de la memoria larga miran un token hacia delante, por lo que una secuencia no puede recortarse a una posicion anterior.
+La arquitectura declarada es `mistral-mosaic`, una variante no estandar que proviene de un parche incluido en el repositorio del autor (`patch/mistral-mosaic.patch`). El modelo base es Eureka-COM/MistralMosaic-24B-v2, del que no se detallan en esta ficha el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El nombre sugiere una base Mistral con modificaciones internas, pero la model card no describe en detalle la estructura de capas ni las innovaciones de atencion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card remite a la pagina del modelo base para esos datos. La cuantizacion se genero con una importance matrix (`imatrix.gguf`) calculada sobre 128 fragmentos de 512 tokens de articulos de Wikipedia en ingles y japones no incluidos en el conjunto de evaluacion. El port a llama.cpp se valido comparando un modelo aleatorio pequeno en F32 contra la implementacion de referencia: diferencia maxima de logits de 3,28e-06 sin flash attention y 2,83e-03 con flash attention (claves y valores en F16). Para el modelo de 24B en F16 GGUF, la diferencia maxima de log-probabilidad respecto a la referencia bf16 fue de 0,0728.
+El trabajo tecnico destacable de esta publicacion es el proceso de cuantizacion: las cuatro variantes GGUF se generaron con una importance matrix calculada sobre 128 fragmentos de 512 tokens procedentes de articulos de Wikipedia en ingles y japones, excluyendo los articulos usados para la evaluacion. El autor publica metricas de fidelidad frente al modelo bf16 (perdida por token sobre 8 articulos de Wikipedia, coincidencia top-1 sobre 20 prompts y maxima diferencia de log-probabilidad), lo que permite cuantificar la degradacion de cada nivel de compresion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (modelo base, no ajustado para instrucciones ni chat).
-- Procesamiento de contexto largo mediante el mecanismo de memoria larga, con coste de memoria proporcional al contexto.
-- Procesamiento de multiples documentos por secuencia mediante la memoria de cluster (solo via API C y variable de entorno, probado unicamente en el modelo aleatorio pequeno).
-- Soporte bilingue declarado: ingles y japones.
-- Compatibilidad con llama.cpp (previa aplicacion del parche) y con endpoints compatibles (tag `endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto autoregresiva en ingles y japones.
+- Continuacion de texto y modelado de lenguaje puro (es un modelo base, no sigue instrucciones de forma nativa).
+- Razonamiento de recall y recuperacion de informacion en contexto, segun los prompts de evaluacion usados por el autor (problemas de recall y aperturas de articulos de Wikipedia).
+- Soporte de tool calling / function calling: no disponible (no declarado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no declarado).
+- Capacidades multilingues limitadas a ingles y japones.
+- Capacidad especial: no se declara modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre mecanismos de memoria en modelos de lenguaje: el modelo expone una memoria larga y una memoria de cluster medibles, lo que permite experimentar con recuperacion de informacion en contextos extensos y comparar el comportamiento frente a transformers estandar.
-- Evaluacion de cuantizacion GGUF: el repositorio publica perdida por token, coincidencia de top-1 y diferencias de log-probabilidad para cuatro cuantizaciones, lo que sirve como caso de estudio reproducible de impacto de cuantizacion con imatrix.
-- Procesamiento de documentos largos en ingles o japones: con `-c 8192` y Q4_K_M en una GPU de 32 GB se obtuvieron 57,8 tokens/s, adecuado para tareas de continuacion y analisis de textos extensos en esos idiomas.
-- Generacion de texto base para experimentos de decoding: al ser un modelo base, encaja en pipelines de investigacion que necesitan logits y probabilidades por token (comparacion de decodificacion greedy, calculo de perplejidad, etc.).
-- Corpus bilingue en/ja: util para tareas de continuacion de texto, resumen extractivo o generacion de articulos en ingles y japones sin necesidad de ajuste fino.
-- Entorno de laboratorio con llama.cpp parcheado: permite validar integraciones de nuevas arquitecturas en llama.cpp y medir latencia y throughput en hardware consumer (RTX 5090) antes de llevar el modelo a produccion.
+- Investigacion sobre arquitecturas modificadas de llama.cpp: el modelo permite estudiar el comportamiento de una arquitectura no estandar (`mistral-mosaic`) y comparar su salida con la de modelos Mistral convencionales, usando los binarios parcheados del repositorio del autor.
+- Evaluacion de cuantizacion: las metricas publicadas (perdida por token, coincidencia top-1, diferencia de log-probabilidad) permiten usar el modelo como caso de estudio para medir el impacto de Q8_0, Q6_K, Q4_K_M y Q3_K_M en tareas de generacion, comparando la salida GGUF con la del modelo bf16.
+- Generacion de texto en japones e ingles en entornos de investigacion: continuacion de articulos, redaccion asistida o generacion de borradores donde no se requiere seguir instrucciones estrictas, aprovechando el soporte bilingue declarado.
+- Prototipado local en GPU de consumo: con Q4_K_M (18,7 GB) el modelo cabe completo en una GPU de 32 GB como la RTX 5090 y alcanza 54,1 tokens/s, lo que permite experimentar localmente sin infraestructura de datacenter.
+- Pruebas de regresion de llama.cpp: util para validar el parche `mistral-mosaic` y detectar roturas en `llama-server` (el autor menciona la correccion de un fallo en peticiones que comparten solo parte del prompt anterior en la release mosaic-b2).
+- Benchmarking de hardware: las velocidades publicadas por cuantizacion (Q3_K_M 58,6 tokens/s, Q4_K_M 54,1 tokens/s, Q6_K 9,9 tokens/s, Q8_0 2,7 tokens/s en RTX 5090) sirven como referencia para comparar el rendimiento de distintas GPU con llama.cpp.
+- Generacion de corpus sinteticos bilingues: al ser un modelo base, puede emplearse para producir texto de continuacion a gran escala en ingles y japones con fines de aumento de datos, siempre con revision posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye metricas de fidelidad de cuantizacion y velocidad:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion y velocidad de inferencia:
 
-| Fichero | Tamano | Perdida por token (cambio vs bf16) | Mismo top-1 que bf16 (20 prompts) | Mayor diferencia de log-probabilidad | Velocidad en RTX 5090 (tokens/s) |
-|---|---|---|---|---|---|
-| Q8_0 | 33,1 GB | +0,0004 | 99,1% | 0,103 | 2,7 (28 de 40 capas en GPU) |
-| Q6_K | 25,6 GB | +0,0011 | 98,1% | 0,184 | 9,9 (36 de 40 capas en GPU) |
-| Q4_K_M | 18,7 GB | +0,0127 | 95,9% | 0,456 | 54,1 (todas las capas en GPU) |
-| Q3_K_M | 14,8 GB | +0,0482 | 92,8% | 1,931 | 58,6 (todas las capas en GPU) |
+| Metrica | Q8_0 | Q6_K | Q4_K_M | Q3_K_M |
+|---|---|---|---|---|
+| Tamano del fichero | 33,1 GB | 25,6 GB | 18,7 GB | 14,8 GB |
+| Perdida por token (cambio vs bf16, base 1,8243) | +0,0004 | +0,0011 | +0,0127 | +0,0482 |
+| Coincidencia top-1 con bf16 (20 prompts) | 99,1% | 98,1% | 95,9% | 92,8% |
+| Maxima diferencia de log-probabilidad | 0,103 | 0,184 | 0,456 | 1,931 |
+| Velocidad en RTX 5090 (tokens/s) | 2,7 (28 de 40 capas en GPU) | 9,9 (36 de 40 capas en GPU) | 54,1 (todas en GPU) | 58,6 (todas en GPU) |
 
-Referencia: la perdida por token del modelo bf16 en los mismos articulos es 1,8243; el modelo 4-bit de bitsandbytes cambia la perdida en +0,0417 y el 8-bit en +0,0090. Las versiones IQ2_M e IQ3_M, no publicadas, cambiaron la perdida en +0,4264 y +0,0583 respectivamente. Con Q4_K_M, `-c 8192 -ngl 99` genero 57,8 tokens/s en una GPU de 32 GB; sin `-c`, llama.cpp eligio 14.848 tokens de contexto y genero 0,87 tokens/s.
+Referencia adicional del autor: el modelo en 4 bits con bitsandbytes (18,3 GB en GPU) cambia la perdida en +0,0417 y el de 8 bits (33,2 GB) en +0,0090, ambos peores que Q4_K_M y Q8_0 respectivamente en la misma metrica. Las variantes IQ2_M e IQ3_M, no publicadas, cambiaron la perdida en +0,4264 y +0,0583.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 requiere unos 33,1 GB solo para pesos; Q6_K unos 25,6 GB; Q4_K_M unos 18,7 GB; Q3_K_M unos 14,8 GB. A esto hay que sumar aproximadamente 0,78 MiB por token de contexto para la memoria larga.
-- GPU recomendadas: RTX 5090 (probada por el autor, con CUDA 12.8 en Linux/WSL2); GPU de 32 GB o mas para Q4_K_M con contexto de 8192 y todas las capas en GPU.
-- Cabe en GPU consumer: Q4_K_M y Q3_K_M con todas las capas en GPU en una RTX 5090; Q8_0 y Q6_K requieren descargar parte de las capas a CPU en esa misma GPU (28 y 36 de 40 capas respectivamente).
-- Opciones de despliegue: llama.cpp compilado con `patch/mistral-mosaic.patch` sobre el commit `patch/BASE`; `llama-completion` probado; `llama-cli` y `llama-server` compilados pero no probados. Otros backends (Metal, Vulkan, ROCm) y sistemas operativos no fueron probados.
-- Latencia y throughput: 57,8 tokens/s con Q4_K_M, contexto 8192 y todas las capas en GPU; 54,1 tokens/s con Q3_K_M; 2,7 tokens/s con Q8_0 y 9,9 tokens/s con Q6_K por el reparto parcial de capas.
+- VRAM estimada: Q3_K_M 14,8 GB, Q4_K_M 18,7 GB, Q6_K 25,6 GB, Q8_0 33,1 GB (tamano del fichero; se necesita margen adicional para contexto y cache KV).
+- GPU recomendadas: RTX 5090 (32 GB) permite ejecutar Q4_K_M y Q3_K_M con todas las capas en GPU; Q6_K y Q8_0 no caben completos y descargan capas a CPU. Para Q8_0 completo se requiere una GPU de mas de 33 GB (por ejemplo A100 40 GB o H100).
+- Cabe en GPU de consumo: si, Q4_K_M y Q3_K_M en una RTX 5090 de 32 GB; el autor probo tambien el arranque en Windows con CUDA 13.5 (53,7 tokens/s) y en WSL con CUDA 12.8 (30,3 tokens/s).
+- Opciones de despliegue: exclusivamente llama.cpp con el parche `mistral-mosaic` (binarios precompilados para Windows CUDA 13.5, CUDA 12.4, CPU x64, y Linux CUDA 12.8 y CPU x64). El llama.cpp upstream no puede cargar estos ficheros. No hay soporte declarado para vLLM, TGI u Ollama.
+- Latencia y throughput: 54,1 tokens/s con Q4_K_M y 58,6 tokens/s con Q3_K_M en RTX 5090 con todas las capas en GPU; 9,9 tokens/s con Q6_K y 2,7 tokens/s con Q8_0 al descargar capas a CPU. Contexto por defecto de 4.096 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento (benchmarks estandar) del modelo base en la informacion proporcionada, por lo que no es posible comparar capacidad. La comparativa se limita a aspectos estructurales y de despliegue:
+No se dispone de datos de benchmarks del modelo que permitan una comparacion de rendimiento con alternativas. Comparativa estructural:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas de despliegue |
-|---|---|---|---|---|---|
-| MistralMosaic-24B-v2-GGUF | 31,1B | no disponible (consumo ~0,78 MiB/token) | Apache-2.0 | GGUF | Requiere llama.cpp parcheado; solo en/ja |
-| MistralMosaic-24B-v2 (base) | 31,1B | no disponible | Apache-2.0 | safetensors | Implementacion de referencia propia |
-| MistralMosaic-24B-v2-4bit | 31,1B | no disponible | Apache-2.0 | bitsandbytes 4-bit | 18,3 GB en GPU; perdida +0,0417 |
-| MistralMosaic-24B-v2-8bit | 31,1B | no disponible | Apache-2.0 | bitsandbytes 8-bit | 33,2 GB en GPU; perdida +0,0090 |
-
-No se han identificado en la informacion disponible modelos de terceros comparables en tamano, contexto y tarea con datos de rendimiento publicados.
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| MistralMosaic-24B-v2-GGUF | 31,1 B | 4.096 (por defecto) | Apache 2.0 | GGUF con llama.cpp parcheado |
+| MistralMosaic-24B-v2 (bf16) | 31,1 B | no disponible | Apache 2.0 | safetensors (referencia del autor) |
+| MistralMosaic-24B-v2-4bit (bitsandbytes) | 31,1 B | no disponible | Apache 2.0 | 4 bits, 18,3 GB en GPU |
+| MistralMosaic-24B-Instruct-GGUF | no disponible | no disponible | Apache 2.0 | GGUF, modelo de chat del mismo autor |
 
 ## Limitaciones y advertencias
 
-- El llama.cpp upstream no puede cargar estos ficheros: es obligatorio aplicar el parche y compilar sobre el commit `patch/BASE`. Otros commits, backends y sistemas operativos no han sido probados.
-- El modelo es base, no instruct: con `llama-completion` es necesario usar `-no-cnv` para evitar que espere entrada de chat.
-- La memoria larga consume aproximadamente 0,78 MiB por token de contexto; contextos largos requieren mucha memoria y degradan la velocidad (0,87 tokens/s con contexto de 14.848 tokens en la prueba del autor).
-- Los valores de la memoria larga miran un token hacia delante, por lo que no se puede recortar una secuencia a una posicion anterior; un servidor que reutilice prefijos en cache debe releer todo el prompt. No se soporta context shifting.
-- La memoria de cluster (varios documentos por secuencia) solo se probo en el modelo aleatorio pequeno, no en este modelo de 24B.
-- El efecto de la cuantizacion sobre la memoria de cluster no se midio (todas las mediciones usan un solo documento).
-- Solo se declaran idiomas ingles y japones; no hay soporte documentado de castellano.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad factual; al ser un modelo base, la generacion no esta alineada.
-- Licencia Apache-2.0 permite uso comercial, pero el parche modifica llama.cpp (MIT); el fichero `patch/LICENSE` corresponde a la licencia de llama.cpp.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validacion externa practicamente inexistentes.
+- Es un modelo base: en la pagina de chat continuara el texto en lugar de seguir instrucciones. Para uso conversacional el autor remite a MistralMosaic-24B-Instruct.
+- No es compatible con llama.cpp upstream: requiere los binarios parcheados del repositorio Eureka-COM/llama.cpp-mosaic. Esto limita la portabilidad y el soporte de herramientas del ecosistema.
+- Contexto por defecto de solo 4.096 tokens, insuficiente para tareas de contexto largo; puede ajustarse con `MOSAIC_CTX`, pero no se documenta la longitud maxima soportada.
+- Idiomas limitados a ingles y japones; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
+- Riesgo de alucinacion inherente a un modelo base de generacion de texto, sin filtros de seguridad declarados.
+- La cuantizacion Q3_K_M degrada notablemente la fidelidad (perdida +0,0482, coincidencia top-1 del 92,8%, diferencia de log-probabilidad de hasta 1,931); para produccion sensible a la precision se recomienda Q6_K o superior.
+- Q6_K y Q8_0 no caben completos en una GPU de 32 GB y descargan capas a CPU, con caidas severas de velocidad (9,9 y 2,7 tokens/s).
+- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un fork de llama.cpp y la ausencia de benchmarks estandar desaconsejan su uso en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-GGUF
+- Repositorio GGUF: https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-GGUF
 - Modelo base: https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2
-- Version 4-bit: https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-4bit
-- README en japones: README_ja.md (en el repositorio de Hugging Face)
-- Parche de llama.cpp: `patch/mistral-mosaic.patch` y commit base `patch/BASE` (en el repositorio de Hugging Face)
-- Evidencias de mediciones: `evidence.json` (en el repositorio de Hugging Face)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Version 4 bits (bitsandbytes): https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-4bit
+- Version Instruct GGUF: https://huggingface.co/Eureka-COM/MistralMosaic-24B-Instruct-GGUF
+- Fork de llama.cpp con el parche: https://github.com/Eureka-COM/llama.cpp-mosaic
+- Binarios precompilados (Releases): https://github.com/Eureka-COM/llama.cpp-mosaic/releases
+- README en japones: https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-GGUF/blob/main/README_ja.md

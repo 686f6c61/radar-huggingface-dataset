@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Dhir 5B-A1.7B es un modelo de lenguaje conversacional multilingüe desarrollado por ZenteiQ (familia BrahmAI), diseñado específicamente para inglés y las principales lenguas de la India. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 5.094 millones de parámetros totales, de los cuales solo 1.700 millones se activan por token, lo que le permite mantener un coste computacional de inferencia bajo pese a su tamaño total. Su ventana de contexto es de 16.384 tokens.
+Dhir 5B-A1.7B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por ZenteiQ, una iniciativa india orientada a modelos de IA abiertos. El modelo cuenta con 5.094 millones de parametros totales, de los cuales solo 1.700 millones se activan por token, lo que le permite ofrecer un rendimiento superior al de un modelo denso de 2B con un coste computacional por token comparable. Esta ficha cubre la version cuantizada en formato GGUF, publicada para su uso con llama.cpp.
 
-Este repositorio concreto contiene la versión cuantizada en formato GGUF para su uso con llama.cpp, con dos builds: Q4_K_M (3,4 GB) y Q8_0 (5,4 GB). El modelo base es `zenteiq-ai/Dhir-5B-A1.7B`, y la cuantización está pensada para despliegue en el borde (edge): portátiles, sobremesas, móviles, chips embebidos y hardware Intel (Core Ultra, Arc, Xeon) con backends Vulkan y OpenVINO.
+El modelo esta disenado especificamente para ingles y once idiomas indios (hindi, bengali, tamil, telugu, kannada, malayo, marathi, gujarati, punyabi y oriya), lo que lo convierte en una opcion poco habitual para el despliegue multilingue en el subcontinente indio. Su contexto alcanza los 16.384 tokens y se distribuye bajo licencia Apache 2.0, sin restricciones para uso comercial.
 
-Su relevancia radica en cubrir el hueco de modelos ligeros con cobertura real de lenguas indias (hindi, bengalí, tamil, telugu, canarés, malabar, maratí, guyaratí, panyabí y oriya) bajo licencia Apache 2.0, algo poco habitual en modelos de este tamaño. El formato GGUF y la arquitectura MoE lo hacen atractivo para despliegues con recursos limitados o sin GPU dedicada.
+La relevancia de esta version GGUF radica en su eficiencia en el borde: las cuantizaciones de 4 bits ocupan entre 3,0 y 3,4 GB, lo que permite ejecutar el modelo en portatiles, telefonos moviles y chips embebidos. Ademas, incluye una build especifica (`Q4_0-imat-pure`) optimizada para la NPU Hexagon de Qualcomm Snapdragon, lo que amplia su alcance a dispositivos moviles de gama alta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture of Experts (MoE), transformer |
-| Parámetros totales | 5.094.471.168 (5,1B) |
-| Parámetros activos | 1,7B por token |
+| Parametros totales | 5.094.471.168 (5,1B) |
+| Parametros activos | 1,7B por token |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantización | Q4_K_M y Q8_0 (GGUF, generadas con imatrix) |
-| Idiomas soportados | en, hi, bn, ta, te, kn, ml, mr, gu, pa, or |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, Q4_0, Q4_0-imat-pure |
+| Idiomas soportados | Ingles, hindi, bengali, tamil, telugu, kannada, malayo, marathi, gujarati, punyabi, oriya |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tamano de los ficheros | BF16: 10,2 GB; Q8_0: 5,4 GB; Q4_K_M: 3,4 GB; Q4_0: 3,0 GB; Q4_0-imat-pure: 3,0 GB |
+| Modelo base | zenteiq-ai/Dhir-5B-A1.7B |
 
 ## Arquitectura y entrenamiento
 
-Dhir 5B-A1.7B emplea una arquitectura Mixture of Experts con 5,1B parámetros totales y 1,7B activos por token. El enrutamiento dinámico de expertos es la razón por la que el modelo genera texto más rápido que el Dhir 2B en CPU, según indica el autor, pese a tener un número total de parámetros mayor. El modelo está orientado a conversación multilingüe y despliegue en el borde.
+Dhir 5B-A1.7B emplea una arquitectura Mixture of Experts en la que, de los 5.094 millones de parametros totales, solo 1.700 millones se activan por token. Esta relacion de activacion (aproximadamente un tercio del total) reduce el coste computacional por token hasta niveles cercanos a un modelo denso de 2B, manteniendo la capacidad representacional de un modelo de mayor tamano. La model card no detalla el numero de expertos, la estrategia de enrutamiento ni la composicion exacta del dataset de entrenamiento.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Las cuantizaciones GGUF se han generado con imatrix (importance matrix), lo que suele mejorar la calidad de los builds de 4 bits respecto a cuantizaciones estándar. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal. La model card menciona la familia BrahmAI y el catálogo AIKosh del gobierno indio como contexto del proyecto.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card si menciona que el modelo esta orientado a conversacion y soporta un contexto de 16.384 tokens. La build `Q4_0-imat-pure` incorpora una cuantizacion especifica para la NPU Hexagon de Snapdragon, lo que sugiere un trabajo de optimizacion orientado a hardware movil.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en inglés y diez lenguas indias.
-- Razonamiento y diálogo multi-turno (pipeline text-generation, etiqueta conversational).
-- Soporte de plantillas de chat vía `--jinja` en llama.cpp.
-- Compatible con endpoints OpenAI a través de `llama-server`.
-- Capacidad de ejecución en CPU, GPU (CUDA, Vulkan) y NPU (OpenVINO) según el hardware.
-- Optimización de throughput en CPU para arquitecturas MoE gracias al enrutamiento disperso de expertos.
-- No se documentan capacidades de visión, audio, tool calling explícito ni modo thinking en la información disponible.
+- Generacion de texto conversacional en ingles y diez idiomas indios.
+- Razonamiento y respuesta a preguntas en contextos multilingues.
+- Soporte de conversacion multi-turno gracias a la ventana de 16.384 tokens.
+- Compatibilidad con el servidor OpenAI-compatible de llama.cpp (`llama-server`), lo que permite integracion con clientes que usan la API de OpenAI.
+- Ejecucion en CPU, GPU (CUDA, Vulkan), NPU (OpenVINO, Hexagon) y dispositivos de borde.
+- Capacidad de ejecucion en dispositivos moviles y chips embebidos gracias a las cuantizaciones de 4 bits.
+- Soporte de plantillas Jinja (`--jinja`) para formateo de chat.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en lenguas indias: el modelo cubre hindi, bengalí, tamil, telugu, canarés, malabar, maratí, guyaratí, panyabí y oriya, lo que permite desplegar un único asistente para usuarios de distintas regiones lingüísticas de la India sin depender de traducción intermedia.
-- Despliegue en dispositivos de borde: el build Q4_K_M de 3,4 GB cabe en portátiles, móviles y chips embebidos, lo que habilita asistentes locales sin conexión en entornos con conectividad limitada.
-- Inferencia en CPU de altas prestaciones: al activar solo 1,7B parámetros por token, el modelo supera en velocidad de generación al Dhir 2B en CPU, según el autor, lo que lo hace adecuado para servidores sin GPU dedicada.
-- Aceleración en hardware Intel: con los backends Vulkan y OpenVINO puede ejecutarse en Intel Core Ultra, Arc y Xeon, incluyendo la NPU (Intel AI Boost), útil para portátiles corporativos y estaciones de trabajo sin GPU discreta.
-- Servicio compatible con OpenAI: `llama-server` expone una API compatible con OpenAI en el puerto 8080, lo que permite integrarlo en aplicaciones existentes basadas en LangChain u otros SDK sin cambios de código.
-- Procesamiento de documentos largos: con 16.384 tokens de contexto puede resumir o responder preguntas sobre documentos de extensión media en cualquiera de los idiomas soportados.
-- Chat local en terminal o escritorio: `llama-cli` con `--jinja -cnv` permite un asistente interactivo offline para desarrolladores y usuarios finales.
+- Atencion al cliente multilingue en India: el modelo puede gestionar conversaciones multi-turno en hindi, bengali, tamil y otros idiomas indios con una ventana de 16.384 tokens, adecuada para historiales de conversacion extensos, y desplegarse en servidores modestos con la cuantizacion Q4_K_M.
+- Asistentes conversacionales en el borde: con 3,0-3,4 GB en 4 bits, el modelo cabe en portatiles y telefonos moviles, lo que permite construir asistentes offline que no dependen de la nube y preservan la privacidad del usuario.
+- Traduccion y generacion de contenido entre ingles y lenguas indias: el soporte nativo de once idiomas lo hace util para herramientas de localizacion, resumen de documentos y redaccion asistida en mercados regionales de India.
+- Despliegue en dispositivos Snapdragon con NPU Hexagon: la build `Q4_0-imat-pure` esta optimizada para la NPU de Qualcomm, lo que habilita inferencia acelerada en smartphones de gama alta y dispositivos IoT.
+- Procesamiento de documentos en Intel Core Ultra: mediante el backend OpenVINO, el modelo puede ejecutarse en la NPU Intel AI Boost o en la GPU Arc integrada, adecuado para aplicaciones de escritorio con requisitos de privacidad y bajo consumo.
+- Educacion y acceso a la informacion en zonas con conectividad limitada: al ejecutarse en CPU y en hardware de bajo coste, el modelo puede alimentar tutores o asistentes educativos offline en idiomas regionales.
+- Prototipado rapido con llama.cpp: el servidor OpenAI-compatible permite integrar el modelo en aplicaciones existentes sin cambiar el codigo cliente, lo que acelera la experimentacion con modelos multilingues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos. Tampoco se proporcionan datos de latencia o throughput medidos, mas alla de la afirmacion cualitativa de que el modelo genera texto mas rapido que Dhir 2B en CPU gracias a su activacion de solo 1,7B parametros por token.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q4_K_M requiere 3,4 GB; Q8_0 requiere 5,4 GB de memoria (compartida entre RAM y VRAM según el offload).
-- GPU recomendadas: el autor menciona small GPUs para el build Q8_0; se documenta soporte para CUDA (NVIDIA), Vulkan (Intel Arc e integradas) y OpenVINO (Intel Core Ultra, Arc y NPU Intel AI Boost). No se especifican modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, el build Q4_K_M (3,4 GB) y el Q8_0 (5,4 GB) caben en GPUs de consumo con al menos 6 GB de VRAM; en CPU funcionan sin GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`, `llama-bench`), endpoints compatibles con OpenAI, integración con LangChain vía `langchain-openai`. Requiere compilar desde la rama `dhir-support` de `zenteiq-research/llama.cpp` hasta que el soporte se fusione en upstream; también hay binarios precompilados en llama.cpp Releases.
-- Notas de rendimiento: en MoE sobre OpenVINO, el autor recomienda fijar `-b` y `-ub` al menos al tamaño del prompt (p. ej. `-b 2048 -ub 2048`) para evitar errores de forma en la conversión de grafo. Además, indica que los modelos MoE dispersos logran mayor throughput de generación en CPUs multichannel modernas (LPDDR5/DDR5) que en GPU debido al ancho de banda de memoria durante el enrutamiento dinámico de expertos. No se proporcionan cifras de latencia o tokens por segundo.
+- VRAM estimada para inferencia: BF16 requiere aproximadamente 10,2 GB; Q8_0 unos 5,4 GB; Q4_K_M unos 3,4 GB; Q4_0 y Q4_0-imat-pure unos 3,0 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las cuantizaciones de 4 bits (por ejemplo, GTX 1650, RTX 3050). Para Q8_0 se recomienda al menos 6-8 GB (RTX 3060, RTX 4060). Para BF16 se necesita una GPU de 12 GB o mas (RTX 3060 12GB, RTX 4070, A100).
+- Cabe en GPU de consumo: si, las cuantizaciones Q4_K_M, Q4_0 y Q4_0-imat-pure caben en practicamente cualquier GPU de consumo con 4 GB o mas. Q8_0 cabe en GPUs de gama media con 6-8 GB.
+- Opciones de despliegue: llama.cpp (rama `dhir-support` de zenteiq-research/llama.cpp hasta que se integre en upstream), con backends CUDA, Vulkan, OpenVINO y CPU. Servidor OpenAI-compatible mediante `llama-server`. No se documenta soporte para vLLM, TGI, Ollama ni otros frameworks en la informacion disponible.
+- Aceleracion en hardware Intel: backend Vulkan para GPU Arc discretas e integradas; backend OpenVINO para CPU, GPU Arc y NPU Intel AI Boost. Para el MoE de 5B se recomienda ajustar el tamano de batch (`-b`/`-ub`) segun las notas de la model card.
+- Aceleracion en hardware Qualcomm: build `Q4_0-imat-pure` para la NPU Hexagon de Snapdragon, tambien rapida en CPUs Arm.
+- Latencia y throughput estimados: no disponibles. La model card solo indica cualitativamente que el modelo es mas rapido que Dhir 2B en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| Dhir 5B-A1.7B (Q4_K_M) | 5,1B | 1,7B | 16.384 | Apache 2.0 | GGUF | MoE, 11 idiomas (en + 10 indias), 3,4 GB |
-| Dhir 2B (Q4_K_M) | 2B (no disponible el desglose) | no disponible | no disponible | Apache 2.0 | GGUF | 1,3 GB; el autor indica que el 5B-A1.7B es más rápido en CPU |
-| Dhir 2B (Q8_0) | 2B | no disponible | no disponible | Apache 2.0 | GGUF | 2,2 GB; pensado para portátiles y móviles |
+| Dhir 5B-A1.7B | 5,1B | 1,7B | 16.384 | Ingles + 10 indios | Apache 2.0 | GGUF, safetensors |
+| Dhir 2B | 2B (denso) | 2B | no disponible | no disponible | Apache 2.0 | GGUF |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE ligero multilingüe con cobertura de lenguas indias) en los datos proporcionados.
+La model card menciona Dhir 2B como alternativa densa de menor huella para el borde, pero no proporciona datos de rendimiento comparativos. No se dispone de informacion sobre otros modelos MoE comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de sesgo en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual.
-- La cobertura lingüística se limita a inglés y diez lenguas indias; no se garantiza calidad en otras lenguas.
-- El contexto máximo es de 16.384 tokens; los documentos más largos requerirán truncado o fragmentación.
-- El soporte en llama.cpp upstream aún no está fusionado: es necesario compilar la rama `dhir-support` o usar binarios precompilados, lo que añade fricción operativa.
-- En MoE con OpenVINO, el tamaño de batch debe ajustarse al prompt para evitar errores; es una limitación práctica de despliegue.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero conviene revisar los términos del modelo base y las obligaciones de atribución.
-- No se han publicado benchmarks, por lo que no es posible validar empíricamente el rendimiento frente a alternativas.
+- No se han publicado resultados de benchmarks, por lo que no es posible evaluar objetivamente su calidad frente a alternativas.
+- La model card no detalla sesgos conocidos, composicion del dataset ni procesos de alineacion, lo que dificulta evaluar riesgos de sesgo en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- El contexto esta limitado a 16.384 tokens; conversaciones o documentos mas largos requeriran truncamiento o estrategias de recuperacion externa.
+- El soporte de llama.cpp requiere compilar desde la rama `dhir-support` del repositorio de ZenteiQ hasta que se integre en upstream, lo que anade friccion al despliegue y riesgo de divergencia con la version oficial.
+- No se documentan capacidades de tool calling, function calling ni agentes multi-paso, lo que limita su uso en pipelines agenticos.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el usuario debe verificar el cumplimiento de las licencias de las dependencias (llama.cpp, backends).
+- El rendimiento en idiomas indios no esta cuantificado; la calidad puede variar entre idiomas y no se garantiza paridad con el ingles.
+- La build `Q4_0-imat-pure` esta pensada para la NPU Hexagon y puede no ofrecer ventajas en otros hardware.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zenteiq-ai/Dhir-5B-A1.7B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/zenteiq-ai/Dhir-5B-A1.7B-GGUF
 - Modelo base: https://huggingface.co/zenteiq-ai/Dhir-5B-A1.7B
-- Dhir 2B GGUF: https://huggingface.co/zenteiq-ai/Dhir-2B-GGUF
-- ZenteiQ: https://www.zenteiq.ai
+- Modelo Dhir 2B GGUF: https://huggingface.co/zenteiq-ai/Dhir-2B-GGUF
+- Sitio web de ZenteiQ: https://www.zenteiq.ai
 - Ficha en AIKosh: https://aikosh.indiaai.gov.in/home/models/details/dhir_5b_1.html
-- Rama llama.cpp con soporte Dhir: https://github.com/zenteiq-research/llama.cpp
-- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
+- Rama de llama.cpp con soporte Dhir: https://github.com/zenteiq-research/llama.cpp
+- Repositorio oficial de llama.cpp: https://github.com/ggml-org/llama.cpp
 - Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Guía de build Vulkan: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#vulkan
-- Guía de backend OpenVINO: https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md#build-instructions
+- Guia de compilacion Vulkan: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#vulkan
+- Guia del backend OpenVINO: https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md#build-instructions

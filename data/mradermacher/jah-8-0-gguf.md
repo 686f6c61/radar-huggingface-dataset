@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Jah-8.0-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Jah-8.0, publicado originalmente por RMDWLLC. El repositorio lo mantiene mradermacher, un perfil habitual en Hugging Face especializado en convertir pesos a GGUF para su uso con llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.). El modelo base no cuenta con model card publica en la informacion disponible, por lo que su proposito exacto, el dataset de entrenamiento y la licencia no estan documentados.
+Jah-8.0-GGUF es la distribucion en formato GGUF del modelo Jah-8.0, desarrollado originalmente por RMDWLLC y cuantizado por mradermacher. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 26.070.385.152 parametros totales, orientado a tareas de ciberseguridad, generacion de codigo, razonamiento agentico y procesamiento multimodal (vision). El modelo base esta etiquetado con los descriptores "sovereign-ai", "cybersecurity", "coding" y "agentic", lo que indica un enfoque hacia aplicaciones de seguridad y automatizacion de tareas tecnicas.
 
-A pesar del nombre "8.0", el modelo es muy pequeno: 318.256.128 parametros totales (aproximadamente 318 millones), segun los datos de safetensors. Esto lo situa en la categoria de modelos ligeros, aptos para ejecucion en CPU y en GPUs de consumo con muy poca VRAM. El repositorio GGUF ocupa 0,6 GB, lo que es coherente con un modelo de este tamano y con las cuantizaciones incluidas.
+La relevancia de esta ficha radica en que el repositorio ofrece una amplia gama de cuantizaciones estaticas (desde Q2_K hasta Q8_0, ademas de variantes IQ4_XS) que permiten desplegar el modelo en hardware con recursos limitados, algo especialmente util dado el tamano del modelo original en bf16. El repositorio tiene 190,5 GB de tamano total y acumula 2140 descargas en el momento de la consulta.
 
-La relevancia de este repositorio es practica: ofrece el modelo base en multiples niveles de cuantizacion (desde Q2_K hasta F16, incluyendo IQ4_XS) para facilitar su despliegue en entornos con recursos limitados. Sin embargo, la ausencia de documentacion sobre el modelo original limita seriamente cualquier evaluacion rigurosa de sus capacidades, calidad o idoneidad para produccion.
+Cabe senalar que la model card del cuantizador es escasa en cuanto a detalles tecnicos sobre el entrenamiento, los datos utilizados o los benchmarks. La informacion disponible se limita a los metadatos del repositorio y a la lista de cuantizaciones proporcionadas, por lo que muchos parametros tecnicos se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 318.256.128 (aprox. 318 M) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base se distribuye en safetensors |
+| Arquitectura | Mixture of Experts (MoE), segun etiqueta del repositorio; detalles de capas no disponibles |
+| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (etiqueta "long-context" en el repositorio) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Jah-8.0 (RMDWLLC). Los metadatos del repositorio GGUF solo indican que la conversion se realizo con `convert_type: hf` y `quantize_version: 2`, lo que sugiere que el modelo original esta en formato Hugging Face Transformers y fue convertido con el flujo estandar de llama.cpp. No hay datos sobre tipo de transformer, atencion, capas, dimensiones ocultas ni vocabulario.
+La arquitectura es de tipo Mixture of Experts (MoE), segun las etiquetas del repositorio. El modelo base RMDWLLC/Jah-8.0 se distribuye en bf16 y el cuantizador ha generado versiones GGUF con cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se dispone de informacion sobre el numero de expertos, el numero de parametros activos por token, la profundidad de la red ni el mecanismo de enrutamiento.
 
-Tampoco se dispone de informacion sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO o tecnicas de alineacion. Cualquier afirmacion al respecto seria especulativa y no se incluye.
+En cuanto al entrenamiento, no se han publicado en la informacion disponible datos sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Las etiquetas del repositorio indican capacidades de vision, tool-calling y contexto largo, lo que sugiere un entrenamiento multimodal y con soporte de llamadas a herramientas, pero no se detalla la metodologia. Tampoco se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente capaz de generar texto autoregresivo, aunque no hay evaluacion publica disponible.
-- Razonamiento, codigo y matematicas: no disponible; no hay evidencia publicada de rendimiento en estas tareas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el repositorio no incluye proyector multimodal (`skip_mmproj` vacio, sin indicios de vision).
+- Generacion de texto conversacional (etiqueta "conversational" en el repositorio).
+- Razonamiento y generacion de codigo (etiquetas "coding" y "agentic").
+- Capacidades de ciberseguridad (etiqueta "cybersecurity").
+- Vision multimodal: el repositorio incluye archivos mmproj (mmproj-Q8_0 y mmproj-f16) que actuan como suplemento multimodal.
+- Soporte de tool calling / function calling (etiqueta "tool-calling").
+- Contexto largo (etiqueta "long-context"); longitud exacta no disponible.
+- Capacidades agenticas y razonamiento multi-paso (etiqueta "agentic").
+- Idiomas: ingles principalmente; no se detallan otros idiomas.
 
 ## Casos de uso
 
-- Pruebas de integracion con llama.cpp: dado su tamano reducido (318 M parametros) y las cuantizaciones disponibles, sirve para validar pipelines de inferencia local, carga de GGUF y benchmarking de throughput en hardware modesto.
-- Experimentacion educativa: util para estudiar el efecto de distintas cuantizaciones (Q2_K frente a Q8_0) sobre la perplejidad y la calidad de salida en un modelo pequeno.
-- Prototipado rapido en CPU: al caber holgadamente en RAM, permite iterar en entornos sin GPU, aunque la calidad de las respuestas no esta documentada.
-- Despliegue en dispositivos de borde: su huella de memoria (menos de 1 GB en cuantizaciones bajas) lo hace candidato para pruebas en Raspberry Pi o moviles con llama.cpp, siempre que la calidad sea suficiente para la tarea.
-- Generacion de texto de bajo coste: para tareas simples de completado o clasificacion ligera, si se valida previamente su calidad.
-- Base para fine-tuning experimental: el modelo base en safetensors podria servir como punto de partida para ajustes, aunque se desconoce su licencia y, por tanto, las restricciones de uso.
+- Analisis de codigo y deteccion de vulnerabilidades: el modelo esta etiquetado como "cybersecurity" y "coding", por lo que puede emplearse para revisar fragmentos de codigo en busca de patrones inseguros, integrarse en pipelines de CI/CD y generar informes de hallazgos. Su naturaleza MoE permite activar solo una parte de los parametros por token, lo que reduce el coste computacional frente a un modelo denso del mismo tamano.
+- Asistente de desarrollo con tool calling: al soportar function calling, puede conectarse a APIs de repositorios, ejecutar consultas a bases de datos o invocar herramientas de linting y testing dentro de un flujo agentico.
+- Automatizacion de tareas agenticas multi-paso: la etiqueta "agentic" sugiere capacidad para descomponer tareas complejas en subtareas, lo que resulta util en orquestacion de workflows tecnicos y en agentes autonomos de resolucion de incidencias.
+- Procesamiento de documentos con vision: gracias a los archivos mmproj, el modelo puede recibir imagenes junto con texto, lo que permite extraer informacion de capturas de pantalla, diagramas de arquitectura o documentacion escaneada en entornos de ingenieria.
+- Atencion al cliente tecnica especializada: con contexto largo y capacidad conversacional, puede gestionar conversaciones multi-turno sobre incidencias de seguridad o configuracion de sistemas, manteniendo el hilo de la conversacion durante sesiones extensas.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_S (16,2 GB) y Q4_K_M (17,6 GB) permiten ejecutar el modelo en estaciones de trabajo con GPUs de consumo alto o en servidores con VRAM moderada, algo inviable con el modelo en bf16.
+- Generacion de codigo en produccion: puede integrarse en pipelines de generacion y revision de codigo, con la ventaja de que las cuantizaciones Q4 y Q5 ofrecen un equilibrio entre calidad y velocidad segun las notas del cuantizador.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +54,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,2 GB en Q2_K, 0,3-0,4 GB en Q4_K_M y 0,6-0,7 GB en F16 (estimacion a partir del tamano del repo y del numero de parametros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU.
-- GPU de consumo: cabe en practicamente cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas.
+- VRAM estimada para inferencia segun cuantizacion (tamano de archivo como referencia minima, mas overhead de contexto y cache KV):
+  - Q2_K: 11,0 GB
+  - Q3_K_S: 12,7 GB
+  - Q3_K_M: 13,8 GB
+  - Q3_K_L: 14,3 GB
+  - IQ4_XS: 14,9 GB
+  - Q4_K_S: 16,2 GB
+  - Q4_K_M: 17,6 GB
+  - Q5_K_S: 18,7 GB
+  - Q5_K_M: 20,0 GB
+  - Q6_K: 23,6 GB
+  - Q8_0: 27,9 GB
+  - mmproj-Q8_0: 0,4 GB (suplemento multimodal)
+  - mmproj-f16: 0,7 GB (suplemento multimodal)
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, las cuantizaciones Q4_K_S y Q4_K_M (16-18 GB) podrian caber en GPUs de consumo con 24 GB de VRAM (por ejemplo, RTX 3090 o RTX 4090), y las cuantizaciones Q2_K y Q3_K en GPUs de 12-16 GB, aunque esto es una estimacion basada en el tamano de archivo y no en datos oficiales.
+- Despliegue: formato GGUF compatible con llama.cpp, Ollama y otros runners que soportan GGUF; el repositorio tambien es compatible con endpoints (etiqueta "endpoints_compatible"). Para el modelo base en safetensors se requeriria un framework como transformers o vLLM, pero no se detalla en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente sobre el modelo base (licencia, contexto, calidad) para establecer una comparativa fiable con alternativas de la misma categoria. Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Jah-8.0-GGUF | 318 M | no disponible | no disponible | GGUF |
-| Alternativas de ~300 M | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion suficiente sobre modelos comparables de la misma categoria (MoE de ~26B orientado a ciberseguridad y codigo) en la informacion proporcionada. Los datos de parametros activos, contexto y benchmarks del modelo base no estan publicados en la model card, lo que impide establecer una comparacion rigurosa. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card en el modelo base: no se conocen proposito, datos de entrenamiento ni evaluacion, lo que impide garantizar su comportamiento.
-- Licencia no disponible: no puede confirmarse si el uso comercial esta permitido; tratarlo como no apto para produccion hasta verificar la licencia del modelo original (RMDWLLC/Jah-8.0).
-- Riesgo elevado de alucinacion: los modelos de ~300 M parametros suelen tener una capacidad limitada de facto y de coherencia en contextos largos; sin evaluacion, el riesgo es mayor.
-- Sesgos desconocidos: al no documentarse el dataset, no pueden identificarse sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: no hay garantia de soporte multilingue ni de calidad en castellano.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Repositorio con 0 descargas y 0 likes: sin senales de validacion por parte de la comunidad; conviene tratar el modelo como experimental.
-- El nombre "8.0" puede inducir a error: no corresponde a 8 mil millones de parametros, sino a ~318 M, lo que puede confundir en busquedas y comparativas.
+- La model card del cuantizador no incluye informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad, por lo que no es posible valorar sesgos conocidos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- El modelo esta etiquetado para ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La longitud de contexto no esta especificada, aunque la etiqueta "long-context" sugiere una ventana amplia; sin el dato exacto no se puede planificar su uso en produccion con documentos extensos.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de un modelo base de terceros, conviene verificar la licencia y condiciones del modelo original RMDWLLC/Jah-8.0.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar la calidad; el propio cuantizador marca Q3_K_M como "lower quality" y recomienda Q4_K_S y Q4_K_M como opciones rapidas.
+- No se dispone de informacion sobre el numero de parametros activos, lo que impide estimar con precision el coste computacional real por token.
+- El repositorio tiene 190,5 GB de tamano total; la descarga completa de todas las cuantizaciones requiere un almacenamiento considerable.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Jah-8.0-GGUF
+- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/Jah-8.0-GGUF
 - Modelo base: https://huggingface.co/RMDWLLC/Jah-8.0
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Herramienta de conversion y runtime: https://github.com/ggerganov/llama.cpp
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Jah-8.0-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Jah-8.0-GGUF
+- Solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Empresa del cuantizador: https://www.nethype.de/

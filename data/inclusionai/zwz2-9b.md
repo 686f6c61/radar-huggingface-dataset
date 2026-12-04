@@ -2,99 +2,101 @@
 
 ## Resumen
 
-ZwZ2-9B es un modelo de lenguaje y visión (image-text-to-text) desarrollado por inclusionAI, construido mediante fine-tuning del modelo base Qwen3.5-9B. Forma parte de la familia Zooming-without-Zooming-v2 (ZwZ2), cuyo objetivo es que el modelo aprenda a conectar evidencia visual entre distintas regiones de una imagen mediante comparación, agregación, emparejamiento y razonamiento multi-paso, sin necesidad de herramientas de zoom en inferencia. El modelo cuenta con 9.409.813.744 parámetros totales y se distribuye en formato safetensors bajo licencia no especificada en la información disponible.
+ZwZ2-9B es un modelo de lenguaje y vision (image-text-to-text) desarrollado por inclusionAI, construido mediante ajuste fino del modelo base Qwen3.5-9B. Forma parte de la familia Zooming-without-Zooming-v2 (ZwZ2), cuyo objetivo es que el modelo aprenda a conectar evidencia visual entre distintas regiones de una imagen mediante comparacion, agregacion, emparejamiento y razonamiento en varios pasos. La innovacion clave es que el entrenamiento se realiza con imagenes completas, de modo que en inferencia no se requieren herramientas de zoom ni recortes adicionales.
 
-La propuesta técnica central es el método EvidenceConnect, que genera preguntas verificadas multi-región a partir de imágenes SA-1B y entrena el modelo con GRPO (Group Relative Policy Optimization) sin una etapa previa de supervised fine-tuning. Según la model card, el modelo mejora sobre su base en los 25 benchmarks evaluados en seis dominios, elevando la precisión global de 51,63 a 56,59 (+4,96 puntos). Es relevante ahora porque aborda el razonamiento visual de grano fino y la comprensión de contexto largo multimodal sin depender de pipelines de zoom externos, lo que simplifica el despliegue en producción.
+El modelo cuenta con 9.409.813.744 parametros y se distribuye en formato safetensors con un repositorio de 18,8 GB. Esta disponible en tres tamanos dentro de la familia (4B, 9B y 27B) y se entrena exclusivamente con aprendizaje por refuerzo (GRPO) sobre el dataset ZwZ2-RL-VQA, sin una etapa previa de ajuste supervisado. Segun la model card, mejora a su modelo base en los 25 benchmarks evaluados, elevando la precision global del 51,63 al 56,59 (+4,96 puntos).
 
-El modelo está orientado a tareas de percepción visual fina, razonamiento espacial, comprensión de contexto largo y agentes multimodales. Su pipeline declarado es image-text-to-text y su idioma soportado según los metadatos es únicamente inglés.
+Su relevancia actual radica en que aborda el razonamiento visual de grano fino y la percepcion multimodal generalizable sin depender de mecanismos externos de zoom, lo que simplifica el despliegue en produccion. El modelo esta orientado principalmente al idioma ingles y su licencia no aparece especificada en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen3.5-9B (clase Qwen3_5ForConditionalGeneration) |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration), vision-language |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; se asume bfloat16 en el ejemplo de inferencia) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | en |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-ZwZ2-9B se construye sobre Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. La innovación principal no reside en la arquitectura del backbone, sino en el procedimiento de entrenamiento: el método EvidenceConnect genera preguntas multi-región verificadas a partir de imágenes SA-1B. El proceso agrupa entre 3 y 7 regiones relacionadas, genera preguntas usando vistas ampliadas privilegiadas (privileged zoomed views), valida las respuestas mediante acuerdo entre modelos y pruebas de eliminación de una región (drop-one region tests), y convierte las preguntas verificadas en tareas de cuatro opciones.
+ZwZ2-9B se basa en la arquitectura Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. La clase de inferencia es `Qwen3_5ForConditionalGeneration`, comun a los tres tamanos de la familia, incluido el modelo basado en Qwen3.6-27B. El modelo incorpora un procesador (`AutoProcessor`) y una plantilla de chat propia (`chat_template.jinja`) que solicita la respuesta final dentro de etiquetas answer, con soporte de modo thinking y no-thinking.
 
-El entrenamiento se realiza con GRPO, sin una etapa adicional de supervised fine-tuning. Los tres tamaños de la familia utilizan aproximadamente 20.000 ejemplos de entrenamiento. Durante la política de entrenamiento, el modelo ve imágenes completas con contornos de región coloreados; los recortes privilegiados solo se emplean para la construcción del dataset. En inferencia no se requieren herramientas de zoom, lo que constituye la principal ventaja operativa del enfoque. El dataset de entrenamiento se publica como inclusionAI/ZwZ2-RL-VQA.
+El entrenamiento se apoya en el pipeline EvidenceConnect, que construye preguntas verificadas multi-region a partir de imagenes de SA-1B. El proceso agrupa entre 3 y 7 regiones relacionadas, genera preguntas usando vistas ampliadas privilegiadas, verifica las respuestas mediante acuerdo entre modelos y pruebas de eliminacion de regiones (drop-one region), y convierte las preguntas verificadas en tareas de cuatro opciones. El ajuste se realiza con GRPO sin etapa adicional de ajuste supervisado, usando aproximadamente 20.000 ejemplos de entrenamiento por cada tamano de modelo. La politica ve imagenes completas con contornos de region coloreados; los recortes privilegiados solo se emplean para construir los datos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal a partir de imágenes y texto.
-- Razonamiento visual multi-paso: comparación, agregación y emparejamiento de evidencia entre regiones de una imagen.
-- Percepción visual de grano fino (fine-grained perception) sin herramientas de zoom externas.
-- Razonamiento espacial y comprensión de contexto largo multimodal.
-- Capacidades de agente multimodal y razonamiento multi-paso.
-- Modo thinking y non-thinking: el chat template permite `enable_thinking=False`; las respuestas finales se encapsulan en `<answer>...</answer>`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Generacion de texto y razonamiento multimodal a partir de imagenes y prompts de texto.
+- Razonamiento visual multi-paso: comparacion, agregacion, emparejamiento y conexion de evidencia entre regiones de una imagen.
+- Percepcion de grano fino y razonamiento espacial.
+- Comprension de contexto largo multimodal (evaluado en MMLongBench, incluyendo V-RAG, Image MM-NIAH y VH-Multi).
+- Funcionamiento como agente multimodal en tareas de varios pasos.
+- Razonamiento visual general y respuesta a preguntas visuales (VQA) en formato de opcion multiple.
+- Modo thinking y modo no-thinking configurables mediante la plantilla de chat.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Inspección visual de documentos técnicos: el modelo puede comparar regiones de un plano o esquema y responder preguntas que requieren cruzar información entre distintas zonas de la imagen, gracias a su entrenamiento en conexión de evidencia multi-región.
-- Análisis de imágenes satelitales o aéreas: adecuado para tareas de emparejamiento y agregación de evidencia entre regiones, dado que el dataset de entrenamiento se construyó sobre SA-1B.
-- Verificación visual en control de calidad industrial: comparación de detalles entre zonas de una fotografía de producto para detectar discrepancias, sin necesidad de recortes manuales ni pipelines de zoom.
-- Asistentes de accesibilidad: descripción y razonamiento sobre imágenes que requieren relacionar objetos y regiones, con respuestas estructuradas en el bloque `<answer>`.
-- Razonamiento espacial en robótica o navegación asistida: interpretación de escenas y relaciones espaciales entre elementos, aprovechando las capacidades de razonamiento espacial reportadas.
-- Agentes multimodales de documentación: integración en flujos que requieren razonamiento multi-paso sobre capturas de pantalla o figuras, con modo non-thinking para respuestas directas.
-- Evaluación comparativa de modelos visuales: uso como referencia en investigación sobre razonamiento visual y RL, dado que el dataset y el método están publicados.
+- Analisis de documentos e imagenes tecnicas: el modelo puede comparar y relacionar regiones de un plano, diagrama o captura para responder preguntas concretas, sin necesidad de recortes ni herramientas de zoom externas.
+- Inspeccion visual de calidad: en entornos industriales o de fabricacion, se puede usar para detectar discrepancias entre regiones de una imagen (por ejemplo, comparar etiquetas, componentes o patrones) aprovechando su capacidad de emparejamiento y agregacion de evidencia.
+- Asistencia en diagnostico por imagen: como apoyo a la revision de imagenes medicas o tecnicas donde se requiere razonamiento espacial y comparacion entre zonas, siempre con supervision humana.
+- Agentes multimodales: integrado en pipelines de agentes que necesitan interpretar imagenes y razonar en varios pasos sobre la evidencia visual antes de emitir una respuesta o accion.
+- Respuesta a preguntas visuales en catalogo o inventario: identificar y comparar productos, ubicaciones o elementos dentro de una imagen completa, adecuado por su entrenamiento en tareas de opcion multiple sobre regiones.
+- Analisis de imagenes de satelite o aereas: el modelo se entreno con imagenes de SA-1B, por lo que es adecuado para tareas de percepcion sobre escenas complejas con multiples regiones de interes.
+- Evaluacion de contenido visual en moderacion o verificacion: comparar regiones de una imagen para detectar incoherencias o elementos fuera de lugar, apoyandose en el razonamiento multi-region.
 
 ## Benchmarks y rendimiento
 
-Según la model card, el modelo se evalúa en 25 benchmarks en seis dominios y mejora sobre su modelo base en todos ellos. La precisión global pasa de 51,63 a 56,59 (+4,96 puntos). La información proporcionada no incluye los valores desglosados por benchmark, únicamente la cifra agregada y la referencia a figuras en el repositorio. No se han publicado en la información disponible los resultados numéricos individuales de benchmarks como MMLU, HumanEval o GSM8K.
+Segun la model card, el modelo se evaluo en 25 benchmarks distribuidos en seis dominios, mejorando en todos ellos respecto a su modelo base. La precision global paso de 51,63 a 56,59 (+4,96 puntos). Los resultados completos se presentan en las figuras del repositorio (`assets/zwz2_9b_results.png`) y en la Tabla 1 del paper. En la informacion proporcionada no se incluyen los valores numericos desglosados por benchmark, por lo que no se reproducen cifras concretas por prueba.
 
-| Métrica | ZwZ2-9B | Qwen3.5-9B (base) | Delta |
+| Metrica | Base (Qwen3.5-9B) | ZwZ2-9B | Diferencia |
 |---|---|---|---|
-| Precisión global (25 benchmarks, 6 dominios) | 56,59 | 51,63 | +4,96 |
+| Precision global (25 benchmarks, 6 dominios) | 51,63 | 56,59 | +4,96 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 19 GB solo para pesos (9,41 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; se recomienda al menos 24 GB para imágenes y contextos moderados.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S para despliegue en producción; RTX 4090 (24 GB) para inferencia en bfloat16 con imágenes de resolución moderada.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bfloat16; en GPUs con menos VRAM sería necesaria cuantización, para la cual no se especifican formatos en la información disponible.
-- Opciones de despliegue: transformers 5.13.1 con `Qwen3_5ForConditionalGeneration` y `AutoProcessor`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 19 GB solo para los pesos (9,41 mil millones de parametros), mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para comodidad.
+- GPU recomendadas: A100 (40/80 GB), H100, o GPUs consumer de gama alta con 24 GB o mas (por ejemplo, RTX 4090) para bfloat16.
+- Cabe en GPU consumer: si, en tarjetas con 24 GB o mas en bfloat16; con cuantizacion de 8 o 4 bits cabria en GPUs de 12-16 GB, aunque los tipos de cuantizacion no estan documentados en la informacion disponible.
+- Opciones de despliegue: transformers 5.13.1 con accelerate y device_map="auto"; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZwZ2-9B | 9,41 B | no disponible | no disponible | Hugging Face (inclusionAI) | Base Qwen3.5-9B, RL con GRPO, +4,96 pts sobre base |
-| ZwZ2-4B | no disponible | no disponible | no disponible | Hugging Face (inclusionAI) | Base Qwen3.5-4B, misma familia |
-| ZwZ2-27B | no disponible | no disponible | no disponible | Hugging Face (inclusionAI) | Base Qwen3.6-27B, misma familia |
-| Qwen3.5-9B | 9 B (aprox.) | no disponible | no disponible | Hugging Face (Qwen) | Modelo base; precisión global 51,63 en la evaluación de ZwZ2 |
+| ZwZ2-9B | 9,41 B | no disponible | Vision-language con razonamiento multi-region (GRPO) | no disponible | Hugging Face (inclusionAI) |
+| ZwZ2-4B | no disponible | no disponible | Misma familia, base Qwen3.5-4B | no disponible | Hugging Face (inclusionAI) |
+| ZwZ2-27B | no disponible | no disponible | Misma familia, base Qwen3.6-27B | no disponible | Hugging Face (inclusionAI) |
+| Qwen3.5-9B (base) | 9 B (aprox.) | no disponible | Vision-language general | no disponible | Hugging Face (Qwen) |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con modelos de otras familias en parámetros, contexto o rendimiento detallado.
+La comparativa con modelos de otros desarrolladores de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede alucinar detalles, leer mal texto y cometer errores de conteo o espaciales, según advierte la propia model card.
-- El rendimiento depende de la resolución de imagen, la longitud de contexto y el formato del prompt.
-- Idioma limitado al inglés según los metadatos; no se garantiza calidad en castellano u otros idiomas.
-- La licencia no está disponible en la información proporcionada; es necesario consultar la licencia de los pesos publicados y la licencia del backbone Qwen3.5-9B antes de uso comercial.
-- El chat template impone respuestas dentro de `<answer>...</answer>`; un mensaje de sistema personalizado puede reemplazar esa instrucción por defecto, lo que requiere validación en producción.
-- No se documentan capacidades de tool calling ni function calling; no asumir su disponibilidad.
-- El entrenamiento se realizó con aproximadamente 20.000 ejemplos, un volumen reducido que puede limitar la generalización fuera de los dominios cubiertos.
-- No se especifican longitudes de contexto máximas ni formatos de cuantización oficiales, lo que complica la planificación de despliegues con recursos limitados.
+- El modelo puede alucinar detalles visuales y generar descripciones o respuestas no sustentadas en la imagen.
+- Puede leer mal texto presente en las imagenes (OCR imperfecto).
+- Comete errores de conteo y de razonamiento espacial.
+- El rendimiento depende de la resolucion de la imagen, la longitud del contexto y el formato del prompt.
+- El soporte de idiomas se limita al ingles segun los metadatos; el rendimiento en castellano no esta garantizado.
+- La licencia no esta especificada en la informacion disponible; es necesario consultar la licencia de los pesos liberados y la licencia del modelo base (Qwen3.5-9B) antes de un uso comercial.
+- Requiere transformers 5.13.1 y el uso de la plantilla de chat publicada; un mensaje de sistema personalizado sustituye la instruccion por defecto de responder dentro de etiquetas answer.
+- No se documentan tipos de cuantizacion ni soporte en motores de inferencia de alto rendimiento, lo que puede limitar el despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inclusionAI/ZwZ2-9B
+- Paper (ZwZ2): https://arxiv.org/pdf/2610.37037
+- Version HTML del paper: https://arxiv.org/html/2610.37037v1
+- Repositorio del proyecto: https://github.com/inclusionAI/Zooming-without-Zooming-v2
+- Coleccion en Hugging Face: https://huggingface.co/collections/inclusionAI/zooming-without-zooming-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/inclusionAI/ZwZ2-RL-VQA
-- Paper (arXiv 2610.37037): https://arxiv.org/pdf/2610.37037
-- Proyecto en GitHub: https://github.com/inclusionAI/Zooming-without-Zooming-v2
-- Colección Hugging Face: https://huggingface.co/collections/inclusionAI/zooming-without-zooming-v2
 - Modelo ZwZ2-4B: https://huggingface.co/inclusionAI/ZwZ2-4B
 - Modelo ZwZ2-27B: https://huggingface.co/inclusionAI/ZwZ2-27B
-- Paper primera generación ZwZ (arXiv 2602.11858): https://huggingface.co/papers/2602.11858
-- Colección primera generación: https://huggingface.co/collections/inclusionAI/zooming-without-zooming
-- Código primera generación: https://github.com/inclusionAI/Zooming-without-Zooming
+- Paper de primera generacion (ZwZ): https://huggingface.co/papers/2602.11858
+- Coleccion de primera generacion: https://huggingface.co/collections/inclusionAI/zooming-without-zooming
+- Codigo de primera generacion: https://github.com/inclusionAI/Zooming-without-Zooming

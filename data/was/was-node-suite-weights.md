@@ -2,53 +2,54 @@
 
 ## Resumen
 
-WAS Node Suite weights es un repositorio de pesos alojado en Hugging Face por el autor WAS (WASasquatch), creador del conjunto de nodos personalizados WAS Node Suite para ComfyUI. No se trata de un modelo entrenado por el autor, sino de una coleccion centralizada de checkpoints de terceros que los nodos de la suite necesitan para funcionar: denoising, mejora de escenas con poca luz, reconstruccion HDR, eliminacion de fondo, flujo optico y modelos de difusion para generacion y edicion de video e imagen. El objetivo declarado es evitar que un nodo deje de funcionar cuando una copia alojada por un tercero se mueve o se elimina.
+WAS Node Suite weights no es un modelo entrenado, sino un repositorio de agregación de pesos que la extensión [WAS Node Suite](https://github.com/WASasquatch/was-node-suite-comfyui) para ComfyUI descarga y utiliza. Su función es evitar que los nodos de la extensión se rompan cuando una copia de terceros de un checkpoint se mueve o se elimina: todos los ficheros necesarios quedan alojados en un único repositorio de 247 GB, con licencia por fichero según la obra original de la que procede cada uno.
 
-El repositorio agrupa familias muy distintas: desde pequenos modelos de restauracion (SCUNet, NAFNet, HVI-CIDNet, Retinexformer, DarkIR, HDRCNN, BiRefNet, BEN2, FlowSeek) hasta pesos cuantizados de modelos generativos de gran tamano como Kandinsky 6 (video con audio y superresolucion de video), BluePixel-Turbo 4K (edicion de imagen) y Gemma 4 12B instruct con sus torres de vision y audio. Algunos archivos son copias byte a byte de los originales, otros se han convertido a safetensors y los pesos bajo `models/` son conversiones y cuantizaciones propias para ComfyUI.
+El contenido abarca familias muy distintas: denoisedores SCUNet y NAFNet, mejoradores de baja luminosidad HVI-CIDNet, Retinexformer y DarkIR, reconstrucción HDR con HDRCNN, segmentación y eliminación de fondo con BiRefNet y BEN2, flujo óptico con FlowSeek, y conversiones y cuantizaciones de modelos generativos de gran tamaño como Kandinsky 6 (vídeo con audio y superresolución), BluePixel-Turbo 4K (edición de imagen), Gemma 4 12B instruct (con torres de visión y audio) y puentes de codificadores de texto para MiniMax H3 y MOSS-Image.
 
-La relevancia del repositorio es practica: actua como espejo de dependencias para un ecosistema de nodos de ComfyUI orientado a postprocesado y restauracion de imagen y video. El tamano total del repositorio es de 246,7 GB y cada archivo conserva la licencia de su obra de origen, con restricciones notables: el VAE de audio de Kandinsky 6 y los transformers de BluePixel son solo para uso no comercial.
+Es relevante para quien despliegue pipelines de ComfyUI en producción o en entornos reproducibles: centraliza dependencias binarias dispersas y ofrece variantes cuantizadas (int8 ConvRot, W6A8, W4A8) pensadas para reducir requisitos de VRAM. No aporta ninguna innovación arquitectónica propia ni resultados de benchmarks; su valor es operativo y de empaquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio heterogeneo: CNN de restauracion, transformers de difusion, VLM con torres de vision y audio) |
-| Parametros totales | No disponible (depende del archivo; el mayor referenciado es Gemma 4 12B instruct) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 ConvRot, W6A8, W4A8, bf16 (en `models/`); fp32/fp16 en los checkpoints de restauracion |
-| Idiomas soportados | No disponible |
-| Licencia | Por archivo (`license: other`, `license_name: per-file`); mayoritariamente MIT, Apache-2.0, BSD-3-Clause; Kandinsky 6 audio VAE y BluePixel solo uso no comercial |
+| Arquitectura | Agregación heterogénea: CNN (SCUNet, NAFNet, HDRCNN, Retinexformer, DarkIR), transformers de difusión (Kandinsky 6, BluePixel-Turbo), transformers de segmentación (BiRefNet, BEN2), redes de flujo óptico (FlowSeek), LLM multimodal (Gemma 4 12B) |
+| Parametros totales | no disponible (varía por fichero; Gemma 4 12B = 12 000 M, resto no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (Gemma 4 12B incluido, contexto no especificado en la información disponible) |
+| Tipos de cuantizacion | int8 ConvRot, W6A8, W4A8, bf16 (según familia); ficheros originales en .pth/.pt y conversiones a safetensors |
+| Idiomas soportados | no disponible |
+| Licencia | per-file: Apache-2.0, MIT, BSD-3-Clause, otras; Kandinsky 6 audio VAE y transformers BluePixel solo uso no comercial; puente MiniMax H3 sujeto a términos territoriales de MiniMax H3 |
 | Formato de pesos | safetensors, .pth, .pt |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: agrega pesos de trabajos upstream y, en la carpeta `models/`, publica conversiones y cuantizaciones para que ComfyUI pueda cargarlos de forma nativa. Los modelos de restauracion y vision por computador son en su mayoria redes convolucionales o hibridas especializadas: SCUNet y NAFNet para denoising, HVI-CIDNet, Retinexformer y DarkIR para mejora en condiciones de poca luz, HDRCNN para reconstruccion de alto rango dinamico, BiRefNet y BEN2 para segmentacion y eliminacion de fondo, y FlowSeek para flujo optico (que incorpora los pesos de Depth Anything V2 Small para leer profundidad).
+El repositorio no entrena ningún modelo. Cada fichero es o bien un checkpoint upstream copiado byte a byte, o bien una conversión a safetensors, o bien una conversión/cuantización realizada por el proyecto para su uso nativo en ComfyUI. La estructura se organiza en carpetas que replican el árbol `models/` de ComfyUI: `denoise/`, `low_light/`, `hdr/`, `birefnet/`, `ben2/`, `optical_flow/`, y bajo `models/` las familias `kandinsky6/`, `bluepixel/`, `gemma4/` y `encoder_bridges/`.
 
-Las familias generativas bajo `models/` son transformers de difusion convertidos a formatos cuantizados propios de ComfyUI: Kandinsky 6 (video con sonido, con transformers int8 ConvRot y W6A8, text encoders y VAE de audio; y superresolucion de video con int8 ConvRot, W6A8 y W4A8, K-VAE y upscalers latentes x2 y x4), BluePixel-Turbo 4K (edicion de imagen en bf16, int8 ConvRot, W6A8 y W4A8, con autoencoder DC-AE) y Gemma 4 12B instruct en int8 ConvRot con torres de vision y audio. No se dispone de informacion sobre volumen de tokens, composicion de datasets ni procesos de RLHF/DPO para ninguno de ellos en la informacion proporcionada.
+Las conversiones a safetensors afectan a HDRCNN y a los checkpoints de FlowSeek (con todos los tensores sin cambios, incluyendo los pesos de Depth Anything V2 Small que FlowSeek usa para leer profundidad). Las cuantizaciones se aplican a los transformers de Kandinsky 6 y BluePixel-Turbo, con variantes int8 ConvRot, W6A8 y W4A8, además de bf16 en el caso de BluePixel. Los ficheros fuera de `models/` se descargan automáticamente la primera vez que un nodo los necesita si se activa `features.network: true` en `config.yaml`; las carpetas bajo `models/` deben descargarse y colocarse a mano en la ruta correspondiente de `ComfyUI/models`.
 
 ## Capacidades
 
-- Denoising de imagen en color real con SCUNet y NAFNet (dos anchos: width32 y width64).
-- Mejora de imagenes con poca luz mediante HVI-CIDNet (cuatro variantes: generalizacion, SICE, Sony total dark y FiveK), Retinexformer (ocho variantes: NTIRE, LOL v1, LOL v2 real y sintetica, FiveK, SID, SMID, SDSD indoor y outdoor) y DarkIR.
-- Reconstruccion HDR con HDRCNN.
-- Eliminacion de fondo y segmentacion con BiRefNet (diez variantes: General, General-HR, General-dynamic, General-reso_512, DIS, DIS-TR_TEs, COD, HRSOD, Matting-HR, Portrait) y BEN2 base.
-- Estimacion de flujo optico con FlowSeek (checkpoints `t_ct` y `t_tskh`), con lectura de profundidad mediante Depth Anything V2 Small.
-- Generacion de video con audio mediante Kandinsky 6 y superresolucion de video x2 y x4.
-- Edicion de imagen 4K con BluePixel-Turbo.
-- Razonamiento multimodal texto, vision y audio con Gemma 4 12B instruct.
-- Integracion nativa con ComfyUI: carga de difusion, cargadores especificos de Kandinsky 6 y BluePixel, y carga de modelos de lenguaje.
-- Descarga automatica de dependencias con `features.network: true` en `config.yaml`.
+- Eliminación de ruido de imagen con SCUNet (modelo color real PSNR) y NAFNet en anchos 32 y 64, este último entrenado sobre SIDD.
+- Mejora de imágenes en condiciones de baja luminosidad con HVI-CIDNet (cuatro variantes: generalización, SICE, Sony total dark, FiveK), Retinexformer (ocho checkpoints: NTIRE, LOL v1, LOL v2 real, LOL v2 sintético, FiveK, SID, SMID, SDSD indoor y outdoor) y DarkIR-M.
+- Reconstrucción HDR a partir de exposiciones múltiples con HDRCNN, convertido a safetensors para inferencia nativa en ComfyUI.
+- Eliminación de fondo y segmentación con BiRefNet en diez variantes (General, General-HR, General-dynamic, General-reso_512, DIS, DIS-TR_TEs, COD, HRSOD, Matting-HR, Portrait) y BEN2 base.
+- Estimación de flujo óptico con FlowSeek en dos checkpoints (T_CT y T_TartanCT_TSKH), con lectura de profundidad mediante Depth Anything V2 Small.
+- Generación de vídeo con audio mediante Kandinsky 6, incluyendo superresolución de vídeo con upscalers latentes x2 y x4 y VAE específica (K-VAE).
+- Edición de imagen a 4K con BluePixel-Turbo, con autoencoder DC-AE y variantes bf16, int8 ConvRot, W6A8 y W4A8.
+- Instrucción multimodal (texto, visión y audio) con Gemma 4 12B instruct en int8 ConvRot, cargable mediante Language Model Loader.
+- Puentes de codificador de texto: MiniMax H3 desde Qwen3-VL-8B y MOSS-Image desde Qwen3-VL-4B, usables con el nodo Text Encoder Bridge.
 
 ## Casos de uso
 
-- Restauracion de fotografia antigua o degradada: combinar SCUNet o NAFNet para eliminar ruido con HDRCNN para recuperar rango dinamico en un flujo de ComfyUI, sin salir del grafo de nodos.
-- Mejora de video de vigilancia o grabaciones nocturnas: aplicar Retinexformer (variantes SID o SMID) o HVI-CIDNet sobre fotogramas extraidos, y estabilizar el resultado con el flujo optico de FlowSeek para interpolacion o compensacion de movimiento.
-- Postproduccion de video generativo: usar Kandinsky 6 para generar video con pista de audio y su superresolucion x2/x4 para escalar el resultado a resolucion de entrega.
-- Edicion de imagen a 4K en produccion grafica: BluePixel-Turbo permite retoques e instrucciones sobre imagen en alta resolucion con un autoencoder DC-AE, adecuado para pipelines de estudio con GPU de gama alta.
-- Automatizacion de recortes de producto o retrato: BiRefNet Portrait o Matting-HR para matting fino, o BEN2 base para segmentacion general, integrados en un nodo de eliminacion de fondo por lotes.
-- Asistencia multimodal en el propio grafo: Gemma 4 12B con torres de vision y audio permite describir imagenes, transcribir audio o generar instrucciones que alimenten otros nodos del flujo.
-- Reproducibilidad de entornos ComfyUI: fijar este repositorio como fuente unica de pesos evita roturas cuando los repos upstream cambian o desaparecen, algo critico en despliegues de produccion y en CI de flujos de trabajo.
+- Restauración de fotografía en baja luz: cargar `retinexformer-lol-v2-real.pth` o `hvi-cidnet-sony-total-dark.safetensors` en Power Preprocessor para levantar exposición en imágenes de conciertos o nocturnas sin introducir ruido adicional; la variedad de checkpoints permite elegir el dominio más cercano al material.
+- Reconstrucción HDR en pipelines de vídeo o fotografía: usar HDRCNN mediante HDR Reconstruct para fusionar bracketing de exposiciones antes de un etalonaje, con inferencia nativa en ComfyUI al estar en safetensors.
+- Eliminación de fondo en producción gráfica: BiRefNet Portrait o Matting-HR para recortes de personas con detalle fino de pelo, y General-dynamic o General-reso_512 para material de resolución variable; BEN2 base como alternativa ligera.
+- Estabilización y retiming de vídeo: FlowSeek en Video Motion Model Loader para obtener flujo óptico denso entre fotogramas, útil en interpolación, compensación de movimiento o generación de máscaras temporales.
+- Generación de vídeo con audio sincronizado: los transformers de Kandinsky 6 en int8 ConvRot o W6A8 permiten ejecutar el pipeline completo en GPUs con VRAM limitada, y los upscalers latentes x2/x4 elevan la resolución del resultado sin reejecutar el modelo base.
+- Edición de imagen a 4K interactiva: BluePixel-Turbo en W4A8 o int8 ConvRot reduce el coste de memoria del transformer, mientras DC-AE gestiona la codificación a alta resolución; adecuado para herramientas de retoque asistido en ComfyUI.
+- Asistente multimodal local en flujos gráficos: Gemma 4 12B instruct con torres de visión y audio permite describir imágenes o transcribir audio dentro del mismo grafo, sin salir de ComfyUI.
+- Sustitución de codificadores de texto en modelos de difusión: los puentes MiniMax H3 y MOSS-Image permiten reutilizar Qwen3-VL-8B y Qwen3-VL-4B como codificadores, útil para adaptar pipelines existentes a nuevos backbones sin reentrenar.
+- Despliegue reproducible en CI: fijar el repositorio como fuente única de pesos evita fallos por enlaces caídos en imágenes de contenedor o entornos de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -56,33 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende del archivo cargado. Los modelos de restauracion (SCUNet, NAFNet, Retinexformer, BiRefNet) son ligeros y caben en GPU de consumo; los pesos de Kandinsky 6, BluePixel-Turbo 4K y Gemma 4 12B requieren GPU de gama alta o profesional.
-- GPU recomendadas: no disponibles de forma explicita en la informacion proporcionada; por el tamano de los modelos generativos y las cuantizaciones int8/W6A8/W4A8, se orientan a A100, H100 o RTX 4090 en adelante.
-- Cabe en GPU de consumo: si para los modelos de restauracion y segmentacion; no confirmado para las familias generativas de mayor tamano.
-- Opciones de despliegue: ComfyUI (entorno nativo de la suite), con carga mediante Load Diffusion Model, los nodos de Kandinsky 6, BluePixel Model Loader, BluePixel VAE Loader y Language Model Loader. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- El repositorio completo ocupa 247 GB; conviene descargar solo las carpetas necesarias por familia.
+- Denoisedores y mejoradores (SCUNet, NAFNet, Retinexformer, HVI-CIDNet, HDRCNN, DarkIR): modelos CNN de tamaño moderado, ejecutables en GPUs de consumo con 6-12 GB de VRAM según resolución de entrada; no se especifican cifras exactas.
+- BiRefNet y BEN2: segmentación a resolución alta; las variantes HR y Matting-HR requieren más memoria que General-reso_512. VRAM estimada no disponible.
+- FlowSeek: dos checkpoints más Depth Anything V2 Small; VRAM no disponible.
+- Kandinsky 6: las variantes int8 ConvRot, W6A8 y W4A8 están pensadas para reducir el coste frente a bf16; no se publican cifras de VRAM ni de throughput.
+- BluePixel-Turbo 4K: bf16 requiere más memoria que W6A8 y W4A8; el autoencoder DC-AE añade carga adicional a 4K. Cifras no disponibles.
+- Gemma 4 12B instruct en int8 ConvRot: aproximadamente 12 GB solo para pesos, más torres de visión y audio y caché KV; encaja en GPUs de 24 GB (RTX 3090/4090) con margen ajustado, y con holgura en A100 40/80 GB o H100.
+- Opciones de despliegue: ComfyUI es el entorno nativo; los ficheros safetensors y las cuantizaciones W6A8/W4A8 dependen de los nodos propios de WAS Node Suite. Para los LLM y codificadores no se documentan rutas alternativas como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 246,7 GB; la descarga automatica solo trae los archivos fuera de `models/` que cada nodo necesite.
 
 ## Comparativa con modelos similares
 
-| Aspecto | WAS Node Suite weights | Repos individuales upstream (p. ej. ZhengPeng7/BiRefNet, cszn/SCUNet) | Repos de conversion ComfyUI de un solo modelo |
+No existe un equivalente directo: se compara con otras fuentes de pesos para ComfyUI y con los repositorios upstream de cada familia.
+
+| Criterio | WAS Node Suite weights | Repositorios upstream individuales (SCUNet, NAFNet, BiRefNet, Kandinsky 6, etc.) | Hugging Face Hub de ComfyUI / Comfy-Org |
 |---|---|---|---|
-| Proposito | Espejo agregado de dependencias para nodos | Publicacion original de un modelo | Conversion y cuantizacion de un modelo concreto |
-| Cobertura | Multiples familias (restauracion, segmentacion, flujo optico, difusion, VLM) | Una sola familia | Un solo modelo |
-| Licencia | Por archivo, con restricciones no comerciales parciales | La de cada proyecto | Variable |
-| Formato | safetensors, .pth, .pt; int8 ConvRot, W6A8, W4A8, bf16 | Principalmente .pth y safetensors sin cuantizar | safetensors cuantizados |
-| Tamano | 246,7 GB en total | Variable por modelo | Variable por modelo |
-| Disponibilidad | Hugging Face, 1733 descargas, 3 likes | Hugging Face y GitHub | Hugging Face |
+| Función | Agregador con conversiones y cuantizaciones | Pesos originales, uno por proyecto | Pesos oficiales para ComfyUI |
+| Cobertura | Denoise, low-light, HDR, matting, flujo óptico, vídeo, edición 4K, LLM multimodal | Una familia por repositorio | Principalmente difusión y codificadores |
+| Formatos | safetensors, .pth, .pt; int8 ConvRot, W6A8, W4A8, bf16 | Generalmente .pth/.pt originales | safetensors |
+| Licencia | per-file, con restricciones no comerciales en Kandinsky 6 audio VAE y BluePixel | La de cada proyecto | La de cada proyecto |
+| Ventaja | Descarga automática y rutas estables para los nodos | Fidelidad y trazabilidad | Integración con ComfyUI |
+| Inconveniente | 247 GB de repo, licencias heterogéneas, sin benchmarks propios | Enlaces frágiles, sin cuantizaciones | Menor cobertura de restauración y flujo óptico |
 
 ## Limitaciones y advertencias
 
-- No es un modelo unico: no debe evaluarse como tal ni citarse con parametros o contexto unicos; cada archivo tiene su propia naturaleza y licencia.
-- Licencias heterogeneas: aunque la mayoria son MIT, Apache-2.0 o BSD-3-Clause, el VAE de audio de Kandinsky 6 y los transformers de BluePixel son exclusivamente para uso no comercial; verificar archivo por archivo antes de un despliegue comercial.
-- Riesgo de desactualizacion: al ser un espejo, puede quedar por detras de las versiones upstream; conviene comprobar hashes y fechas.
-- Los pesos bajo `models/` son conversiones y cuantizaciones propias (int8 ConvRot, W6A8, W4A8), por lo que puede haber perdida de calidad respecto a los pesos originales en bf16.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad para las familias generativas incluidas.
-- El repositorio no documenta requisitos de hardware ni rendimiento; el dimensionado debe hacerse por modelo.
-- La descarga automatica requiere `features.network: true`; en entornos sin red o con politicas estrictas hay que descargar manualmente y respetar la estructura de carpetas de `ComfyUI/models`.
+- No es un modelo: no debe citarse como tal ni atribuírsele capacidades propias; los méritos corresponden a los proyectos upstream.
+- Licencia heterogénea por fichero. El VAE de audio de Kandinsky 6 y los transformers de BluePixel son solo para uso no comercial; el puente MiniMax H3 arrastra los términos territoriales de MiniMax H3. Verificar cada fichero antes de un despliegue comercial.
+- Tamaño del repositorio (247 GB) y descarga manual obligatoria de las carpetas bajo `models/`; la descarga automática solo cubre las carpetas fuera de `models/`.
+- Las cuantizaciones int8 ConvRot, W6A8 y W4A8 pueden degradar la calidad frente a bf16; no se publican métricas de la pérdida introducida.
+- Riesgo de alucinación en el componente lingüístico (Gemma 4 12B) y de artefactos en los modelos generativos; no hay evaluaciones publicadas en este repositorio.
+- Sesgos: no documentados en la información disponible; dependen de los datos de entrenamiento de cada modelo upstream.
+- Cobertura de idiomas no declarada; el soporte multilingüe real depende de Gemma 4 y de los codificadores Qwen3-VL.
+- Dependencia de la versión de WAS Node Suite y de ComfyUI: los nombres de fichero y las rutas están acoplados a los nodos, por lo que actualizaciones de la extensión pueden exigir cambios.
+- Sin garantías de mantenimiento ni de paridad byte a byte en las conversiones (salvo donde la model card lo afirma explícitamente).
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "asterbraid",
   "url": "https://huggingface.co/asterbraid/jqweave-7b-real",
   "created_at": "2026-12-01T12:26:43.000Z",
-  "updated_at": "2026-12-03T11:51:21.000Z",
+  "updated_at": "2026-12-04T00:06:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

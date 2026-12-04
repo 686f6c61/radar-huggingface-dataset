@@ -5,7 +5,7 @@
   "author": "webbrain-one",
   "url": "https://huggingface.co/webbrain-one/WebBrain-RingLoop-16B-A1.4B-INT3",
   "created_at": "2026-11-29T11:43:01.000Z",
-  "updated_at": "2026-12-03T05:25:57.000Z",
+  "updated_at": "2026-12-04T05:51:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "conversational",
     "custom_code",
     "base_model:webbrain-one/WebBrain-RingLoop-16B-A1.4B",
-    "base_model:finetune:webbrain-one/WebBrain-RingLoop-16B-A1.4B",
+    "base_model:quantized:webbrain-one/WebBrain-RingLoop-16B-A1.4B",
     "license:mit",
     "8-bit",
     "region:us"

@@ -2,93 +2,106 @@
 
 ## Resumen
 
-DaisyRose-27B-Heretic-v2-MTP-i1-GGUF es una cuantización GGUF del modelo DaisyRose-27B-Heretic-v2-MTP, publicada por el usuario mradermacher. El modelo original, desarrollado por kelsey1337, es un transformer de aproximadamente 27.320 millones de parámetros (27,3B) con licencia Apache 2.0, orientado a conversación y con soporte declarado para decodificación especulativa mediante multi-token prediction (MTP). La etiqueta "Heretic" y el tag "abliterated" indican que el modelo ha sido sometido a un proceso de abliteration, es decir, la eliminación o atenuación de las direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo ante ciertas peticiones.
+DaisyRose-27B-Heretic-v2-MTP-i1-GGUF es una cuantización GGUF del modelo DaisyRose-27B-Heretic-v2-MTP, publicada por el cuantizador mradermacher. El modelo original, alojado por kelsey1337, es un modelo de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) derivado de la familia Qwen3.8, etiquetado como "heretic" y "abliterated", lo que indica que ha sido sometido a un proceso de eliminación de rechazos (abliteration) para reducir las negativas del modelo ante ciertas peticiones. La variante MTP hace referencia a multi-token prediction, una técnica de decodificación especulativa que permite generar varios tokens por paso de decodificación.
 
-Este repositorio concreto no contiene los pesos originales en safetensors, sino un conjunto de cuantizaciones GGUF generadas con imatrix (quantización ponderada por importancia) para su uso en llama.cpp y herramientas compatibles. El autor del repo indica que existen cuantizaciones estáticas en un repositorio hermano y que, al tratarse de un modelo de visión, los ficheros mmproj se alojan en el repositorio estático. El repositorio ocupa 40,0 GB y, en el momento de la consulta, no registraba descargas ni likes.
+Esta publicación concreta no contiene los pesos en formato safetensors, sino un conjunto de cuantizaciones GGUF generadas con imatrix (matriz de importancia) para preservar la calidad en tasas de compresión agresivas. El repositorio ocupa 220,5 GB e incluye 23 variantes de cuantización que van desde i1-Q2_K (11,3 GB) hasta i1-Q6_K (22,5 GB), además del fichero imatrix de 0,1 GB. La licencia declarada es Apache 2.0 y el único idioma soportado oficialmente es el inglés.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante abliterated de un modelo de 27B con MTP, una combinación poco común que puede interesar a quienes investigan decodificación especulativa y modelos sin restricciones de rechazo; por otro, sirve como ejemplo de la cadena de publicación típica de mradermacher, que convierte pesos Hugging Face en GGUF listos para inferencia local. Conviene señalar que la información pública disponible es muy limitada: la model card no incluye detalles de arquitectura, entrenamiento, benchmarks ni idiomas más allá del inglés.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 27B en hardware de consumo mediante cuantización GGUF, con soporte de decodificación especulativa MTP y compatibilidad con endpoints. Es una opción orientada a despliegues locales y a experimentación con modelos "abliterated", no a producción empresarial con garantías de alineación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); etiquetado como qwen3.8 y con soporte MTP |
+| Arquitectura | Transformer (derivada de Qwen3.8, segun tags del autor); no se detalla en la model card |
 | Parametros totales | 27.320.697.856 (27,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M (publicadas en este repo); lista completa de quants previstos: Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (23 variantes en total, segun tags); fichero imatrix incluido |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tamano del repo | 220,5 GB |
+| Cuantizacion mas pequena | i1-Q2_K, 11,3 GB |
+| Cuantizacion mas grande | i1-Q6_K, 22,5 GB |
+| Tecnicas declaradas | MTP (multi-token prediction), speculative-decoding, heretic, abliterated |
+| Compatibilidad | endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base. Los tags del repositorio lo etiquetan como "qwen3.8", lo que sugiere una familia derivada de Qwen, y como "mtp", indicando soporte de multi-token prediction, una técnica en la que el modelo predice varios tokens futuros de forma simultánea para habilitar decodificación especulativa y aumentar el throughput. El tamaño de 27,3B parámetros y la presencia de MTP son los únicos datos estructurales confirmados.
+La model card no proporciona detalles sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO). Los tags indican que el modelo deriva de Qwen3.8 y que incorpora MTP (multi-token prediction), una técnica de decodificación especulativa que predice varios tokens futuros por paso para acelerar la generación. También aparece la etiqueta "heretic", asociada a procesos de abliteration que eliminan la dirección de rechazo en el espacio de activaciones para reducir las negativas del modelo.
 
-El calificativo "Heretic" y el tag "abliterated" apuntan a un proceso de abliteration aplicado sobre el modelo base: una intervención sobre las direcciones de rechazo en el espacio de activaciones que reduce la tendencia del modelo a negarse a responder. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detalla el procedimiento exacto de cuantización más allá de que se usaron imatrix y de que las cuantizaciones se generaron con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf).
+El trabajo de cuantización de mradermacher se basa en imatrix (matriz de importancia calculada a partir de datos de calibración), lo que permite mantener la calidad en cuantizaciones de baja precisión. El autor indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamaño similar, y que i1-Q4_K_S es el punto óptimo entre tamaño, velocidad y calidad, mientras que i1-Q4_K_M es la opción rápida recomendada. No se documenta el proceso de calibración concreto ni el dataset usado para la imatrix.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según el pipeline declarado y el tag "conversational".
-- Decodificación especulativa mediante multi-token prediction (MTP), etiquetada explícitamente en el repositorio.
-- Capacidad de visión: la model card indica que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático.
-- Comportamiento abliterated: se espera una reducción de las negativas del modelo ante peticiones que un modelo alineado rechazaría, aunque no se documenta el grado ni el método exacto.
+- Generación de texto conversacional en inglés, según la etiqueta "conversational".
+- Razonamiento multi-paso y decodificación especulativa mediante MTP.
+- Soporte declarado de decodificación especulativa (speculative-decoding), orientado a reducir latencia.
+- Capacidad multimodal: el autor indica que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Modelo "abliterated/heretic": reduce las negativas ante peticiones, lo que afecta al comportamiento de rechazo.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repositorio.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Capacidades de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Investigación sobre abliteration: comparar el comportamiento de esta variante con el modelo base alineado para estudiar qué direcciones de activación codifican el rechazo y cómo afecta su eliminación a la calidad general y a la seguridad del modelo.
-- Evaluación de decodificación especulativa con MTP: desplegar el modelo en llama.cpp con un modelo borrador compatible para medir la ganancia de throughput de la predicción multi-token en un transformer de 27B y compararla con decodificación autoregresiva estándar.
-- Inferencia local en estaciones de trabajo: las cuantizaciones i1-IQ3_M (13,1 GB) e i1-Q2_K (11,3 GB) permiten ejecutar un modelo de 27B en GPUs de consumo con 16-24 GB de VRAM, útil para prototipado sin infraestructura de servidor.
-- Generación de cuantizaciones propias: el fichero imatrix incluido (0,1 GB) permite a otros usuarios generar sus propias cuantizaciones GGUF ponderadas por importancia con la misma matriz de calibración.
-- Experimentación con modelos de visión cuantizados: si el repositorio estático incluye mmproj, se puede probar la ruta multimodal en llama.cpp para tareas de descripción de imágenes o extracción de información visual en local.
-- Pruebas de robustez y red teaming: al ser un modelo abliterated, sirve como sujeto de pruebas para evaluar filtros de seguridad, clasificadores de contenido y políticas de moderación en pipelines de producción.
-- Fine-tuning sobre GGUF frente a safetensors: no recomendado directamente sobre GGUF; para ajuste fino conviene partir del modelo base en safetensors y luego recuantizar.
+- Despliegue local en estaciones de trabajo con GPU de consumo: la cuantización i1-Q4_K_S (15,9 GB) permite ejecutar el modelo de 27B en una GPU con 24 GB de VRAM, como una RTX 4090, usando llama.cpp u Ollama.
+- Experimentación con modelos abliterated: investigadores que estudian el efecto de la eliminación de rechazos pueden comparar esta variante con el modelo base sin abliterar usando las mismas cuantizaciones.
+- Generación de texto conversacional en inglés: el modelo está orientado a diálogo y puede usarse en prototipos de asistentes conversacionales locales donde la privacidad de los datos es prioritaria.
+- Aceleración de inferencia con MTP: entornos que necesitan baja latencia pueden aprovechar la decodificación especulativa multi-token para reducir el tiempo por token generado.
+- Evaluación de cuantizaciones: el repositorio incluye 23 variantes y un fichero imatrix, lo que permite medir el impacto de la compresión en la perplejidad y la calidad de salida.
+- Pruebas de pipelines con endpoints compatibles: la etiqueta endpoints_compatible facilita integrar el modelo en servidores compatibles con la API de OpenAI para pruebas de integración.
+- Investigación sobre visión (si se dispone de mmproj): el autor indica que es un modelo de visión, por lo que podría emplearse en tareas imagen-texto si se descargan los ficheros mmproj del repositorio estático.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según los tamaños de cuantización publicados): i1-Q2_K ≈ 11,3 GB; i1-IQ3_M ≈ 13,1 GB. Las cuantizaciones de mayor calidad previstas (Q4_K_M, Q5_K_M, Q6_K) requerirán aproximadamente 16-22 GB según el tamaño típico para 27B, aunque no se confirman sus tamaños en este repositorio.
-- GPU recomendadas: para las cuantizaciones publicadas, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo completo en VRAM con margen para el contexto. Para cuantizaciones de 4-6 bits, se recomienda A100 40 GB, H100 80 GB o RTX 6000 Ada.
-- ¿Cabe en GPU de consumo? Sí: i1-Q2_K e i1-IQ3_M caben en GPUs de 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super) y con holgura en 24 GB. En GPUs de 12 GB habría que recurrir a offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), LM Studio, y servidores compatibles con la API de endpoints indicada en los tags. vLLM y TGI no soportan GGUF de forma nativa para este caso sin conversión.
-- Latencia y throughput estimados: no disponibles. El soporte MTP debería mejorar el throughput frente a decodificación estándar, pero no se aportan cifras.
+- VRAM estimada para inferencia (pesos + overhead de contexto):
+  - i1-Q2_K (11,3 GB): aproximadamente 13-14 GB de VRAM.
+  - i1-IQ3_M (13,1 GB): aproximadamente 15-16 GB.
+  - i1-Q4_K_S (15,9 GB): aproximadamente 18-19 GB.
+  - i1-Q4_K_M (17,1 GB): aproximadamente 19-20 GB.
+  - i1-Q5_K_M (19,7 GB): aproximadamente 22-23 GB.
+  - i1-Q6_K (22,5 GB): aproximadamente 25-26 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S/Q4_K_M; RTX 3090 (24 GB) para las mismas; A100 40/80 GB y H100 para cuantizaciones altas y contextos largos; GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo para Q2_K o IQ3 con contexto reducido.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q4_K_S o Q4_K_M; en GPUs de 16 GB con Q2_K o IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints (etiqueta endpoints_compatible). vLLM y TGI no están confirmados para este formato GGUF en la información disponible.
+- Latencia y throughput: no disponibles. La presencia de MTP sugiere mejoras de latencia frente a decodificación autoregresiva estándar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DaisyRose-27B-Heretic-v2-MTP (este repo, GGUF) | 27,3B | no disponible | Apache 2.0 | GGUF | Abliterated, MTP, visión declarada, solo inglés |
-| Modelo base kelsey1337/DaisyRose-27B-Heretic-v2-MTP | 27,3B | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar |
-| Cuantizaciones estáticas de mradermacher (repo hermano) | 27,3B | no disponible | Apache 2.0 | GGUF | Incluye mmproj para visión |
+| DaisyRose-27B-Heretic-v2-MTP-i1-GGUF | 27,3B | no disponible | GGUF (23 cuantizaciones) | apache-2.0 | Abliterated, MTP, vision declarada |
+| Modelo base kelsey1337/DaisyRose-27B-Heretic-v2-MTP | 27,3B | no disponible | safetensors | apache-2.0 | Pesos originales sin cuantizar |
+| mradermacher/DaisyRose-27B-Heretic-v2-MTP-GGUF | 27,3B | no disponible | GGUF (cuantizaciones estáticas) | apache-2.0 | Variante sin imatrix del mismo autor |
 
-No se dispone de información suficiente para comparar con alternativas de otros autores (por ejemplo, variantes abliterated de Qwen o Llama de tamaño similar) en parámetros, contexto o rendimiento, por lo que esa comparación se indica como no disponible.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con otras familias de 27B (por ejemplo, Gemma o Mistral). La comparación se limita a variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta arquitectura, contexto, datos de entrenamiento ni benchmarks, lo que impide evaluar su calidad de forma rigurosa antes de desplegarlo.
-- Modelo abliterated: la eliminación de las direcciones de rechazo implica que el modelo puede generar contenido que un modelo alineado rechazaría; no es adecuado para aplicaciones orientadas al usuario sin capas de moderación externas.
-- Riesgo de alucinación: no cuantificado; al no haber benchmarks publicados, no se puede estimar su fiabilidad en tareas factuales.
-- Idioma: solo inglés declarado; el rendimiento en castellano no está verificado y probablemente sea deficiente.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado por una variante abliterated.
-- Cuantizaciones de baja precisión: i1-Q2_K e i1-IQ3_M degradan la calidad frente a los pesos originales; para producción conviene usar cuantizaciones de 4 bits o superiores.
-- Visión no verificada en este repo: los mmproj están en el repositorio estático, por lo que este repo por sí solo no habilita la ruta multimodal.
-- Sin tracción comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación externa del modelo.
+- El modelo está entrenado y declarado únicamente para inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Al ser un modelo "abliterated/heretic", se ha reducido deliberadamente la tendencia a rechazar peticiones, lo que incrementa el riesgo de generar contenido inapropiado, inseguro o dañino sin filtros. No es recomendable para producción orientada al usuario final sin capas adicionales de moderación.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 27B; no se aportan evaluaciones de fidelidad.
+- La model card no documenta sesgos conocidos, composición del dataset ni proceso de alineación, lo que dificulta evaluar riesgos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base podría arrastrar obligaciones adicionales no documentadas; conviene verificar el repositorio original.
+- El repositorio ocupa 220,5 GB; descargar todas las cuantizaciones no es necesario, pero requiere planificar el espacio en disco.
+- Los ficheros mmproj para visión, si existen, están en el repositorio estático, no en este; sin ellos la funcionalidad multimodal no está disponible.
+- No se documenta la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas.
+- El modelo tiene solo 1 like y 2720 descargas, lo que indica poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/DaisyRose-27B-Heretic-v2-MTP-i1-GGUF
 - Modelo base: https://huggingface.co/kelsey1337/DaisyRose-27B-Heretic-v2-MTP
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/DaisyRose-27B-Heretic-v2-MTP-GGUF
-- Página de resumen del modelo en hf.tst.eu: https://hf.tst.eu/model#DaisyRose-27B-Heretic-v2-MTP-i1-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de perplejidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones estáticas del mismo autor: https://huggingface.co/mradermacher/DaisyRose-27B-Heretic-v2-MTP-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#DaisyRose-27B-Heretic-v2-MTP-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafo comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

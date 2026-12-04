@@ -5,7 +5,7 @@
   "author": "benchflow",
   "url": "https://huggingface.co/benchflow/Feynman-0-Flash",
   "created_at": "2026-12-01T01:10:32.000Z",
-  "updated_at": "2026-12-03T20:22:28.000Z",
+  "updated_at": "2026-12-04T06:10:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",

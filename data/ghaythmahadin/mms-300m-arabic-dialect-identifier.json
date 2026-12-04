@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "GhaythMahadin/mms-300m-arabic-dialect-identifier",
+  "slug": "ghaythmahadin-mms-300m-arabic-dialect-identifier",
+  "author": "GhaythMahadin",
+  "url": "https://huggingface.co/GhaythMahadin/mms-300m-arabic-dialect-identifier",
+  "created_at": "2026-12-04T10:19:26.000Z",
+  "updated_at": "2026-12-04T10:19:26.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "audio-classification",
+    "finetuning",
+    "dialects",
+    "ar",
+    "arxiv:2505.24713",
+    "base_model:facebook/mms-300m",
+    "base_model:finetune:facebook/mms-300m",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315702405,
+  "parameters_human": "315.7M",
+  "storage_bytes": 1265469344,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "facebook/mms-300m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Cross-domain ADI in Speech",
+      "metric": "accuray",
+      "value": 80.73
+    }
+  ],
+  "sources": []
+}

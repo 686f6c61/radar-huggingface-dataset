@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Sarvam-30B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado originalmente por Sarvam AI, orientado a generacion de texto en ingles y 22 idiomas indios. La version aqui documentada es una conversion cuantizada a formato GGUF publicada por brevitech bajo el identificador `brevitech/sarvam-30b-gguf`, pensada para inferencia local en hardware de consumo. El modelo original emplea la arquitectura `SarvamMoEForCausalLM` con 19 capas de decodificador, 128 expertos por capa y una ventana de contexto de hasta 131.072 tokens.
+Sarvam-30B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado originalmente por Sarvam AI, orientado a la generacion de texto multilingue con especial enfasis en ingles y 22 lenguas indias. Esta ficha cubre la distribucion `brevitech/sarvam-30b-gguf`, un empaquetado independiente realizado por Brevitech que ofrece el modelo en formato GGUF con cuantizacion Q4_K_M en un unico archivo, disenado para inferencia local mediante llama.cpp, Ollama, LM Studio y Jan.
 
-El modelo resuelve el problema de disponer de un LLM multilingue de gran cobertura para el subcontinente indio que pueda ejecutarse en estaciones de trabajo y GPUs de consumo. Con aproximadamente 32.150 millones de parametros totales, la cuantizacion Q4_K_M reduce el peso en disco de 128,61 GB (float32) a 19,58 GB, lo que permite carga completa en GPUs de 24-32 GB de VRAM.
+El modelo cuenta con aproximadamente 32.150 millones de parametros totales, 19 capas de decoder, atencion con Grouped-Query Attention (64 cabezas de query y 4 de key/value), 128 expertos por capa con 6 expertos enrutados activos por token mas un experto compartido, y una ventana de contexto maxima de 131.072 tokens. El vocabulario es de 262.144 entradas.
 
-La relevancia actual radica en la combinacion de licencia Apache 2.0, soporte para 23 idiomas y un footprint de ~19,6 GB que habilita despliegue local con llama.cpp y Ollama, sin depender de APIs en la nube. brevitech no entrena el modelo: solo realiza conversion, cuantizacion, empaquetado y validacion.
+La relevancia de esta release radica en la compresion: el artefacto Q4_K_M ocupa 19,58 GB frente a los 128,61 GB del original en FP32, una reduccion del 84,78%, lo que permite ejecutar un modelo MoE de 32B en GPUs de consumo como la RTX 5090 o la RTX 4090. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `SarvamMoEForCausalLM` (`sarvam_moe`), transformer MoE con Grouped-Query Attention |
-| Parametros totales | 32.152.650.368 (~32 B) |
-| Parametros activos | 6 expertos enrutados + 1 experto compartido por token (total de expertos activos no disponible en cifras absolutas) |
-| Longitud de contexto | Hasta 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
-| Idiomas soportados | Ingles y 22 idiomas indios: hindi, bengali, tamil, telugu, marathi, gujarati, kannada, malayo, punyabi, odia, assames, urdu, sanscrito, nepali, sindhi, konkani, maithili, dogri, manipuri, santali, cachemir, bodo |
+| Arquitectura | Mixture of Experts (MoE), `SarvamMoEForCausalLM` (identificador `sarvam_moe`) |
+| Parametros totales | 32.152.650.368 (~32B) |
+| Parametros activos | 6 expertos enrutados + 1 compartido por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q4_K_M (4-bit K-Quant Medium); pesos primarios Q4_K, tensores sensibles Q6_K, normalizacion y seleccionados F32 |
+| Idiomas soportados | Ingles y 22 lenguas indias: hindi, bengali, tamil, telugu, marathi, gujarati, kannada, malayo, punyabi, odia, assames, urdu, sanscrito, nepali, sindhi, konkani, maithili, dogri, manipuri, santali, cachemir y bodo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un fichero `sarvam-30b-brevitech-Q4_K_M.gguf`, 19.579.101.888 bytes) |
+| Formato de pesos | GGUF en archivo unico (Q4_K_M); original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo Mixture-of-Experts con 19 capas de decodificador ocultas, tamano oculto de 4.096, atencion con 64 cabezas Q y 4 cabezas KV (Grouped-Query Attention), y tamano intermedio de 8.192 en las capas densas y 1.024 en las capas MoE. Cada capa contiene 128 expertos, de los que se enrutan 6 por token mas un experto compartido. El vocabulario es de 262.144 tokens.
+El modelo emplea una arquitectura transformer decoder-only con capas MoE. Cada una de las 19 capas de decoder contiene 128 expertos, de los cuales se activan 6 enrutados por token mas un experto compartido, lo que reduce el coste computacional de inferencia manteniendo la capacidad de una red con parametros mucho mayores. La dimension oculta es de 4.096; la dimension intermedia es de 8.192 en las capas densas y de 1.024 en las capas MoE. La atencion usa GQA con 64 cabezas de query y 4 de key/value, lo que reduce el tamano de la cache KV. El vocabulario de 262.144 entradas esta claramente orientado a la cobertura de lenguas indias.
 
-La model card de la conversion no detalla la composicion del dataset de entrenamiento original, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF, DPO o instruccion tuning. Tampoco se describe ninguna innovacion de decodificacion especulativa ni atencion lineal. La informacion disponible sobre el entrenamiento del modelo base es, por tanto, limitada a los datos arquitectonicos.
-
-La aportacion de brevitech se limita a la conversion: verificacion de integridad de los 26 shards originales en safetensors, mapeo arquitectonico y conversion a GGUF intermedio mediante `llama.cpp` con el pipeline nativo `sarvam-moe`, cuantizacion Q4_K_M con rutinas k-quant multihilo, validacion en una RTX 5090 e integracion con Ollama v0.40.16. En la cuantizacion Q4_K_M, las proyecciones de atencion y gating usan 4 bits con escalas de 6 bits (`q4_K`), `ffn_down` y `attn_qkv` se preservan en 6 bits (`q6_K`), y las capas de normalizacion y embeddings se mantienen en `f32`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La release de Brevitech es exclusivamente un empaquetado y cuantizacion del modelo original de Sarvam AI: la conversion se realizo localmente con llama.cpp (commit `8bf88ba93`, build 12558) sobre Ubuntu 22.04, CUDA 13.5, arquitectura `sm_120a`, con soporte de CUDA y FlashAttention. La cuantizacion Q4_K_M aplica cuantizacion por bloques de 4 bits a la mayoria de pesos, manteniendo tensores sensibles en Q6_K y normalizacion en F32 para preservar precision numerica.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y 22 idiomas indios.
-- Razonamiento y respuesta a instrucciones en contextos de hasta 128K tokens.
-- Capacidad multilingue amplia, con cobertura del subcontinente indio (hindi, bengali, tamil, telugu, marathi, etc.) y sanscrito.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades de vision o audio: no disponibles; el pipeline es `text-generation`.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible`) segun los tags del repositorio.
+- Generacion de texto conversacional multi-turno en ingles y 22 lenguas indias.
+- Razonamiento y respuesta a instrucciones en contextos de hasta 131.072 tokens.
+- Cobertura multilingue amplia del subcontinente indio, incluyendo lenguas de bajos recursos como santali, bodo, manipuri o cachemir.
+- Inferencia local sin dependencia de APIs alojadas, gracias al formato GGUF de archivo unico.
+- Compatibilidad con runtimes de inferencia local: llama.cpp, Ollama, LM Studio y Jan.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue en la India: el modelo puede gestionar conversaciones multi-turno en hindi, tamil, bengali y otras lenguas indias con una ventana de 128K tokens, lo que permite mantener el historial completo de una sesion larga sin truncar.
-- Despliegue local en estaciones de trabajo con GPU de consumo: con 19,58 GB en Q4_K_M cabe en una RTX 4090 o RTX 3090 de 24 GB y permite inferencia a 385,8 tok/s en una RTX 5090, adecuado para prototipado y desarrollo sin costes de API.
-- Procesamiento de documentos largos en idiomas indios: la ventana de 131.072 tokens permite resumir, extraer entidades o responder preguntas sobre contratos, informes o articulos extensos en lenguas regionales.
-- Traduccion y localizacion entre ingles y lenguas indias: con cobertura de 23 idiomas, sirve para pipelines de traduccion automatica en productos destinados al mercado indio.
-- Generacion de contenido editorial regional: redaccion de articulos, descripciones de producto o material de marketing en idiomas como marathi, gujarati o punyabi.
-- Investigacion academica en PLN multilingue: al ser Apache 2.0 y estar en GGUF, permite experimentacion reproducible en entornos con recursos limitados y comparacion con otros modelos MoE.
-- Asistentes en entornos con requisitos de privacidad: la inferencia local con llama.cpp u Ollama evita enviar datos a servicios externos, util en sanidad, administracion o banca con datos sensibles en idiomas regionales.
+- Atencion al cliente en lenguas indias: el modelo puede gestionar conversaciones multi-turno en hindi, bengali, tamil o telugu con hasta 131.072 tokens de contexto, lo que permite mantener historiales largos y documentacion de referencia en la misma ventana sin truncar.
+- Despliegue soberano en infraestructura propia: organizaciones que no pueden enviar datos a APIs externas pueden ejecutar el GGUF Q4_K_M de 19,58 GB en una RTX 4090 o RTX 5090 local, cumpliendo requisitos de residencia de datos.
+- Procesamiento de documentos largos multilingues: resumen, extraccion y respuesta sobre contratos, informes o normativa en ingles y lenguas indias aprovechando la ventana de 131k tokens.
+- Traduccion y localizacion: traduccion entre ingles y las 22 lenguas indias soportadas, util para productos digitales dirigidos al mercado indio.
+- Asistentes en el borde (edge): con Ollama o llama.cpp sobre una estacion de trabajo con GPU de 24-32 GB, se puede ofrecer un asistente conversacional local sin latencia de red ni coste por token.
+- Investigacion en NLP de lenguas indias: evaluacion y experimentacion con un MoE de 32B en tareas de generacion para lenguas de bajos recursos, con licencia Apache 2.0 que permite modificacion y redistribucion.
+- Generacion de contenido y prototipado rapido: iteracion local sobre prompts y plantillas conversacionales con 385,8 tokens/s de generacion medidos en RTX 5090, lo que acelera ciclos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica de rendimiento proporcionada es de inferencia en hardware concreto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de inferencia en hardware concreto:
 
-| Metrica | Hardware | Valor |
-|---|---|---|
-| Velocidad de generacion | RTX 5090 (32 GB), `-ngl 99` | 385,8 tokens/s |
-| Evaluacion de prompt | RTX 5090 (32 GB), `-ngl 99` | 226,5 tokens/s |
+| Metrica | RTX 5090 (32 GB GDDR7) |
+|---|---:|
+| Generacion de tokens | 385,8 tokens/s |
+| Evaluacion de prompt | 226,5 tokens/s |
+
+Entorno de medida: Intel Core i9-14900KS (24 nucleos / 32 hilos), 64 GB RAM, NVMe PCIe de 1,8 TB, Ubuntu 22.04, CUDA 13.5, llama.cpp build 12558 con CUDA y FlashAttention.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia completa: ~19,58 GB de pesos en Q4_K_M; se recomienda entre 24 GB y 32 GB de VRAM para carga total con margen para el contexto KV.
-- GPUs recomendadas para offload completo: RTX 5090 (32 GB), RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 6000 Ada (48 GB). Configuracion `-ngl 99` para volcar las 19 capas a VRAM.
-- Offload parcial (12-16 GB de VRAM): RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB), RTX 4070 (12 GB), RTX 3060 (12 GB); requiere al menos 32 GB de RAM de sistema y offload de ~10-14 capas.
-- Inferencia solo en CPU: cualquier CPU moderna multinucleo con al menos 32 GB de RAM; funcional pero mas lenta.
-- Opciones de despliegue: llama.cpp (commit `8bf88ba93`, build 12558, compilado con CUDA 13.5 y FlashAttention), Ollama (probado con v0.40.16). vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: 385,8 tok/s de generacion y 226,5 tok/s de evaluacion de prompt medidos en RTX 5090 con offload completo; sin cuello de botella PCIe durante la generacion.
+- VRAM estimada para inferencia: el artefacto Q4_K_M ocupa 19,58 GB; se recomienda un minimo de 24 GB de VRAM para offload completo con margen para buffers de computo y cache KV.
+- GPU recomendadas para offload completo (`-ngl 99`): RTX 5090 (32 GB), RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 6000 Ada (48 GB). Con 32 GB o mas se dispone de mayor margen operativo.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con 24 GB, aunque el margen es ajustado y depende de la longitud de contexto y del tamano de la cache KV.
+- Opciones de despliegue: llama.cpp (runtime principal), Ollama, LM Studio y Jan.
+- Latencia y throughput medidos: 385,8 tokens/s de generacion y 226,5 tokens/s de evaluacion de prompt en RTX 5090 con el entorno descrito. No hay datos de latencia para otras GPU.
+- Nota: el rendimiento real depende de la VRAM disponible, el ancho de banda de memoria, la longitud de contexto, el tamano de batch, la configuracion del runtime y el grado de offload a GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo ni de comparativas directas en la informacion proporcionada. La siguiente tabla recoge unicamente los datos verificables de esta release frente a su version original; no se incluyen modelos alternativos por falta de datos objetivos.
+No se dispone de datos de benchmarks del modelo que permitan una comparacion de rendimiento fiable con alternativas. La siguiente tabla compara unicamente caracteristicas estructurales verificables:
 
-| Modelo | Parametros | Contexto | Formato | Tamano en disco | Licencia |
-|---|---|---|---|---|---|
-| Sarvam-30B (original, float32) | ~32 B | 128K | Safetensors (26 shards) | 128,61 GB | Apache 2.0 |
-| Sarvam-30B (GGUF float16) | ~32 B | 128K | GGUF | 64,34 GB | Apache 2.0 |
-| Sarvam-30B Q4_K_M (brevitech) | ~32 B | 128K | GGUF | 19,58 GB | Apache 2.0 |
+| Modelo | Parametros | Contexto | Licencia | Formato local |
+|---|---|---|---|---|
+| Sarvam-30B (esta release, Q4_K_M) | ~32B MoE, 6+1 expertos activos | 131.072 | Apache 2.0 | GGUF archivo unico, 19,58 GB |
+| Sarvam-30B original (sarvamai) | ~32B MoE | 131.072 | Apache 2.0 | Safetensors FP32, 128,61 GB |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables de parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; al cubrir 23 idiomas con distintos volumenes de datos de entrenamiento, es previsible un rendimiento desigual entre lenguas, aunque no se aportan cifras.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni tasas de hallucination.
-- La cuantizacion Q4_K_M introduce una degradacion de perplexity respecto a los pesos originales; el autor la describe como "minima" pero no aporta mediciones.
-- Solo se publica una unica cuantizacion (Q4_K_M); no hay variantes Q5, Q6, Q8 ni GGUF de mayor precision en este repositorio.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo original en `sarvamai/sarvam-30b` antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validacion comunitaria practicamente nula.
-- La validacion de hardware se limita a una RTX 5090 y Ollama v0.40.16; no hay pruebas publicadas en otras GPUs ni en otros runtimes.
-- El contexto de 128K requiere memoria KV adicional significativa; en GPUs de 24 GB con carga completa el contexto efectivo puede verse reducido.
-- No se documentan capacidades de tool calling, agentes ni vision; no deben asumirse en produccion sin verificacion previa.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original en FP32; el impacto exacto en calidad no esta cuantificado en la informacion disponible.
+- No se han publicado evaluaciones de sesgo, toxicidad o alucinacion para esta release ni para el modelo original en la informacion proporcionada.
+- La cobertura multilingue esta fuertemente sesgada hacia lenguas indias e ingles; el rendimiento en otras lenguas no esta documentado.
+- El contexto maximo de 131.072 tokens incrementa el consumo de cache KV y puede reducir el margen de VRAM en GPU de 24 GB.
+- La licencia Apache 2.0 permite uso comercial, pero el empaquetado GGUF es una distribucion independiente de Brevitech, no oficial de Sarvam AI; conviene verificar la procedencia y el modelo base antes de uso en produccion.
+- Los datos de throughput solo estan medidos en RTX 5090; no hay garantias de rendimiento equivalente en otras GPU.
+- No hay informacion sobre soporte de tool calling ni de modo thinking, por lo que no debe asumirse su disponibilidad en pipelines de agentes.
+- El repositorio tiene un volumen de descargas bajo (1.613) y un solo like, lo que sugiere poca validacion comunitaria hasta la fecha.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/brevitech/sarvam-30b-gguf
+- Repositorio Hugging Face de esta release: https://huggingface.co/brevitech/sarvam-30b-gguf
 - Modelo original de Sarvam AI: https://huggingface.co/sarvamai/sarvam-30b
-- llama.cpp (herramienta de conversion y runtime): https://github.com/ggml-org/llama.cpp
-- Ollama (runtime probado, v0.40.16): https://ollama.com
-- Paper, blog o demo oficiales de Sarvam-30B: no disponibles en la informacion proporcionada.
+- llama.cpp (runtime principal): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- LM Studio: https://lmstudio.ai
+- Jan: https://jan.ai

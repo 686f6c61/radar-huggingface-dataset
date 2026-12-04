@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Dhir-2B-GGUF es la distribucion cuantizada del modelo Dhir-2B de ZenteiQ, un modelo de lenguaje de 2.030 millones de parametros orientado a generacion de texto conversacional en ingles y once lenguas de la India. El repositorio ofrece tres builds GGUF pensados para llama.cpp: Q4_K_M (1,3 GB), Q8_0 (2,2 GB) y una variante Q4_0 con matriz de importancia optimizada para la NPU Hexagon de Snapdragon. Forma parte de la familia BrahmAI del autor y esta publicado bajo licencia Apache 2.0.
+Dhir 2B es un modelo de lenguaje de 2.030 millones de parametros desarrollado por ZenteiQ, orientado a conversacion multilingue en ingles y once idiomas indicos (hindi, bengali, tamil, telugu, kannada, malayalam, marathi, gujarati, punyabi y oriya). Forma parte de la familia BrahmAI y esta pensado explicitamente para despliegue en el borde: moviles, chips embebidos y portatiles sin GPU. El repositorio que nos ocupa, `zenteiq-ai/Dhir-2B-GGUF`, es la distribucion cuantizada del modelo base `zenteiq-ai/Dhir-2B` en formato GGUF para llama.cpp.
 
-La propuesta central es el despliegue en el borde: con 1,3 GB en 4 bits, el modelo cabe en moviles, chips embebidos y portatiles sin GPU, manteniendo una ventana de contexto de 16.384 tokens. La version de 8 bits se acerca al comportamiento del modelo original, mientras que la variante `-imat-pure` esta preparada para aceleracion en NPU Hexagon y en CPUs Arm.
+La relevancia actual del modelo radica en su tamano contenido y su ventana de contexto de 16.384 tokens, combinados con una licencia Apache 2.0 sin restricciones para uso comercial. El repositorio ofrece cinco builds que van desde BF16 (4,1 GB) hasta Q4_0 con matriz de importancia (1,2 GB), incluyendo una variante especifica para la NPU Hexagon de Qualcomm Snapdragon y soporte para backends Vulkan y OpenVINO de Intel (Arc, Core Ultra, Xeon).
 
-Su relevancia actual reside en la combinacion de cobertura multilingue indic (hindi, bengali, tamil, telugu, kannada, malayo, marati, gujarati, punyabi y oriya), tamano reducido y soporte explicito de backends de Intel (Vulkan y OpenVINO para Core Ultra, Arc y Xeon) y de la NPU Hexagon, lo que lo posiciona como una opcion practica para asistentes locales en dispositivos de consumo en el mercado indio.
+La ficha se centra en la version GGUF, pero conviene tener presente que el modelo original Dhir-2B es la referencia de pesos completos y que existe un hermano mayor, Dhir-5B-A1.7B, con arquitectura MoE (5,1B parametros totales, 1,7B activos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, segun el formato de pesos y el pipeline de text-generation) |
-| Parametros totales | 2.030.167.040 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (detalle de atencion no disponible) |
+| Parametros totales | 2.030.167.040 (2B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | Q4_K_M (1,3 GB), Q8_0 (2,2 GB), Q4_0-imat-pure (1,2 GB, para NPU Hexagon) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, Q4_0, Q4_0 con matriz de importancia (`imat-pure`, embedding Q6_K) |
 | Idiomas soportados | en, hi, bn, ta, te, kn, ml, mr, gu, pa, or |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); pesos originales del modelo base presumiblemente safetensors (no confirmado en la informacion disponible) |
+| Tamano de los artefactos | BF16 4,1 GB; Q8_0 2,2 GB; Q4_K_M 1,3 GB; Q4_0 1,3 GB; Q4_0-imat-pure 1,2 GB |
+| Modelo base | zenteiq-ai/Dhir-2B |
+| Familia | BrahmAI (ZenteiQ) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se trata de un modelo de 2B parametros para text-generation con contexto de 16.384 tokens. No se especifica si emplea atencion completa, atencion lineal u otra variante, ni se documentan el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se publican los datos de entrenamiento: numero de tokens, composicion del corpus, origen de los datos multilingues indic ni si se aplicaron fases de RLHF, DPO o ajuste supervisado.
+La model card no detalla la arquitectura interna mas alla de indicar que es un transformer de 2B parametros con 16.384 tokens de contexto. No se especifica si emplea atencion con RoPE, GQA, sliding window u otras variantes, ni el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se documenta el volumen de tokens de entrenamiento, la composicion del corpus (proporcion de ingles frente a idiomas indicos), ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Toda esta informacion debe considerarse "no disponible" a partir de la documentacion publica del repositorio GGUF.
 
-Lo que si documenta la model card es el proceso de cuantizacion. La variante `Dhir-2B-Q4_0-imat-pure.gguf` almacena cada matriz de pesos como Q4_0 y fue construida con una matriz de importancia (importance matrix), con el embedding de tokens en Q6_K. Esta decision es funcional: el backend Hexagon calcula Q4_0 correctamente pero no soporta K-quants como Q4_K_M, de modo que esta build es la unica viable en dicha NPU. Ademas, la model card indica que hasta que el soporte de Dhir se fusione en llama.cpp upstream es necesario compilar desde la rama `dhir-support` del repositorio de ZenteiQ Research o usar binarios precompilados.
+La innovacion tecnica destacable en este repositorio no esta en el modelo sino en el empaquetado: se ofrecen builds especificos para aceleradores concretos. El fichero `Q4_0-imat-pure` almacena todas las matrices en Q4_0 con una matriz de importancia calculada, y usa embedding de tokens en Q6_K; esta construccion es la unica compatible con el backend Hexagon de Snapdragon, que no soporta cuantizaciones K-quant como Q4_K_M. Ademas, la documentacion guia la compilacion de llama.cpp con backends CUDA, Vulkan (Intel Arc e integradas) y OpenVINO (CPU, GPU Arc y NPU AI Boost de Core Ultra). Hasta que el soporte de Dhir se fusione en el llama.cpp upstream, es necesario compilar desde la rama `dhir-support` del fork `zenteiq-research/llama.cpp`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y diez lenguas de la India.
-- Razonamiento y respuesta a instrucciones en el rango propio de un modelo de 2B parametros.
-- Capacidades multilingues nativas para hindi, bengali, tamil, telugu, kannada, malayo, marati, gujarati, punyabi y oriya, ademas de ingles.
-- Servidor compatible con la API de OpenAI mediante `llama-server`, con soporte de plantillas Jinja (`--jinja`).
-- Ejecucion en CPU, GPU (CUDA, Vulkan), NPU Intel via OpenVINO y NPU Hexagon en Android.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto y conversacion multiturno en ingles y diez idiomas indicos.
+- Razonamiento basico y respuesta a instrucciones (no se documenta modo thinking explicito).
+- Soporte de plantilla de chat compatible con `--jinja` en llama.cpp, lo que habilita el formato de mensajes estructurado.
+- Servidor compatible con la API de OpenAI a traves de `llama-server`, lo que facilita integracion con clientes existentes.
+- Capacidades multilingues nativas para el bloque indico (hindi, bengali, tamil, telugu, kannada, malayalam, marathi, gujarati, punyabi, oriya).
+- No se documenta soporte de tool calling, function calling, vision, audio ni agentes multi-paso en la informacion disponible.
+- No se documenta modo de razonamiento extendido ni etiquetas think en la model card.
+- Orientado a despliegue en el borde con requisitos de memoria muy reducidos (1,2-4,1 GB segun cuantizacion).
 
 ## Casos de uso
 
-- Asistentes conversacionales en moviles Android: la build Q4_K_M de 1,3 GB cabe en memoria de un telefono de gama media y puede ejecutarse integramente en el dispositivo mediante llama.cpp, sin conexion a red ni coste de inferencia por token.
-- Atencion al cliente en lenguas indic: el modelo puede gestionar conversaciones multi-turno en hindi, tamil o bengali con una ventana de 16.384 tokens, suficiente para incorporar el historial de la sesion y fragmentos de base de conocimiento.
-- Traduccion y adaptacion linguistica local: util para normalizar o reformular texto entre ingles y las diez lenguas soportadas en entornos con conectividad limitada, como administraciones publicas o servicios de campo.
-- Despliegue en portatiles sin GPU: la build Q8_0 (2,2 GB) se ejecuta en CPU con `-t` y `-tb` ajustados a los nucleos de rendimiento, adecuada para herramientas de escritorio de resumen o redaccion asistida.
-- Aceleracion en hardware Intel: mediante el backend OpenVINO se puede dirigir la inferencia a la NPU Intel AI Boost de los Core Ultra o a GPUs Arc, lo que reduce el consumo energetico en equipos de sobremesa y portatiles empresariales.
-- Procesamiento en chips embebidos y edge industrial: la variante `-imat-pure` de 1,2 GB esta pensada para NPU Hexagon y CPUs Arm, habilitando asistentes de voz o texto en dispositivos con memoria muy restringida.
-- Servicio interno autohospedado: `llama-server` expone un endpoint compatible con OpenAI en el puerto 8080, lo que permite sustituir llamadas a APIs externas en prototipos y entornos con requisitos de soberania del dato.
+- Asistentes conversacionales en dispositivos moviles sin conexion: el build Q4_K_M (1,3 GB) o Q4_0-imat-pure (1,2 GB) cabe en la memoria de un telefono de gama media y permite conversacion en hindi, tamil o bengali sin enviar datos a la nube, relevante por privacidad y por conectividad intermitente.
+- Traduccion y atencion al cliente en idiomas indicos: con 16.384 tokens de contexto se pueden mantener conversaciones multiturno con historial largo en marathi, telugu o gujarati, un nicho poco cubierto por modelos generalistas de este tamano.
+- Procesamiento en chips embebidos y kioscos: el build `Q4_0-imat-pure` esta pensado para la NPU Hexagon de Snapdragon y tambien funciona bien en CPU Arm, lo que permite integrar el modelo en terminales punto de venta, totems o dispositivos IoT con presupuesto de memoria inferior a 2 GB.
+- Despliegue en portatiles sin GPU: con Q8_0 (2,2 GB) se obtiene una calidad casi identica al BF16 original y se ejecuta en CPU con llama.cpp, util para prototipado y demos en entornos de desarrollo sin acelerador.
+- Aceleracion en hardware Intel: mediante el backend OpenVINO se puede ejecutar en la NPU AI Boost de Intel Core Ultra o en GPU Arc integradas, lo que permite prototipos de asistentes locales en portatiles empresariales con consumo contenido.
+- Generacion de contenido y resumenes en ingles e idiomas indicos: el modelo puede redactar respuestas, resumir documentos cortos o generar borradores en ingles y en lenguas indicas con un coste de inferencia minimo, adecuado para pipelines de bajo presupuesto.
+- Servicio interno compatible con OpenAI: `llama-server` expone un endpoint OpenAI-compatible en el puerto 8080, de modo que se puede sustituir una API en la nube por este modelo local para tareas de chat sencillas sin cambiar el codigo cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MMLU-Pro ni evaluaciones multilingues tipo IndicMMLU o MILU. Tampoco se aportan mediciones de latencia o throughput mas alla de la sugerencia de usar `llama-bench` con `-p 1024 -n 128 -r 3` para medirlos en el propio hardware.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB para Q4_K_M y 2,2 GB para Q8_0, incluyendo overhead del runtime; la variante `-imat-pure` ocupa 1,2 GB.
-- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM puede alojar la build Q4_K_M con offload completo (`-ngl 99`); la Q8_0 requiere al menos 3-4 GB.
-- GPU recomendadas: no se especifican modelos concretos; la model card documenta aceleracion via CUDA (NVIDIA), Vulkan (Intel Arc discreta e integrada) y OpenVINO (CPU, GPU Arc y NPU Intel AI Boost de Core Ultra).
-- NPU: Snapdragon Hexagon en Android con la build `Q4_0-imat-pure`; Intel NPU en Core Ultra mediante `GGML_OPENVINO_DEVICE=NPU`.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-bench`) desde la rama `dhir-support` o binarios precompilados; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card sugiere usar `llama-bench -p 1024 -n 128 -r 3` para medirlos en el hardware objetivo.
+- VRAM estimada para inferencia: no requiere GPU; en CPU el modelo ocupa aproximadamente el tamano del fichero GGUF mas overhead de contexto. Q4_K_M ~1,3 GB, Q8_0 ~2,2 GB, BF16 ~4,1 GB.
+- GPU recomendadas: no se especifican minimos. La documentacion cubre CUDA (NVIDIA), Vulkan (Intel Arc e integradas) y OpenVINO (CPU, GPU Arc, NPU AI Boost de Core Ultra).
+- Cabe en GPU consumer: si, practicamente cualquier GPU con 4 GB o mas puede alojar el build BF16; con Q4_K_M basta con 2 GB de VRAM. Tambien cabe en iGPU y en NPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), compilando desde la rama `dhir-support` del fork `zenteiq-research/llama.cpp` o usando binarios precompilados de llama.cpp Releases. Backends: CUDA, Vulkan, OpenVINO. No se documenta soporte de vLLM, TGI, Ollama ni SGLang en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. La model card sugiere medirlos con `llama-bench` en el hardware objetivo. En CPU se recomienda ajustar `-t` al numero de nucleos de rendimiento y `-tb` al total de nucleos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Dhir-2B-GGUF | 2,03B | 16.384 | en + 10 indic | Apache 2.0 | GGUF |
-| Dhir-5B-A1.7B-GGUF | 5B totales, 1,7B activos (MoE) | no disponible | en + indic | Apache 2.0 | GGUF |
-| Dhir-2B (original) | 2,03B | 16.384 | en + 10 indic | Apache 2.0 | safetensors |
+| Dhir-2B-GGUF | 2,03B | 16.384 | en + 10 indicos | Apache 2.0 | GGUF |
+| Dhir-5B-A1.7B-GGUF (misma familia) | 5,1B totales / 1,7B activos (MoE) | no disponible | no disponible | Apache 2.0 (presumible) | GGUF |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | multilingue amplio | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 2B | 2,6B | 8.192 | multilingue amplio | Gemma license | safetensors, GGUF |
 
-La comparativa mas directa es con el propio modelo base sin cuantizar y con la variante mayor de la familia, Dhir-5B-A1.7B, que segun la model card es mas potente y rapida en CPU que el 2B. No se dispone de datos de benchmarks que permitan comparar con modelos de otros autores de tamano equivalente.
+La comparacion con Qwen2.5 y Gemma 2 se ofrece como referencia de categoria (modelos de 1,5-3B con despliegue en el borde), pero no se dispone de cifras de rendimiento comparativas para Dhir-2B en la informacion proporcionada. La ventaja diferencial de Dhir-2B es la cobertura nativa de diez idiomas indicos y los builds especificos para NPU Hexagon y OpenVINO, que sus competidores no ofrecen de forma oficial.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, pero un modelo entrenado sobre corpus multilingues indic puede reproducir estereotipos regionales, de genero o de casta presentes en los datos.
-- Riesgo de alucinacion inherente a un modelo de 2B parametros; no debe usarse como fuente de verdad sin verificacion en dominios factuales.
-- La ventana de contexto esta limitada a 16.384 tokens; no se documenta comportamiento mas alla de esa longitud.
-- La cobertura linguistica se restringe a ingles y diez lenguas indic; el rendimiento en otras lenguas no esta caracterizado.
-- Requiere compilar llama.cpp desde la rama `dhir-support` mientras el soporte no se fusione en upstream, lo que anade friccion operativa y riesgo de divergencia con versiones futuras.
-- La build Q4_K_M no es compatible con la NPU Hexagon; en ese hardware es obligatorio usar `Q4_0-imat-pure`.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento, no detalladas en la informacion disponible.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no deberia asumirse su disponibilidad en produccion sin validacion previa.
+- No se documentan sesgos conocidos, pero un modelo de 2B entrenado con corpus no detallado tiende a presentar sesgos culturales y de genero; se recomienda evaluacion especifica antes de produccion.
+- Riesgo de alucinacion elevado por el tamano reducido del modelo; no es adecuado para tareas que requieran precision factual alta sin verificacion posterior.
+- La ventana de contexto es de 16.384 tokens, inferior a la de modelos contemporaneos de su categoria (Qwen2.5 ofrece 32.768).
+- Cobertura linguistica limitada a ingles y once idiomas indicos; no se documenta rendimiento en castellano ni en otras lenguas europeas.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que requieran invocacion de funciones.
+- El soporte en llama.cpp upstream aun no esta fusionado; es necesario compilar desde el fork `zenteiq-research/llama.cpp` o usar binarios que incluyan la rama `dhir-support`, lo que anade friccion operativa.
+- El backend Hexagon solo admite el build `Q4_0-imat-pure`; los K-quants como Q4_K_M no funcionan en esa NPU.
+- La licencia Apache 2.0 permite uso comercial sin restricciones, pero conviene verificar la procedencia de los datos de entrenamiento del modelo base, no documentada en la informacion disponible.
+- No se han publicado evaluaciones de seguridad, red teaming ni filtros de contenido; en produccion habria que anadir moderacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zenteiq-ai/Dhir-2B-GGUF
+- Repositorio GGUF: https://huggingface.co/zenteiq-ai/Dhir-2B-GGUF
 - Modelo base: https://huggingface.co/zenteiq-ai/Dhir-2B
-- Variante mayor de la familia: https://huggingface.co/zenteiq-ai/Dhir-5B-A1.7B-GGUF
-- Sitio del autor: https://www.zenteiq.ai
+- Modelo hermano MoE: https://huggingface.co/zenteiq-ai/Dhir-5B-A1.7B-GGUF
+- Web de ZenteiQ: https://www.zenteiq.ai
 - Ficha en AIKosh: https://aikosh.indiaai.gov.in/home/models/details/dhir_2b.html
-- Rama de soporte de llama.cpp: https://github.com/zenteiq-research/llama.cpp
+- Fork de llama.cpp con soporte Dhir: https://github.com/zenteiq-research/llama.cpp
 - llama.cpp upstream: https://github.com/ggml-org/llama.cpp
-- Binarios precompilados de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Guia de compilacion Vulkan: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#vulkan
-- Guia del backend OpenVINO: https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md#build-instructions
+- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
+- Guia de build Vulkan: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#vulkan
+- Guia de build OpenVINO: https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md#build-instructions

@@ -5,7 +5,7 @@
   "author": "webbrain-one",
   "url": "https://huggingface.co/webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic-GGUF",
   "created_at": "2026-11-16T03:46:11.000Z",
-  "updated_at": "2026-12-03T05:25:58.000Z",
+  "updated_at": "2026-12-04T05:51:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,8 +26,8 @@
     "multimodal",
     "image-text-to-text",
     "en",
-    "base_model:AveLabs/Qwen3.8-27B-Perplexing-Pegasus",
-    "base_model:quantized:AveLabs/Qwen3.8-27B-Perplexing-Pegasus",
+    "base_model:webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic",
+    "base_model:quantized:webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -41,7 +41,7 @@
   "storage_bytes": 185344652288,
   "storage_human": "185.3 GB",
   "context_length": 262144,
-  "base_model": "webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic, AveLabs/Qwen3.8-27B-Perplexing-Pegasus, perplexity-ai/pplx-decider-v1-27b, Qwen/Qwen3.8-27B",
+  "base_model": "webbrain-one/Qwen3.8-27B-Perplexing-Pegasus-Heretic",
   "formats": [
     "gguf"
   ],

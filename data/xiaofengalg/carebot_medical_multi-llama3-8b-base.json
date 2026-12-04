@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "XiaofengAlg/CareBot_Medical_multi-llama3-8b-base",
+  "slug": "xiaofengalg-carebot_medical_multi-llama3-8b-base",
+  "author": "XiaofengAlg",
+  "url": "https://huggingface.co/XiaofengAlg/CareBot_Medical_multi-llama3-8b-base",
+  "created_at": "2024-09-23T07:23:44.000Z",
+  "updated_at": "2026-12-04T11:27:46.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "arxiv:2412.15236",
+    "zh",
+    "en",
+    "dataset:BAAI/IndustryCorpus2",
+    "dataset:BAAI/IndustryCorpus2_medicine_health_psychology_traditional_chinese_medicine",
+    "dataset:BAAI/IndustryInstruction",
+    "base_model:meta-llama/Meta-Llama-3-8B",
+    "base_model:finetune:meta-llama/Meta-Llama-3-8B",
+    "license:llama3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 16060563600,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "meta-llama/Meta-Llama-3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

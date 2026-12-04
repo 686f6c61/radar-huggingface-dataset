@@ -2,48 +2,51 @@
 
 ## Resumen
 
-jasmine-yomi-2b-GGUF es la version cuantizada en formato GGUF del modelo pakutoma/jasmine-yomi-2b, un modelo especializado en la conversion de texto japones a lectura (grapheme-to-phoneme, G2P), es decir, en asignar la lectura correcta a los kanji y generar furigana. La cuantizacion la ha realizado mradermacher, un autor habitual de conversiones GGUF para la comunidad, y se distribuye bajo licencia Apache 2.0. El modelo base tiene 2.390.384.448 parametros (aproximadamente 2,4 mil millones) y esta etiquetado como derivado de la familia Qwen3.5, segun los tags de la model card.
+jasmine-yomi-2b es un modelo especializado en la conversion grafema-fonema (g2p) del japones, es decir, en predecir la lectura (yomi) de los kanji y generar furigana. Lo desarrolla pakutoma y esta construido sobre la arquitectura Qwen3.5, con 2.390.384.448 parametros totales (aproximadamente 2,4 mil millones). Resuelve un problema muy concreto del procesado del japones: la ambiguedad de lectura de los kanji, que depende del contexto y que los sistemas TTS, los diccionarios y las herramientas de accesibilidad necesitan resolver con precision.
 
-El problema que resuelve es concreto y bien delimitado: la lectura de kanji en japones es ambigua (un mismo caracter puede tener varias lecturas segun el contexto y la palabra), y los sistemas genericos de sintesis de voz o de procesamiento de texto japones necesitan resolverla con precision. Este modelo se plantea como un componente especializado para esa tarea, no como un modelo conversacional general.
+Esta ficha documenta la version cuantizada en GGUF publicada por mradermacher, que facilita la ejecucion local del modelo en CPU y GPU de consumo mediante llama.cpp y entornos compatibles. El modelo original esta disponible en formato transformers y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Esta ficha describe tanto el modelo base como la version GGUF. La informacion disponible es limitada: la model card del repositorio cuantizado es fundamentalmente una plantilla de mradermacher con la tabla de cuantizaciones, y no incluye detalles sobre arquitectura interna, datos de entrenamiento ni resultados de evaluacion, por lo que varios apartados se marcan como no disponibles.
+Su relevancia actual radica en que combina un modelo pequeno (apto para inferencia en hardware modesto) con una tarea linguistica especializada y bien delimitada, lo que lo hace practico para integrarse en pipelines de procesamiento de texto japones donde la latencia y el coste por token importan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como qwen3_5 en los tags; detalles no publicados) |
-| Parametros totales | 2.390.384.448 (~2,4 mil millones) |
-| Parametros activos | no aplica (no hay indicios de que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5, segun tags del modelo) |
+| Parametros totales | 2.390.384.448 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (version cuantizada); el base en safetensors/transformers |
+| Formato de pesos | GGUF (version cuantizada); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. Los tags del repositorio lo asocian a la familia qwen3_5, lo que sugiere una arquitectura transformer decoder-only derivada de esa linea, pero no se confirma en la documentacion disponible. El modelo esta especializado en japones y en la tarea de lectura de kanji (yomi), con etiquetas que indican g2p, kanji-reading y furigana.
+El modelo se basa en la arquitectura Qwen3.5, segun los tags de la model card, y esta especializado en la tarea de lectura de kanji (yomi) y generacion de furigana. Los datos de entrenamiento declarados incluyen el dataset pakutoma/reazonspeech-v2-reading, orientado a lecturas de texto japones, y statmt/cc100, un corpus multilingue de gran escala del que se habra extraido la porcion japonesa. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco se han publicado datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio GGUF no aporta informacion sobre innovaciones tecnicas. La cuantizacion es estatica (static quants), sin versiones ponderadas/imatrix disponibles en el momento de la publicacion, segun indica el propio autor de la conversion.
+La innovacion principal no reside en la arquitectura sino en la especializacion: un modelo de ~2,4 mil millones de parametros ajustado para una tarea linguistica concreta, lo que permite obtener lecturas de kanji contextualmente correctas con un coste computacional bajo. No se dispone de detalles sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Conversion de texto japones a lectura (grapheme-to-phoneme): asignacion de lectura a kanji en contexto.
+- Prediccion de la lectura (yomi) de kanji en contexto, resolviendo lecturas on'yomi y kun'yomi segun la frase.
 - Generacion de furigana para texto japones.
-- Resolucion de lecturas ambiguas de kanji (yomi) segun la palabra y el contexto.
-- Modelo monolingue: solo japones.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
-- No se documenta un modo de pensamiento (thinking mode) ni capacidades conversacionales generales.
+- Conversion grafema-fonema (g2p) del japones, util para sintesis de voz.
+- Procesamiento de texto japones a nivel de frase y parrafo (la longitud exacta de contexto no esta documentada).
+- No consta soporte de tool calling ni de function calling en la informacion disponible.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingues limitadas al japones.
+- No consta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Preprocesado para sintesis de voz (TTS) en japones: el modelo puede resolver la lectura de kanji antes de enviar el texto a un motor TTS, evitando pronunciaciones incorrectas en nombres propios y terminos poco frecuentes.
-- Anotacion de furigana en textos educativos o materiales para estudiantes de japones: se puede procesar un texto y generar la lectura sobre cada kanji para su publicacion en libros de texto o aplicaciones de aprendizaje.
-- Indexacion y busqueda fonetica: convertir documentos japoneses a su lectura permite construir indices de busqueda por sonido o por kana, util en sistemas de recuperacion de informacion.
-- Normalizacion de texto para pipelines de NLP: en tareas de analisis morfologico o de traduccion automatica, la lectura correcta de kanji mejora la calidad de etapas posteriores.
-- Aplicaciones de lectura asistida: integracion en lectores de pantalla o extensiones de navegador que muestran furigana automaticamente al usuario.
-- Procesamiento de nombres propios y entidades: la lectura de nombres japoneses es especialmente ambigua; un modelo especializado puede reducir errores en bases de datos de clientes o registros.
+- Sintesis de voz en japones (TTS): el modelo proporciona la lectura correcta de los kanji para que el motor TTS pronuncie el texto con la fonetica adecuada, evitando errores tipicos de lecturas ambiguas.
+- Generacion de furigana para materiales educativos: permite anadir automaticamente la lectura sobre los kanji en textos dirigidos a estudiantes o lectores noveles.
+- Diccionarios y herramientas de aprendizaje de japones: integrado en un pipeline, puede enriquecer entradas lexicas con lecturas contextuales en lugar de listas estaticas de pronunciaciones.
+- Accesibilidad: conversion de texto japones a lectura para lectores de pantalla y sistemas de asistencia a personas con discapacidad visual.
+- Preprocesado para busqueda y recuperacion: normalizar la lectura de kanji mejora la indexacion fonetica y la coincidencia en buscadores en japones.
+- Procesamiento por lotes en servidor: al ser un modelo pequeno, puede ejecutarse en CPU o GPU modesta para anotar grandes volumenes de texto con latencia contenida.
+- Integracion en pipelines de NLP: como paso previo a traduccion automatica o analisis morfologico, donde la lectura correcta de kanji mejora la calidad de las etapas posteriores.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: Q2_K ~1,2 GB; Q3_K_S ~1,3 GB; Q4_K_M ~1,7 GB; Q6_K ~2,1 GB; Q8_0 ~2,7 GB; f16 ~4,9 GB (tamanos de fichero indicados por el autor; el consumo real en memoria anade overhead del runtime).
-- Cabe con holgura en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4 y superiores; las versiones Q8_0 y f16 requieren 4-6 GB.
-- GPU recomendadas: no se especifican; para un modelo de 2,4 mil millones de parametros, una RTX 3060, RTX 4060 o superiores son suficientes. Para despliegues en servidor, A100 o H100 no son necesarias salvo por requisitos de concurrencia.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. El modelo base esta en formato transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB con Q2_K, 1,6-1,7 GB con Q4_K_S/Q4_K_M, 2,1 GB con Q6_K y 2,7 GB con Q8_0; la version f16 ocupa unos 4,9 GB.
+- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM es suficiente para las cuantizaciones Q4-Q8; para f16 basta con 6 GB. En entornos de servidor, A100, H100 o L4 no son necesarias por el tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, y entornos compatibles con GGUF; el modelo base puede servirse con transformers y, previsiblemente, con vLLM o TGI si se convierte a safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia baja en GPU de consumo, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables especializados en G2P japones en la documentacion proporcionada. Se indica "no disponible".
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia de categoria, se trata de un modelo especializado de ~2,4 mil millones de parametros para g2p japones, por lo que sus alternativas naturales serian otros modelos especializados en lectura de kanji o herramientas basadas en reglas y diccionarios, pero no se aportan datos de rendimiento comparativo.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| jasmine-yomi-2b (GGUF) | 2,39 B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo monolingue: solo soporta japones; no debe usarse para otras lenguas.
-- Especializado en una unica tarea (lectura de kanji/G2P); no es un modelo conversacional ni de proposito general.
-- No se han publicado evaluaciones de sesgo, alucinacion o robustez; se desconoce su comportamiento en dominios especializados (medicina, derecho, nombres extranjeros).
-- La model card del repositorio GGUF no documenta el proceso de entrenamiento del modelo base, lo que dificulta evaluar riesgos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base pakutoma/jasmine-yomi-2b, ya que la cuantizacion hereda sus obligaciones.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar la calidad en una tarea sensible al contexto como la lectura de kanji; se recomienda Q4_K_M o superior para produccion.
-- No hay versiones ponderadas/imatrix disponibles en el momento de la publicacion, segun el autor de la conversion.
+- El modelo esta especializado exclusivamente en japones; no es un modelo de proposito general y su uso fuera de la tarea g2p/yomi no esta documentado.
+- Riesgo de alucinacion en lecturas de kanji poco frecuentes o nombres propios, donde la ambiguedad es alta y los datos de entrenamiento pueden ser escasos.
+- No se documenta la longitud de contexto, lo que impide garantizar un rendimiento estable en textos muy largos.
+- Los sesgos concretos del modelo no estan documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento (reazonspeech-v2-reading y cc100) por si imponen restricciones adicionales sobre los datos derivados.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar la precision en lecturas ambiguas; se recomienda Q4_K_M o superior para produccion.
+- No consta soporte de tool calling ni de agentes, por lo que no debe emplearse como orquestador en flujos agenticos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/jasmine-yomi-2b-GGUF
+- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/jasmine-yomi-2b-GGUF
 - Modelo base: https://huggingface.co/pakutoma/jasmine-yomi-2b
-- Pagina de descargas del autor: https://hf.tst.eu/model#jasmine-yomi-2b-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#jasmine-yomi-2b-GGUF
+- Dataset de lecturas: https://huggingface.co/datasets/pakutoma/reazonspeech-v2-reading
+- Dataset CC100: https://huggingface.co/datasets/statmt/cc100
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

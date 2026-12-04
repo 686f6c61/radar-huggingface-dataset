@@ -2,106 +2,100 @@
 
 ## Resumen
 
-Kolibri 1.1 es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Aleph Alpha Research GmbH, centrado en razonamiento explícito y en los idiomas alemán e inglés. Es el sucesor de Kolibri 1 y mantiene el mismo enfoque de coste de servicio bajo: de sus 75.112 millones de parámetros totales solo se activan 3.440 millones por token, lo que reduce el coste computacional por token manteniendo la capacidad de un modelo mucho mayor.
+Bienenelfe 1.1 es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Aleph Alpha Research GmbH, centrado en razonamiento multi-paso y uso como asistente en aleman e ingles. Es el sucesor de Bienenelfe 1 y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribucion mas alla de las habituales. Con 75.112 millones de parametros totales y solo 3.44 mil millones activos por token, el modelo busca un equilibrio entre capacidad y coste de servicio: la fraccion activa mantiene el coste computacional por token bajo, mientras que la memoria necesaria para alojar todos los expertos es el principal requisito de hardware.
 
-La innovación principal frente a la versión anterior es la incorporación de atención dispersa (sparse attention) combinada con ventanas deslizantes en una proporción 4:1, lo que abarata el procesamiento de contextos largos. El modelo tiene una longitud de contexto nativa de 262.144 tokens y puede procesar hasta 1.048.576 tokens, aunque el propio autor recomienda no superar los 262.144 en tareas complejas.
+La arquitectura combina dos capas densas iniciales con 48 capas MoE que contienen 384 expertos enrutados, de los cuales se seleccionan 6 por token, mas un experto compartido. Incorpora atencion dispersa (sparse attention) con una proporcion 4:1 entre ventana deslizante y atencion dispersa, lo que abarata el procesamiento de contextos largos. La longitud de contexto nativa es de 262.144 tokens, ampliable hasta 1.048.576, aunque el propio autor recomienda no superar los 262.144 en tareas complejas.
 
-Es relevante ahora porque combina un modo de razonamiento explícito, soporte de tool calling y licencia Apache 2.0, lo que lo hace atractivo para despliegues comerciales en producción con requisitos de soberanía de datos europea y para aplicaciones de asistente en alemán e inglés.
+El modelo anade respecto a su predecesor un modo de razonamiento explicito y soporte de tool calling, y se posiciona en la frontera de Pareto entre rendimiento y coste de servicio segun las mediciones del autor. Es relevante ahora porque ofrece una alternativa europea, con licencia permisiva y enfocada en aleman, a los modelos MoE de gran escala de otros proveedores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con 2 capas densas seguidas de 48 capas MoE (384 expertos enrutados, 6 seleccionados por token, 1 experto compartido); atención con ventana deslizante y atención dispersa en proporción 4:1 |
-| Parametros totales | 75.112.665.344 (~75B) |
-| Parametros activos | 3.439.874.304 (~3,44B) por token |
-| Longitud de contexto | 262.144 tokens nativa; hasta 1.048.576 tokens (recomendado ≤262.144) |
-| Tipos de cuantizacion | Pesos FP8 disponibles; cuantizaciones GGUF publicadas en repo aparte |
-| Idiomas soportados | Alemán (de) e inglés (en) |
+| Arquitectura | Transformer MoE: 2 capas densas + 48 capas MoE (384 expertos enrutados, 6 seleccionados por token, 1 experto compartido); atencion 4:1 ventana deslizante / atencion dispersa |
+| Parametros totales | 75.112.665.344 (75B) |
+| Parametros activos | 3.439.874.304 (3.44B) por token |
+| Longitud de contexto | 262.144 tokens nativo; hasta 1.048.576 tokens (recomendado <=262.144) |
+| Tipos de cuantizacion | FP8 en el repo principal; cuantizaciones GGUF en repo separado |
+| Idiomas soportados | Aleman (de), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; GGUF en repositorio separado |
+| Formato de pesos | safetensors (repo principal), GGUF (repo de cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con 2 capas densas iniciales seguidas de 48 capas MoE. Cada capa MoE dispone de 384 expertos enrutados, de los que se seleccionan 6 por token, más un experto compartido. La atención combina ventana deslizante con atención dispersa en proporción 4:1: la mayoría de capas atienden solo al texto cercano y una minoría selecciona las partes relevantes del contexto, lo que abarata los contextos largos. El entrenamiento usó Muon como optimizador y Exact Quantile Balancing para el enrutamiento de expertos.
+El modelo es un transformer con 2 capas densas seguidas de 48 capas MoE. Cada capa MoE dispone de 384 expertos enrutados, de los que se activan 6 por token, mas un experto compartido siempre activo; esto da lugar a 3.44B parametros activos sobre un total de 75B. La atencion combina ventana deslizante y atencion dispersa en proporcion 4:1, disenada para reducir el coste de los contextos largos manteniendo la calidad en el texto cercano. El entrenamiento emplea el optimizador Muon y la tecnica Exact Quantile Balancing para el enrutamiento de expertos.
 
-Kolibri 1.1 continúa el entrenamiento desde un checkpoint de mid-training de Kolibri 1, que acumulaba 20T tokens de pre-entrenamiento y 3,42T de mid-training. Sobre esa base se añadieron 805B tokens de mid-training con atención dispersa y 201B tokens de contexto largo. El post-entrenamiento combinó SFT con datos bilingües filtrados (open source y sintéticos) y RL sobre un conjunto amplio de entornos que cubren razonamiento, uso agéntico y seguimiento de instrucciones. El coste total de las fases propias de Kolibri 1.1 fue de 5,52×10²² FLOPs, sin contar los 5,65×10²³ FLOPs del entrenamiento de la base heredada.
+El entrenamiento parte de un checkpoint de Bienenelfe 1 tras 20T tokens de preentrenamiento y 3.42T de mid-training. Sobre esa base se anaden 805B tokens de mid-training con atencion dispersa y 201B tokens de contexto largo. El post-entrenamiento incluye una fase de SFT con datos bilingues filtrados (mezcla de datasets abiertos y datos sinteticos) y una fase de RL sobre un conjunto amplio de entornos que cubren razonamiento, uso agentico y seguimiento de instrucciones. El coste computacional declarado para las fases propias de la version 1.1 es de 5.52x10^22 FLOPs, sin contar el entrenamiento heredado de Bienenelfe 1 (5.65x10^23 FLOPs hasta el checkpoint base). El corte de conocimiento es el 18 de junio de 2026 en ambos idiomas.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en alemán e inglés.
-- Modo de razonamiento explícito (reasoning mode) activable.
-- Razonamiento multi-paso y descomposición de problemas complejos.
-- Generación y comprensión de código.
-- Tool calling / function calling para integración con APIs y herramientas externas.
-- Comportamiento agéntico: planificación y ejecución de flujos con múltiples pasos y llamadas a herramientas.
-- Procesamiento de documentos largos y recuperación aumentada (RAG) gracias a su contexto de 262.144 tokens nativos.
-- Extracción estructurada de información a partir de texto.
-- Conocimiento implícito con fecha de corte el 18 de junio de 2026 (EN y DE); puede acceder a información más reciente mediante herramientas.
+- Generacion de texto conversacional en aleman e ingles.
+- Razonamiento multi-paso con modo de razonamiento explicito (etiquetas think).
+- Generacion y comprension de codigo.
+- Tool calling / function calling para integracion con APIs y entornos externos.
+- Comportamiento agentico: planificacion y ejecucion de tareas en varios pasos con entornos de RL especificos.
+- Extraccion estructurada de informacion a partir de texto.
+- Procesamiento de documentos largos y RAG gracias a su contexto nativo de 262.144 tokens.
+- Capacidad multilingue limitada a aleman e ingles.
 
 ## Casos de uso
 
-- Asistente corporativo en alemán e inglés: el modelo puede mantener conversaciones multi-turno con contexto largo (262.144 tokens) y responder con razonamiento explícito, adecuado para atención interna o soporte a empleados en empresas con requisitos de soberanía de datos.
-- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o explicación de errores, con la ventaja de su bajo coste por token al activar solo 3,44B parámetros.
-- RAG sobre documentación extensa: su contexto nativo de 262.144 tokens permite ingerir manuales, contratos o expedientes completos sin trocear en exceso, reduciendo pérdida de contexto en la recuperación.
-- Agentes autónomos multi-paso: el modo de razonamiento y el soporte de tool calling permiten construir agentes que planifican, llaman a APIs y verifican resultados en flujos de automatización de back-office.
-- Extracción estructurada de datos: a partir de documentos legales, financieros o técnicos en alemán e inglés, el modelo puede devolver JSON u otras estructuras con campos definidos, útil en pipelines de digitalización documental.
-- Procesamiento de documentos largos: análisis de informes anuales, expedientes administrativos o contratos de cientos de páginas gracias a la ventana de hasta 1.048.576 tokens (con la cautela de calidad más allá de 262.144).
-- Asistente de investigación y análisis: razonamiento multi-paso sobre literatura científica o técnica en alemán e inglés, con capacidad de citar y sintetizar fuentes largas.
+- Asistencia en atencion al cliente en aleman e ingles: el modelo puede mantener conversaciones multi-turno con contexto largo (hasta 262.144 tokens) e integrarse mediante tool calling con sistemas de tickets o CRM para consultar pedidos y estado de cuentas.
+- Generacion de codigo en produccion: soporta tool calling y puede conectarse a pipelines de CI/CD para generar parches, revisar diffs o ejecutar pruebas a traves de herramientas externas, con el modo de razonamiento activado en tareas complejas.
+- RAG sobre documentacion corporativa extensa: su ventana nativa permite incluir manuales, contratos o normativas completas en el contexto sin fragmentacion agresiva, reduciendo perdida de informacion entre trozos.
+- Agentes autonomos de investigacion: combinando razonamiento multi-paso y tool calling, el modelo puede planificar busquedas, consultar fuentes externas y sintetizar resultados en un unico flujo.
+- Extraccion estructurada de datos: conversion de facturas, informes o correos en JSON u otros formatos definidos, aprovechando el seguimiento de instrucciones reforzado con RL.
+- Asistente interno bilingue para empresas alemanas: al estar entrenado especificamente en aleman e ingles y bajo Apache 2.0, encaja en despliegues on-premise con requisitos de soberania de datos.
+- Procesamiento de expedientes legales o administrativos largos: la extension a 1.048.576 tokens permite analizar conjuntos documentales muy grandes, aunque con posible perdida de calidad mas alla de 262.144 tokens.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparación de puntuación agregada frente a coste de servicio (GPU-horas por 1.000 tareas de evaluación), medida con vLLM 0.33 en un nodo de 8×B200 con pesos de 8 bits:
+Segun la informacion del autor, Bienenelfe 1.1 obtiene una puntuacion global ponderada del 73,2 % en su suite de evaluacion, frente al 66,6 % de Bienenelfe 1.0, con un coste de 0,21 horas-GPU por cada 1.000 tareas de evaluacion frente a 0,72 del predecesor (3,4 veces menos). El modelo se situa en la frontera de Pareto junto a Qwen3.8 Flash Next. No se detallan en la informacion disponible los resultados desglosados por benchmark individual (MMLU, HumanEval, GSM8K u otros).
 
-| Modelo | Puntuación agregada | GPU-horas / 1.000 tareas |
-|---|---|---|
-| Kolibri 1.1 | 73,2 % | 0,21 |
-| Kolibri 1.0 | 66,6 % | 0,72 |
-| Qwen3.8 Flash Next | en la frontera de Pareto (valor no especificado) | no disponible |
-| GLM-5.3 Flash | no disponible | 2,49 |
-| Qwen3.8 27B | no disponible | 1,97 |
+| Metrica | Bienenelfe 1.1 | Bienenelfe 1.0 | Qwen3.8 Flash Next | GLM-5.3 Flash | Qwen3.8 27B |
+|---|---|---|---|---|---|
+| Puntuacion global ponderada | 73,2 % | 66,6 % | en frontera de Pareto | fuera de eje (>1,3) | fuera de eje (>1,3) |
+| Horas-GPU / 1.000 tareas | 0,21 | 0,72 | no disponible | 2,49 | 1,97 |
 
-No se han publicado en la información disponible resultados desglosados por benchmark individual (MMLU, HumanEval, GSM8K u otros) ni comparativas numéricas completas con los modelos citados.
+Las mediciones de coste se realizaron con vLLM 0.33 sobre un nodo de 8xB200 con pesos de 8 bits, midiendo throughput en ocho longitudes de contexto (1k a 256k tokens) y probando varias configuraciones de paralelismo (TP, DP, EP).
 
 ## Requisitos de hardware
 
-- Huella de memoria del modelo: ~77,6 GB.
-- Mínimo recomendado por el autor: 2× H100 SXM5, 2× H200, 1× B200 o 1× B300.
-- Configuración recomendada: 4× H100 SXM5, 2× H200, 2× B200 o 1× B300.
-- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) con pesos completos; sería necesario recurrir a cuantizaciones GGUF agresivas y offloading, con degradación de rendimiento.
-- Opciones de despliegue: vLLM (librería declarada en el repo, con soporte de pesos FP8), llama.cpp u Ollama mediante las cuantizaciones GGUF publicadas en el repositorio separado.
-- Throughput y latencia: el autor reporta mediciones con vLLM 0.33 en 8×B200 probando varios layouts (TP1, TP2, TP4, TP8, DP4+EP4, DP8+EP8, DP4×TP2+EP8, DP2×TP4+EP8, TP8+EP8) y conservando el más rápido por modelo, pero no se detallan cifras absolutas de tokens por segundo en la información disponible.
+- Huella de memoria del modelo: aproximadamente 77,6 GB.
+- Minimo recomendado por el autor: 2x H100 SXM5, 2x H200, 1x B200 o 1x B300.
+- Configuracion recomendada: 4x H100 SXM5, 2x H200, 2x B200 o 1x B300.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) en precision completa; las cuantizaciones GGUF del repo separado podrian permitir despliegues en configuraciones multi-GPU de consumo, aunque no se detallan requisitos especificos.
+- Opciones de despliegue: vLLM (libreria oficial del repo), llama.cpp u Ollama mediante los GGUF publicados.
+- Throughput y latencia: el autor reporta 0,21 horas-GPU por 1.000 tareas de evaluacion en 8xB200 con pesos de 8 bits; no se publican cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kolibri 1.1 | 75B / 3,44B | 262.144 nativo (hasta 1.048.576) | Apache 2.0 | Hugging Face, pesos safetensors y GGUF |
-| Kolibri 1.0 | no disponible en la información | no disponible | no disponible | Hugging Face (predecesor) |
-| Qwen3.8 Flash Next | no disponible | no disponible | no disponible | citado en la comparativa de coste del autor |
-| GLM-5.3 Flash | no disponible | no disponible | no disponible | citado en la comparativa de coste del autor |
-| Qwen3.8 27B | no disponible | no disponible | no disponible | citado en la comparativa de coste del autor |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Rendimiento (score ponderado) | Coste (h-GPU/1k tareas) |
+|---|---|---|---|---|---|
+| Bienenelfe 1.1 | 75B / 3.44B | 262.144 (hasta 1.048.576) | Apache 2.0 | 73,2 % | 0,21 |
+| Bienenelfe 1.0 | no disponible | no disponible | Apache 2.0 | 66,6 % | 0,72 |
+| Qwen3.8 Flash Next | no disponible | no disponible | no disponible | en frontera de Pareto | no disponible |
+| GLM-5.3 Flash | no disponible | no disponible | no disponible | no disponible | 2,49 |
+| Qwen3.8 27B | 27B (aproximado por nombre) | no disponible | no disponible | no disponible | 1,97 |
 
-La información disponible solo permite comparar la puntuación agregada y el coste de servicio: Kolibri 1.1 obtiene 73,2 % a 0,21 GPU-horas por 1.000 tareas, frente a 66,6 % a 0,72 GPU-horas de Kolibri 1.0 (3,4 veces más coste). Qwen3.8 Flash Next se sitúa también en la frontera de Pareto según el autor, mientras que GLM-5.3 Flash (2,49) y Qwen3.8 27B (1,97) quedan fuera del eje de coste representado. No hay datos de parámetros, contexto ni licencia de esos modelos en la información proporcionada.
+Los datos de los modelos comparables provienen unicamente del grafico de coste publicado por el autor; no se dispone de sus especificaciones completas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a alemán e inglés; el rendimiento en otros idiomas no está garantizado ni documentado.
-- La calidad en tareas complejas puede degradarse más allá de los 262.144 tokens nativos, aunque el modelo acepte hasta 1.048.576.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el conocimiento implícito está cortado a 18 de junio de 2026 y la información posterior requiere uso de herramientas.
-- Sesgos potenciales derivados de los datos de entrenamiento (open source y sintéticos), no cuantificados en la información disponible.
-- El tamaño completo del modelo (~77,6 GB) obliga a hardware de gama alta (H100, H200, B200, B300) o a cuantizaciones GGUF con posible pérdida de calidad.
-- Aunque la licencia es Apache 2.0, Aleph Alpha publica una guía de uso responsable (RESPONSIBLE_USE.md) que conviene revisar antes de usos sensibles.
-- Aleph Alpha es firmante del Código de Prácticas de GPAI de la UE, lo que puede implicar obligaciones de documentación y transparencia para despliegues en la Unión Europea.
-- No se han publicado en la información disponible resultados desglosados por benchmark ni evaluaciones independientes de sesgo o robustez.
+- Solo soporta aleman e ingles; el rendimiento en otros idiomas no esta garantizado.
+- La calidad puede degradarse en contextos superiores a 262.144 tokens; el autor recomienda no superarlos en tareas complejas.
+- El corte de conocimiento es el 18 de junio de 2026; la informacion posterior solo puede obtenerse mediante herramientas externas.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en modo de razonamiento sin verificacion externa.
+- Aunque la licencia Apache 2.0 permite uso comercial, Aleph Alpha publica una guia de uso responsable (RESPONSIBLE_USE.md) que conviene revisar antes de desplegar en produccion.
+- El modelo requiere mantener en memoria los 75B parametros aunque solo active 3.44B por token, lo que encarece el alojamiento frente a modelos densos de tamano similar activo.
+- No se han publicado en la informacion disponible datos desglosados de sesgos por categoria; se desconoce el comportamiento diferencial en subgrupos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
-- Cuantizaciones GGUF: https://huggingface.co/Aleph-Alpha/Kolibri-1.1-GGUF
-- Blog post de Kolibri 1.1: https://aleph-alpha.com/en/blog/kolibri-1-1/
-- Tech report de Kolibri 1: https://aleph-alpha.com/downloads/tech-report.pdf
-- Guía de uso responsable: https://huggingface.co/Aleph-Alpha/Kolibri-1.1/blob/main/RESPONSIBLE_USE.md
-- Código de Prácticas GPAI de la UE: https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai
-- Paper arXiv 2512.11614: https://arxiv.org/abs/2512.11614
-- Paper arXiv 2601.17858: https://arxiv.org/abs/2601.17858
+- Hugging Face: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
+- Cuantizaciones GGUF: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1-GGUF
+- Blog post: https://aleph-alpha.com/en/blog/bienenelfe-1-1/
+- Tech report (Bienenelfe 1): https://arxiv.org/pdf/2610.31945
+- Guia de uso responsable: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1/blob/main/RESPONSIBLE_USE.md
+- Codigo de practicas GPAI de la UE: https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai
+- Papers adicionales referenciados en los tags: arxiv:2512.11614, arxiv:2601.17858

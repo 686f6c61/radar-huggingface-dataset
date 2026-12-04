@@ -5,7 +5,7 @@
   "author": "nmilian",
   "url": "https://huggingface.co/nmilian/pii-wsp-ettin-7m",
   "created_at": "2026-12-03T17:53:39.000Z",
-  "updated_at": "2026-12-03T17:58:55.000Z",
+  "updated_at": "2026-12-03T23:51:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -15,7 +15,7 @@
   ],
   "tags": [
     "safetensors",
-    "modernbert_pii_wsp",
+    "modernbert_pii",
     "pii",
     "pii-detection",
     "ner",
@@ -26,7 +26,6 @@
     "rust",
     "cpu",
     "quantized",
-    "weight-space-programming",
     "token-classification",
     "en",
     "dataset:nvidia/Nemotron-PII",
@@ -55,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nmilian/tiny-pii-redactor-7m",
+  "renamed_at": "2026-12-04T10:25:53.936Z",
   "benchmarks": [
     {
       "task": "PII Detection (35 Core High-Risk Entities)",

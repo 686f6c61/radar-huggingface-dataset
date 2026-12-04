@@ -2,104 +2,92 @@
 
 ## Resumen
 
-Aesa-1.0-27B-GGUF es la distribucion en formato GGUF del modelo Aesa-1.0-27B, un modelo de lenguaje de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) desarrollado originalmente por el usuario TheHerecy y cuantizado por mradermacher. El modelo esta especializado en dominios de seguridad informatica y pentesting, segun indican las etiquetas de su model card (security, pentest), y deriva de la familia Qwen3.5, tal como refleja la etiqueta qwen3_5. Se trata de un modelo afinado mediante QLoRA y posteriormente fusionado (merged) sobre una base Qwen3.5 de 27B.
+Aesa-1.0-27B es un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por AesaBlack, especializado en dominios de seguridad informática y pentesting. Está construido sobre la arquitectura Qwen3.5, según indican las etiquetas del repositorio, y ha sido afinado mediante QLoRA y posteriormente fusionado (merged) con el modelo base. La versión aquí descrita es la cuantización GGUF estática producida por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en una amplia gama de cuantizaciones estaticas GGUF (desde Q2_K hasta Q8_0), lo que facilita su despliegue en hardware de consumo mediante llama.cpp u Ollama, sin necesidad de GPU de datacenter. El repositorio incluye ademas ficheros multimodales (mmproj) en Q8_0 y f16, lo que sugiere capacidades de vision heredadas de la arquitectura base.
+El modelo resuelve la necesidad de un asistente conversacional especializado en tareas de ciberseguridad ofensiva y defensiva, con un enfoque declarado en pentesting. Su licencia Apache 2.0 facilita el uso comercial y la integración en productos propios, algo relevante frente a otros modelos de la misma categoría con licencias más restrictivas. El tamaño de 27B lo sitúa en un punto intermedio entre modelos pequeños de 7-8B, insuficientes para razonamiento técnico complejo, y modelos de 70B o superiores, que exigen infraestructura de servidor.
 
-El modelo esta publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y esta etiquetado unicamente para el idioma ingles. La fecha de creacion del repositorio es el 27 de noviembre de 2026 y, en el momento de la consulta, no registra descargas ni likes.
+La relevancia actual del modelo radica en la combinación de tres factores: un tamaño manejable para despliegue en una sola GPU de 24-48 GB con cuantizaciones agresivas, una especialización vertical en seguridad que reduce la necesidad de ingeniería de prompts, y la disponibilidad de un conjunto completo de cuantizaciones GGUF (desde Q2_K de 11,3 GB hasta Q8_0 de 29,1 GB) que cubren desde equipos con 16 GB de VRAM hasta estaciones de trabajo con GPU dedicada. El modelo está etiquetado únicamente para inglés, lo que limita su uso directo en castellano sin ajuste adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, segun etiqueta qwen3_5); no se detalla si es densa o MoE |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer basada en Qwen3.5 (según etiquetas del repositorio) |
+| Parametros totales | 27.320.697.856 (27,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
-| Modelo base | TheHerecy/Aesa-1.0-27B |
-| Metodo de ajuste | QLoRA + merged |
-| Tamano del repo | 192,3 GB |
-| Libreria | transformers |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Aesa-1.0-27B se construye sobre la arquitectura Qwen3.5, segun la etiqueta qwen3_5 presente en la model card. El proceso de entrenamiento declarado consiste en un ajuste fino mediante QLoRA seguido de una fusion (merge) de los adaptadores en los pesos base. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La información disponible indica que Aesa-1.0-27B se basa en la arquitectura Qwen3.5, un transformer decoder-only con 27,3 mil millones de parámetros. El proceso de entrenamiento declarado incluye un ajuste fino mediante QLoRA sobre el modelo base AesaBlack/Aesa-1.0-27B, seguido de una fusión (merge) de los adaptadores en los pesos del modelo. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO.
 
-La especializacion declarada es en seguridad informatica y pentesting, aunque la model card no detalla la naturaleza del corpus de ajuste ni las tareas concretas para las que fue optimizado. La presencia de ficheros mmproj (multi-modal supplement) indica que el modelo conserva o incorpora capacidades multimodales, presumiblemente vision, heredadas de la arquitectura base. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Las etiquetas del repositorio (security, pentest) y el nombre del modelo sugieren una especialización en tareas de ciberseguridad, aunque la model card no detalla la metodología de curación de datos ni los dominios concretos cubiertos. La presencia de archivos mmproj (suplemento multimodal) en las cuantizaciones indica que el modelo base podría tener capacidades de visión, aunque no se confirma en la documentación disponible. No se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con etiqueta conversational en los metadatos.
-- Especializacion declarada en seguridad informatica y pentesting (etiquetas security y pentest).
-- Capacidades multimodales: el repositorio incluye ficheros mmproj-Q8_0 y mmproj-f16, lo que indica soporte de entrada de imagenes.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere integracion con infraestructuras de inferencia tipo API.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta language: en.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés, orientada a dominios técnicos de seguridad informática.
+- Razonamiento especializado en pentesting y tareas de ciberseguridad ofensiva y defensiva, según las etiquetas del modelo.
+- Posible soporte multimodal (visión) inferido de la presencia de archivos mmproj en las cuantizaciones, aunque no confirmado en la model card.
+- Formato GGUF compatible con llama.cpp, lo que permite integración en pipelines de inferencia locales y entornos con endpoints compatibles (etiqueta endpoints_compatible).
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de vulnerabilidades asistido: el modelo, afinado en dominios de seguridad y pentesting, puede emplearse para revisar configuraciones, interpretar salidas de escaneres y redactar informes de hallazgos en ingles. Su tamano de 27B permite mantener contexto tecnico detallado en una sola sesion.
-- Formacion y simulacion de pentesting: puede generar escenarios de laboratorio, explicar tecnicas de explotacion en entornos controlados y responder preguntas de un analista junior, gracias a su especializacion declarada y a su naturaleza conversacional.
-- Asistencia en respuesta a incidentes: con las cuantizaciones Q4_K_M o Q5_K_M (17,1 y 19,7 GB respectivamente) puede desplegarse en estaciones de trabajo de seguridad para triaje de alertas y resumen de logs, sin depender de servicios en la nube.
-- Analisis de capturas y documentacion tecnica con vision: los ficheros mmproj permiten procesar imagenes, util para interpretar diagramas de red, capturas de pantalla de herramientas o salidas graficas de escaneres.
-- Despliegue en entornos air-gapped: al distribuirse en GGUF y con licencia Apache 2.0, puede ejecutarse en infraestructura aislada mediante llama.cpp u Ollama, requisito habitual en equipos de seguridad que no pueden enviar datos a APIs externas.
-- Generacion de documentacion de seguridad: redaccion de politicas, guias de hardening y procedimientos en ingles, aprovechando la ventana de contexto de la arquitectura Qwen3.5 (longitud exacta no disponible).
-- Integracion en pipelines CI/CD de analisis estatico: mediante la etiqueta endpoints_compatible, puede exponerse como servicio interno que revise codigo o configuraciones en busca de patrones inseguros.
+- Asistente de pentesting en laboratorio: el modelo puede mantener conversaciones multi-turno sobre técnicas de explotación, reconocimiento y post-explotación, sirviendo como copiloto para auditores de seguridad que trabajan en entornos controlados y necesitan consultas rápidas sin salir del aire gap local.
+- Análisis de vulnerabilidades y redacción de informes: dado su enfoque en seguridad, puede ayudar a estructurar hallazgos, clasificar severidades y redactar recomendaciones de remediación a partir de notas técnicas, reduciendo el tiempo de documentación en auditorías.
+- Formación y concienciación en ciberseguridad: el modelo puede generar escenarios de ataque simulados, preguntas de evaluación y explicaciones de conceptos como MITRE ATT&CK o OWASP Top 10, útil en programas de training interno para equipos de desarrollo.
+- Automatización de triaje de alertas: integrado mediante endpoints compatibles en un SOC, el modelo puede clasificar y resumir alertas de seguridad en lenguaje natural, priorizando incidentes según su criticidad y sugiriendo pasos de investigación inicial.
+- Generación de scripts de automatización ofensiva: el modelo puede producir scripts en Python o Bash para tareas repetitivas de reconocimiento (escaneo de puertos, enumeración de servicios), que el analista revisa y adapta antes de ejecutar en entornos autorizados.
+- Asistente de análisis de código seguro: en pipelines de revisión, el modelo puede señalar patrones de código potencialmente vulnerables (inyección SQL, desbordamientos, uso inseguro de criptografía) y proponer alternativas seguras, aprovechando su especialización en seguridad.
+- Despliegue en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones Q4_K_M (17,1 GB) y Q5_K_M (19,7 GB), el modelo puede ejecutarse en una RTX 4090 o RTX 3090 con 24 GB de VRAM, permitiendo uso local sin dependencia de APIs externas para equipos que manejan datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos unicamente, sin overhead de contexto):
-  - Q2_K: ~11,3 GB.
-  - Q3_K_M: ~13,8 GB.
-  - IQ4_XS: ~15,8 GB.
-  - Q4_K_M: ~17,1 GB.
-  - Q5_K_M: ~19,7 GB.
-  - Q6_K: ~22,5 GB.
-  - Q8_0: ~29,1 GB.
-- GPU de consumo: las cuantizaciones Q4_K_S y Q4_K_M (15,9 y 17,1 GB) caben en GPUs con 24 GB de VRAM como la RTX 3090 o RTX 4090, dejando margen para contexto. Q5_K_M y Q6_K requieren 24 GB con contexto reducido o GPU de 32 GB. Q8_0 necesita al menos 32 GB (A100 40GB, RTX A6000, o dos GPUs de 24 GB).
-- GPU de datacenter: A100 40GB/80GB, H100 80GB y L40S 48GB pueden alojar cualquier cuantizacion con contexto amplio.
-- Despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF. La etiqueta endpoints_compatible sugiere compatibilidad con APIs de inferencia; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se recomienda verificar compatibilidad.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia según cuantización: Q2_K requiere aproximadamente 11,3 GB; Q4_K_M, unos 17,1 GB; Q8_0, unos 29,1 GB. A estos valores hay que añadir el espacio para el contexto KV cache, que crece con la longitud de contexto configurada.
+- GPU recomendadas: para Q4_K_M y Q5_K_M, una RTX 4090 o RTX 3090 (24 GB) es suficiente; para Q8_0, se recomienda una A100 40 GB, H100 o una estación con dos GPU de 24 GB.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB, solo con Q2_K o Q3_K_S ajustando contexto) y GPUs con 24 GB o más para cuantizaciones Q4 en adelante.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; también servidores con endpoints compatibles con OpenAI según la etiqueta endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Como referencia orientativa, un modelo de 27B en Q4_K_M sobre una RTX 4090 suele generar entre 15 y 30 tokens por segundo, pero este dato no está confirmado para este modelo concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Especialización |
 |---|---|---|---|---|---|
-| Aesa-1.0-27B-GGUF | 27,3 B | no disponible | Apache 2.0 | GGUF | Especializado en seguridad/pentest, multimodal |
-| Qwen3.5-27B (base) | ~27 B | no disponible | no disponible | safetensors/GGUF | Modelo base del que deriva; capacidades generales |
-| Gemma 3 27B | 27 B | no disponible | Gemma license | safetensors/GGUF | Alternativa de tamano similar, multimodal |
-| Mistral Small 3 (24B) | 24 B | no disponible | Apache 2.0 | safetensors/GGUF | Alternativa generalista de tamano cercano |
+| Aesa-1.0-27B (este) | 27,3B | no disponible | Apache 2.0 | GGUF, safetensors | Seguridad y pentesting |
+| Qwen2.5-32B-Instruct | 32,5B | 128K (según documentación pública de Qwen) | Apache 2.0 | GGUF, safetensors | Generalista |
+| Mistral-Small-24B-Instruct | 24B | 32K (según documentación pública de Mistral) | Apache 2.0 | GGUF, safetensors | Generalista |
+| WhiteRabbitNeo-33B | 33B | no disponible | no disponible | GGUF, safetensors | Seguridad ofensiva |
 
-La comparativa se limita a caracteristicas estructurales; no se dispone de datos de rendimiento comparativo para Aesa-1.0-27B en la informacion proporcionada.
+La comparativa se basa en características públicas de modelos de tamaño similar; los datos de contexto de los modelos alternativos provienen de su documentación oficial y no de la información proporcionada para este modelo. Aesa-1.0-27B se distingue por su licencia Apache 2.0 combinada con especialización en seguridad, frente a alternativas como WhiteRabbitNeo cuya licencia puede ser más restrictiva.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.5 y afinarse en un corpus de seguridad no descrito, pueden persistir sesgos del modelo base y del dataset de ajuste.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; en dominios de seguridad, una alucinacion puede derivar en recomendaciones tecnicas incorrectas o peligrosas, por lo que requiere validacion humana.
-- Limitacion de idioma: el modelo esta etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Contexto: la longitud de contexto no se documenta en la informacion disponible, lo que impide planificar despliegues con ventanas largas.
-- Cuantizaciones bajas: Q2_K y Q3_K_S degradan la calidad; para uso en produccion se recomienda Q4_K_M o superior. Las cuantizaciones ponderadas/imatrix no estan disponibles segun el autor de la cuantizacion.
-- Uso dual: la especializacion en pentesting implica que el modelo puede generar contenido ofensivo; debe aplicarse con controles de acceso y en entornos autorizados.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base TheHerecy/Aesa-1.0-27B y la arquitectura Qwen3.5 pueden tener condiciones adicionales no reflejadas en esta ficha; conviene verificar la licencia del modelo original.
-- Fecha de creacion futura (2026-11-27) y cero descargas: el modelo no tiene validacion comunitaria ni evidencia de uso en produccion.
+- El modelo está etiquetado únicamente para inglés; su rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente sin ajuste adicional.
+- Riesgo de alucinación inherente a los modelos de 27B, especialmente en dominios técnicos donde puede inventar CVE, comandos o procedimientos inexistentes; toda salida debe verificarse antes de su uso.
+- La especialización en pentesting implica que el modelo puede generar contenido ofensivo; su uso debe limitarse a entornos autorizados y cumplir la legislación aplicable en materia de ciberseguridad.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineación en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario es responsable del cumplimiento normativo en su jurisdicción, especialmente en lo relativo a herramientas de seguridad ofensiva.
+- El contexto máximo no está documentado; planificar el despliegue con un contexto conservador hasta confirmar el límite real del modelo base.
+- La model card no detalla la composición del dataset de entrenamiento, lo que dificulta evaluar la cobertura y los sesgos del ajuste fino.
+- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Aesa-1.0-27B-GGUF
-- Modelo base: https://huggingface.co/TheHerecy/Aesa-1.0-27B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Aesa-1.0-27B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Aesa-1.0-27B-GGUF
+- Modelo base: https://huggingface.co/AesaBlack/Aesa-1.0-27B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Aesa-1.0-27B-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Aesa-1.0-27B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Shokou1/Qwen4-35B-A3B-Looped-2x-Q4",
+  "slug": "shokou1-qwen4-35b-a3b-looped-2x-q4",
+  "author": "Shokou1",
+  "url": "https://huggingface.co/Shokou1/Qwen4-35B-A3B-Looped-2x-Q4",
+  "created_at": "2026-12-04T06:43:20.000Z",
+  "updated_at": "2026-12-04T06:43:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "llama-cpp",
+    "gguf",
+    "looped-transformer",
+    "qwen4",
+    "research",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

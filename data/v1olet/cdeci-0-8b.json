@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "v1olet/CDeci-0.8B",
+  "slug": "v1olet-cdeci-0-8b",
+  "author": "v1olet",
+  "url": "https://huggingface.co/v1olet/CDeci-0.8B",
+  "created_at": "2026-12-04T06:43:17.000Z",
+  "updated_at": "2026-12-04T07:06:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "decision-model",
+    "system-1",
+    "coding-agents",
+    "tool-use",
+    "calibration",
+    "lora",
+    "text-classification",
+    "en",
+    "base_model:vllm-sr/d3-lite",
+    "base_model:adapter:vllm-sr/d3-lite",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 193202515,
+  "storage_human": "193 MB",
+  "context_length": null,
+  "base_model": "vllm-sr/d3-lite",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "v1olet - ctftime.org",
+      "url": "https://ctftime.org/team/442036",
+      "snippet": "CTFtime team profile,v1olet Overall rating place: 135 with 376.488 pts in 2026"
+    },
+    {
+      "title": "V1olet - YouTube",
+      "url": "https://www.youtube.com/@V1oletRbx",
+      "snippet": "Haii I’m V1olet! I make Roblox and relatable content!I love Roblox, swimming, bunnies and spending time with my friends I hope one …"
+    },
+    {
+      "title": "v1olet — CTF team",
+      "url": "https://ctf.v1olet.xyz/",
+      "snippet": "v1olet was founded in August 2026. We play jeopardy-style CTFs across web, pwn, reversing, crypto, forensics, OSINT and …"
+    },
+    {
+      "title": "V1olet - YouTube",
+      "url": "https://www.youtube.com/@V1olet_official",
+      "snippet": "@V1olet_official • she/her/hers • 1 video Hello we are one light official channel we are a K-pop group all male ...more Hello we are …"
+    },
+    {
+      "title": "Violet (@v1olet) • Instagram photos and videos",
+      "url": "https://www.instagram.com/v1olet/",
+      "snippet": "399 Followers, 331 Following, 691 Posts - Violet (@v1olet) on Instagram: \"Личный блог с личным мнением 👌 Look at the stars...🌟 …"
+    }
+  ]
+}

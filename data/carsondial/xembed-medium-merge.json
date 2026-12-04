@@ -5,7 +5,7 @@
   "author": "carsondial",
   "url": "https://huggingface.co/carsondial/xembed-medium-merge",
   "created_at": "2026-12-03T15:37:42.000Z",
-  "updated_at": "2026-12-03T15:38:04.000Z",
+  "updated_at": "2026-12-03T22:50:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

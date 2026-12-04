@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": 1972468480,
   "parameters_human": "1.97B",
-  "storage_bytes": 7889935120,
-  "storage_human": "7.9 GB",
+  "storage_bytes": 11834902680,
+  "storage_human": "11.8 GB",
   "context_length": null,
   "base_model": "ibm-granite/granite-4.0-h-micro",
   "formats": [

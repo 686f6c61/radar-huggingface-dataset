@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AXERA-TECH/AX8860-Demucs",
+  "slug": "axera-tech-ax8860-demucs",
+  "author": "AXERA-TECH",
+  "url": "https://huggingface.co/AXERA-TECH/AX8860-Demucs",
+  "created_at": "2026-12-04T06:18:08.000Z",
+  "updated_at": "2026-12-04T06:19:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "axmodel",
+    "axera",
+    "demucs-ax8860-npu2",
+    "audio-to-audio",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 126723958,
+  "storage_human": "127 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "爱芯元智半导体股份有限公司 - axera-tech.com",
+      "url": "https://axera-tech.com/en",
+      "snippet": "Axera Semiconductor Co., Ltd. (or Axera 0600.HK) is a global leader in AI inference SoC solutions. We specialize in delivering high …Read more"
+    },
+    {
+      "title": "M57 | Axera Semiconductor Co., Ltd.",
+      "url": "https://www.axera-tech.com/en/product/2826.html",
+      "snippet": "Designed for global intelligent front-view (IFV), DMS, OMS, domain controller markets, M57 provides high-performance AI and vision …Read more"
+    }
+  ]
+}

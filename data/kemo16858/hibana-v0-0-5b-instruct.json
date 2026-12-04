@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KEMO16858/Hibana-v0-0.5B-Instruct",
+  "slug": "kemo16858-hibana-v0-0-5b-instruct",
+  "author": "KEMO16858",
+  "url": "https://huggingface.co/KEMO16858/Hibana-v0-0.5B-Instruct",
+  "created_at": "2026-12-04T02:48:11.000Z",
+  "updated_at": "2026-12-04T02:53:23.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "japanese",
+    "conversational",
+    "ja",
+    "en",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 529090304,
+  "parameters_human": "529.1M",
+  "storage_bytes": 2117255288,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

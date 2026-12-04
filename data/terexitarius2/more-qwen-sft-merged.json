@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Terexitarius2/more-qwen-sft-merged",
+  "slug": "terexitarius2-more-qwen-sft-merged",
+  "author": "Terexitarius2",
+  "url": "https://huggingface.co/Terexitarius2/more-qwen-sft-merged",
+  "created_at": "2026-12-03T05:16:28.000Z",
+  "updated_at": "2026-12-04T02:45:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "halo-competition",
+    "white-circle",
+    "tool-use",
+    "sft",
+    "allocation",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404650,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Moves like Jagger - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Moves_like_Jagger",
+      "snippet": "\" Moves like Jagger \" is a song by American pop rock band Maroon 5 featuring American singer Christina Aguilera. It was released …Read more"
+    },
+    {
+      "title": "Maroon 5 – Moves Like Jagger Lyrics | Genius Lyrics",
+      "url": "https://genius.com/Maroon-5-moves-like-jagger-lyrics",
+      "snippet": "Jun 21, 2011 · “Moves Like Jagger” was first performed on an episode of The Voice, a singing competition which Adam Levine and …Read more"
+    },
+    {
+      "title": "Moves Like Jagger - Maroon 5 (Feat. Christina Aguilera) (Lyrics)",
+      "url": "https://m.youtube.com/watch?v=79KsODTir7Y",
+      "snippet": "Dec 29, 2023 · Take control, own me just for the night And if I share my secret You're gonna have to keep it Nobody else can see …Read more"
+    },
+    {
+      "title": "Moves Like Jagger - Maroon 5 (Feat. Christina Aguilera) (Lyrics)",
+      "url": "https://m.youtube.com/watch?v=GzUMdeecB_s",
+      "snippet": "Apr 21, 2021 · All the moves like Jagger I've got the moves like Jagger I've got the moves like Jagger I don't need to try to control you …Read more"
+    },
+    {
+      "title": "Moves like Jagger — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Moves_like_Jagger",
+      "snippet": "Moves like Jagger est une chanson du groupe américain Maroon 5 avec la participation de Christina Aguilera. Il est sorti en août …Read more"
+    }
+  ]
+}

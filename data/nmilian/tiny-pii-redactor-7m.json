@@ -5,7 +5,7 @@
   "author": "nmilian",
   "url": "https://huggingface.co/nmilian/tiny-pii-redactor-7m",
   "created_at": "2026-12-03T17:53:39.000Z",
-  "updated_at": "2026-12-03T22:23:49.000Z",
+  "updated_at": "2026-12-03T23:51:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

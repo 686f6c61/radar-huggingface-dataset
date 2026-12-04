@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/RecursiveSI-flint-v1.1-int4-R9700-loom",
   "created_at": "2026-12-03T18:26:26.000Z",
-  "updated_at": "2026-12-03T18:26:27.000Z",
+  "updated_at": "2026-12-03T23:10:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "loom-fun/RecursiveSI-flint-v1.1-int4-loom",
+  "renamed_at": "2026-12-04T09:04:31.226Z",
   "benchmarks": [],
   "sources": [
     {

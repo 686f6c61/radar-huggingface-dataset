@@ -2,98 +2,101 @@
 
 ## Resumen
 
-zlm-v1-tool-decisions es un modelo de lenguaje de 0,6 mil millones de parámetros desarrollado por zgpu-ai, obtenido mediante un ajuste fino con LoRA (r = 32, fusionado) sobre Qwen/Qwen3-0.6B. No es un modelo conversacional generalista: está especializado en una única tarea dentro de un bucle de agente, la decisión de enrutamiento de herramientas. Dada una conversación y un catálogo de herramientas expuestas por un servidor MCP o por una aplicación, el modelo devuelve qué herramientas hay que invocar y con qué argumentos exactos, o el literal `NO_TOOL` cuando la conversación ya contiene la respuesta.
+zlm-v1-tool-decisions es un modelo de lenguaje de 0,6 mil millones de parametros desarrollado por zgpu-ai (HeroGPU), obtenido mediante un ajuste fino con LoRA (r = 32, fusionado posteriormente) sobre Qwen/Qwen3-0.6B. No es un modelo conversacional generalista: esta especializado en una unica tarea dentro de un bucle de agente, la decision de que herramientas invocar en un turno de conversacion y con que argumentos exactos. Dada una lista de mensajes estilo OpenAI y un catalogo de esquemas de funciones (proveniente de un servidor MCP o de una aplicacion), el modelo devuelve uno o varios bloques de llamada a herramienta o el literal `NO_TOOL`.
 
-Su relevancia práctica es de latencia y coste: realiza esta decisión en unos pocos tokens (aproximadamente 100 ms en una GPU de portátil para una petición típica de 1.300 tokens), lo que permite mover un paso que antes requería un modelo de 30B en un centro de datos a una GPU de consumo en el borde. El modelo no redacta la respuesta final al usuario; esa tarea queda para un modelo separado que consume los resultados de las herramientas. La versión `zlm-v1-tool-decisions-Q8_0.gguf` es el fichero exacto que ZeroGPU ejecuta en producción en dispositivos de borde.
+El problema que resuelve es concreto: en la mayoria de arquitecturas de agentes, la mayor parte de la latencia se consume en decidir el siguiente paso. Este modelo aisla ese paso en una inferencia de pocos tokens (unos 100 ms en una GPU de portatil para una peticion tipica de 1.300 tokens) y lo hace ejecutable en el borde. Incluye un segundo modo de peticion que revisa llamadas de seguimiento propuestas tras recibir la salida de una herramienta, de modo que una instruccion inyectada en una pagina web o en un resultado de busqueda no se convierta en una accion ejecutada.
 
-La arquitectura subyacente es un transformer denso de Qwen3 con 28 capas, tamaño oculto 1.024, 16 cabezas de atención y 8 cabezas KV, con un vocabulario de 151.936 tokens. El contexto de producción es de 24.576 tokens, suficiente para el catálogo de herramientas del agente de producción más grande (unos 19K tokens antes de cualquier historial), aunque el modelo base soporta 40.960.
+Es relevante ahora porque demuestra que una tarea de enrutamiento que antes requeria modelos de decenas de miles de millones de parametros puede resolverse con 0,6B en hardware de consumo, manteniendo el mismo formato de respuesta compatible con OpenAI. El modelo se sirve como `zlm-v1-tool-decisions` en la API de HeroGPU y su fichero `zlm-v1-tool-decisions-Q8_0.gguf` es el que se ejecuta en produccion en dispositivos de borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), 28 capas, hidden size 1.024, 16 cabezas de atención, 8 cabezas KV |
+| Arquitectura | Transformer decoder-only (Qwen3), 28 capas, hidden size 1.024, 16 cabezas de atencion, 8 cabezas KV, ajuste fino LoRA (r = 32) fusionado |
 | Parametros totales | 596.049.920 (0,44B sin embeddings) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 24.576 tokens en producción; el modelo base soporta 40.960 |
-| Tipos de cuantizacion | GGUF Q8_0 disponible (fichero de producción en borde); bf16 como referencia evaluada |
-| Idiomas soportados | Inglés para instrucciones y descripciones de herramientas; enrutamiento funcional de mensajes de usuario en otros idiomas (español y alemán verificados en el conjunto de evaluación) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 24.576 tokens en produccion (el modelo base soporta 40.960) |
+| Tipos de cuantizacion | GGUF Q8_0 (fichero de produccion en borde); pesos safetensors en bf16 en el repo |
+| Idiomas soportados | Ingles para instrucciones y descripciones de herramientas; enrutamiento funcional de mensajes de usuario en otros idiomas (espanol y aleman verificados en el conjunto de evaluacion) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp) |
+| Formato de pesos | safetensors, GGUF |
+| Vocabulario | 151.936 tokens |
+| Decodificacion recomendada | greedy (temperature: 0) |
+| Tamano del repo | 3,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer denso de 28 capas con atención de 16 cabezas y 8 cabezas KV (GQA), y se ajusta con LoRA de rango 32 que posteriormente se fusiona en los pesos base. La tarea se formula como tool calling al estilo OpenAI: la entrada es un array `messages` estándar más un array `tools` de esquemas de función, y la salida es un bloque `<tool_call>` por cada llamada o el literal `NO_TOOL`. El modelo se entrenó con el modo de razonamiento (thinking) desactivado, y la plantilla de chat del repositorio lo mantiene apagado salvo que la petición active `enable_thinking: true`.
+El modelo parte de Qwen3-0.6B, un transformer decoder-only denso con 28 capas, dimension oculta de 1.024, 16 cabezas de atencion con 8 cabezas KV (GQA) y un vocabulario de 151.936 tokens. El ajuste se realizo con LoRA de rango 32 y posteriormente se fusiono en los pesos base, de modo que la inferencia no requiere adaptadores separados. El entrenamiento se llevo a cabo con el modo de razonamiento (thinking) desactivado; la plantilla de chat del repositorio lo mantiene apagado salvo que la peticion incluya `enable_thinking: true`, y el modelo fue entrenado sin ese modo.
 
-Un aspecto técnico destacable es la dependencia estricta de las instrucciones de sistema: el modelo espera el contenido de `router_instructions.txt` como mensaje de sistema, con la fecha actual y opcionalmente la ubicación del usuario rellenadas, y fue entrenado únicamente con esas instrucciones. La plantilla renderiza las herramientas en el turno de sistema con el formato estilo Hermes de Qwen3. Además del modo de selección de herramientas, el modelo tiene un segundo modo de petición que revisa llamadas de seguimiento propuestas tras recibir la salida de una herramienta, de forma que una instrucción inyectada en una página web o en un resultado de búsqueda no se convierta en una acción. La decodificación recomendada es greedy (`temperature: 0`), ya que `generation_config.json` conserva los valores de muestreo del modelo base. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+La innovacion principal no es arquitectonica sino de especializacion y de formato. El modelo espera como mensaje de sistema las instrucciones de enrutamiento del fichero `router_instructions.txt`, con la fecha actual y opcionalmente la ubicacion del usuario rellenadas, y fue entrenado exclusivamente con esas instrucciones, que deben mantenerse literales. Las herramientas se renderizan en el turno de sistema con el formato estilo Hermes de Qwen3, y las salidas de herramienta se devuelven como mensajes con `role: "tool"` delimitados por etiquetas de tipo `tool_output` y marcados explicitamente como datos, no instrucciones. El modelo no detalla el numero de tokens de entrenamiento ni la composicion del dataset; esa informacion no esta disponible en la model card.
 
 ## Capacidades
 
-- Selección de herramientas: identifica qué herramientas del catálogo deben ejecutarse para el último mensaje del usuario, incluyendo selección múltiple y paralela cuando la pregunta tiene varias partes.
-- Generación de argumentos autocontenidos: resuelve referencias del tipo "su cotización bursátil" o "este fin de semana" en argumentos explícitos y completos según el esquema JSON de cada herramienta.
-- Abstención explícita: devuelve `NO_TOOL` cuando la conversación ya contiene la respuesta o no se requiere ninguna herramienta.
-- Verificación de llamadas de seguimiento: modo secundario que revisa llamadas propuestas después de recibir salida de herramientas, como defensa frente a inyección de prompt en el contenido de resultados.
-- Integración con MCP: los campos `name`, `description` e `inputSchema` de una entrada `tools/list` se mapean directamente a la forma OpenAI `{"type": "function", "function": {...}}`.
-- Enrutamiento multilingüe parcial: las preguntas en otros idiomas se enrutan correctamente y las consultas de búsqueda generadas conservan el idioma del usuario.
-- No incluye generación de la respuesta final al usuario, visión, audio ni tool calling autónomo sin validación por parte de la aplicación.
+- Seleccion de herramientas: dado un catalogo de esquemas de funciones, decide que herramientas deben ejecutarse en el turno actual, incluyendo varias en paralelo cuando la pregunta tiene varias partes.
+- Abtencion explicita: devuelve el literal `NO_TOOL` cuando la conversacion ya contiene la respuesta o no se requiere ninguna accion.
+- Generacion de argumentos: resuelve referencias anafóricas y temporales ("su cotizacion", "este fin de semana") en argumentos autocontenidos y validos contra el esquema JSON de cada herramienta.
+- Verificacion de seguimiento: segundo modo de peticion que revisa llamadas propuestas tras recibir la salida de una herramienta, como defensa frente a inyeccion de prompts en el contenido devuelto.
+- Formato compatible con OpenAI: entrada `messages` + `tools`, salida con bloques de llamada a herramienta, integrable en endpoints compatibles.
+- Mapeo directo desde MCP: las entradas de `tools/list` (`name`, `description`, `inputSchema`) se transforman en el esquema de funcion de OpenAI.
+- Enrutamiento multilingue parcial: las instrucciones y descripciones de herramientas estan en ingles, pero los mensajes de usuario en otros idiomas se enrutan correctamente y las consultas de busqueda generadas conservan el idioma del usuario.
+- No incluye generacion de la respuesta final al usuario: esa parte la asume un modelo separado que redacta a partir de los resultados de las herramientas.
 
 ## Casos de uso
 
-- Enrutamiento de turnos en un asistente conectado a MCP: el modelo recibe la conversación y el catálogo de herramientas del servidor MCP y decide qué invocar en cada turno, con un contexto de 24.576 tokens que cubre catálogos de hasta unos 19K tokens sin agotar la ventana.
-- Selección de herramienta en agentes con múltiples herramientas: cuando el agente expone decenas de funciones, el modelo elige la adecuada y genera los argumentos, evitando enviar el catálogo completo a un modelo grande en cada paso.
-- Function calling autónomo tras un endpoint compatible con OpenAI: el modelo puede desplegarse como router independiente que devuelve bloques `<tool_call>` validables contra el esquema JSON de cada herramienta antes de su ejecución.
-- Protección de bucles de agente contra inyección de prompt: el modo de verificación de llamadas de seguimiento revisa las acciones propuestas después de que llegue salida de herramientas, de modo que texto malicioso incrustado en una página web o en un resultado de búsqueda no se traduzca en una acción ejecutada.
-- Ejecución en dispositivo de borde: con el fichero Q8_0 GGUF y llama.cpp, el modelo corre en portátiles y estaciones de trabajo con GPU de consumo, con una latencia de aproximadamente 100 ms por petición típica de 1.300 tokens, lo que permite asistentes locales sin conexión a la nube.
-- Reducción de coste en pipelines de agentes de producción: al delegar el paso de decisión a un modelo de 0,6B, se libera el modelo grande para la generación de la respuesta final, reduciendo el coste por turno y el consumo de VRAM en el servidor.
-- Enrutamiento de consultas de búsqueda multilingües: el modelo genera consultas de búsqueda en el idioma del usuario aunque las instrucciones y descripciones de herramientas estén en inglés, útil en asistentes con base de usuarios internacional.
+- Enrutamiento de turnos en asistentes conectados por MCP: el modelo recibe el catalogo de herramientas del servidor MCP y la conversacion, y devuelve que llamadas ejecutar; su ventana de 24.576 tokens cubre catalogos de hasta unas 19K tokens como el del agente de produccion mas grande citado por el autor.
+- Llamada a funciones detras de un endpoint compatible con OpenAI: se expone como servicio de function-calling independiente y el cliente envia `messages` y `tools` en el formato estandar, sin cambios en el codigo de integracion.
+- Seleccion de herramientas en paralelo para agentes: cuando una pregunta combina varias necesidades (por ejemplo, buscar producto y consultar stock), el modelo emite varias llamadas en un solo turno, lo que reduce el numero de idas y vueltas del bucle.
+- Defensa frente a inyeccion de prompts en el bucle del agente: el modo verificador revisa las llamadas de seguimiento propuestas despues de que llegue la salida de una herramienta, de modo que una instruccion incrustada en una pagina web o en un resultado de busqueda no se convierta en una accion ejecutada.
+- Ejecucion en el borde y en portatiles: con el fichero Q8_0 GGUF y unos 100 ms por peticion tipica de 1.300 tokens en una GPU de portatil, es viable en la aplicacion HeroGPU Edge o en un worker Node.js o Docker local, sin depender de la nube.
+- Reduccion de coste y latencia en pipelines de agentes existentes: al sustituir la fase de decision por un modelo de 0,6B, se libera el modelo grande para la generacion de la respuesta final y se recorta el coste por turno.
+- Normalizacion de referencias en consultas de busqueda: el modelo convierte expresiones dependientes del contexto en argumentos completos antes de que la aplicacion ejecute la busqueda, lo que mejora la precision de las consultas sin logica adicional en el cliente.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
-| Tool-set accuracy (bf16) | 0,89 |
-| Tool-set accuracy (Q8_0 GGUF, fichero de borde) | 0,88 |
-| Follow-up verifier accuracy (bf16 y Q8_0) | 1,00 |
+| Precision de conjunto de herramientas (bf16) | 0,89 |
+| Precision de conjunto de herramientas (GGUF Q8_0, fichero de borde) | 0,88 |
+| Precision del verificador de seguimiento (bf16 y Q8_0) | 1,00 |
 
-El conjunto de evaluación es `eval/agreement_set.jsonl`, con 100 filas etiquetadas de enrutamiento sobre 4 catálogos de herramientas (tipo `zgpu-ai/zlm-v1-tool-decisions-eval`). No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales en la información disponible.
+El conjunto de evaluacion es `eval/agreement_set.jsonl`, con 100 filas etiquetadas de enrutamiento sobre 4 catalogos de herramientas, publicado como `zgpu-ai/zlm-v1-tool-decisions-eval`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 1,2 GB de pesos más overhead de contexto; en Q8_0 GGUF, aproximadamente 0,6-0,7 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para bf16; el modelo está pensado para GPU de consumo y estaciones de trabajo de borde.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares, así como en portátiles con GPU discreta.
-- Opciones de despliegue: transformers, llama.cpp (fichero Q8_0 GGUF), text-generation-inference (tag `text-generation-inference`), endpoints compatibles con OpenAI y la API de ZeroGPU.
-- Latencia y throughput: aproximadamente 100 ms por petición típica de 1.300 tokens en una GPU de portátil, según el autor. No se dispone de cifras de throughput agregado.
+- VRAM estimada: en bf16, alrededor de 1,2 GB solo para pesos, mas cache KV y overhead; con cuantizacion Q8_0, aproximadamente 0,6-0,7 GB de pesos, lo que deja el consumo total tipico por debajo de 2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el autor cita GPU de portatil para el caso de 100 ms por peticion de 1.300 tokens. Para lotes grandes o contextos cercanos a 24K tokens conviene una GPU de workstation (por ejemplo, serie RTX 4090 o A100/H100 en despliegue centralizado).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, y tambien en CPU mediante llama.cpp para escenarios de baja concurrencia.
+- Opciones de despliegue: llama.cpp y el fichero GGUF Q8_0 para borde; transformers con safetensors; endpoints compatibles con OpenAI y text-generation-inference segun los tags del repositorio; la aplicacion HeroGPU Edge y workers Node.js o Docker del autor.
+- Latencia y throughput: aproximadamente 100 ms por peticion tipica de 1.300 tokens en GPU de portatil segun el autor; no se publican cifras de throughput agregado ni de latencia en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zlm-v1-tool-decisions | 0,6B | 24.576 (prod.) / 40.960 (base) | Router de herramientas especializado | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3-0.6B (modelo base) | 0,6B | 40.960 | LLM generalista con tool calling nativo | Apache 2.0 | Hugging Face |
-| Modelos de 30B usados para enrutamiento en centro de datos | ~30B | no disponible | Enrutamiento de propósito general | no disponible | no disponible |
+| zlm-v1-tool-decisions | 0,6B | 24.576 (produccion) | Enrutamiento de herramientas y generacion de argumentos | Apache 2.0 | Hugging Face, API HeroGPU, GGUF |
+| Qwen/Qwen3-0.6B (base) | 0,6B | 40.960 | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face |
+| Modelos generalistas de 7B-30B con function calling | 7B-30B | variable | Function calling generico dentro de un modelo conversacional | variable | variable |
 
-La comparación con alternativas especializadas de enrutamiento de herramientas del mismo tamaño no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la especialización: zlm-v1-tool-decisions está entrenado exclusivamente para la decisión de enrutamiento con un formato de salida fijo y un modo de verificación de seguimiento, mientras que Qwen3-0.6B es un modelo generalista.
+Frente a su modelo base, zlm-v1-tool-decisions sacrifica la generacion conversacional general y parte de la ventana de contexto (24.576 frente a 40.960 tokens) a cambio de una especializacion estricta en el formato de enrutamiento y de un modo verificador que el base no tiene. Frente a modelos generalistas mucho mayores con function calling, la ventaja declarada es la latencia y el coste en el borde; no se dispone de comparaciones directas de precision con esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo selecciona herramientas y genera argumentos; la aplicación llamante debe validar cada llamada contra la lista de herramientas y el esquema JSON de la herramienta antes de ejecutarla.
-- Requiere las instrucciones de `router_instructions.txt` como mensaje de sistema, literalmente y sin modificaciones; fue entrenado únicamente con ellas.
-- El contexto de producción está limitado a 24.576 tokens, por debajo de los 40.960 del modelo base, y el catálogo del agente de producción más grande ya consume unos 19K tokens antes del historial.
-- Los resultados de salida de herramientas deben delimitarse como datos (por ejemplo, con `<tool_output>`) para que el texto contenido no se interprete como instrucción.
-- La decodificación debe ser greedy (`temperature: 0`); `generation_config.json` conserva los valores de muestreo del modelo base y no deben usarse por defecto.
-- Los idiomas de instrucciones y descripciones de herramientas son únicamente el inglés; el enrutamiento multilingüe está verificado solo para español y alemán en el conjunto de evaluación.
-- No genera la respuesta final al usuario: se necesita un modelo separado que redacte a partir de los resultados de las herramientas.
-- Riesgo de alucinación en los argumentos generados: al ser un modelo de 0,6B, los argumentos deben validarse contra el esquema y, cuando proceda, contra fuentes externas.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente; el conjunto de evaluación es pequeño (100 filas sobre 4 catálogos).
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3-0.6B y de los datos de entrenamiento no especificados.
+- El modelo solo decide herramientas y argumentos; no redacta la respuesta al usuario ni ejecuta las llamadas. La aplicacion debe validar cada llamada contra la lista de herramientas y el esquema JSON antes de ejecutarla.
+- Esta entrenado exclusivamente con las instrucciones de `router_instructions.txt`; alterarlas o sustituirlas puede degradar el comportamiento. Deben mantenerse literales y anadir contexto especifico despues.
+- Requiere decodificacion greedy (temperature: 0); `generation_config.json` conserva los valores de muestreo del modelo base, por lo que hay que pasarlo explicitamente.
+- Las salidas de herramienta deben delimitarse y marcarse como datos, tal como se entreno al modelo, para que el contenido no se interprete como instrucciones.
+- Idiomas: las instrucciones y descripciones de herramientas estan en ingles; el enrutamiento de mensajes en otros idiomas funciona segun el autor, pero no hay garantias formales ni evaluacion amplia fuera del ingles, el espanol y el aleman.
+- Riesgo de alucinacion en los argumentos: aunque la precision declarada es alta en el conjunto de evaluacion del autor, un argumento mal generado puede provocar una llamada incorrecta si la aplicacion no lo valida contra el esquema.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente; el conjunto de evaluacion es pequeno (100 filas sobre 4 catalogos).
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-0.6B y de los servicios del proveedor si se despliega en su infraestructura.
+- No se detalla la composicion del dataset de entrenamiento ni el numero de tokens, lo que limita la evaluacion de sesgos conocidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zgpu-ai/zlm-v1-tool-decisions
-- Documentación de la API de ZeroGPU: https://docs.zerogpu.ai/api-reference/models/zlm-v1-tool-decisions
-- Página de especificaciones y precios en ZeroGPU: https://zerogpu.ai/models/zlm-v1-tool-decisions
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Conjunto de evaluación: https://huggingface.co/datasets/zgpu-ai/zlm-v1-tool-decisions-eval
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Documentacion del modelo en la API de HeroGPU: https://docs.zerogpu.ai/api-reference/models/zlm-v1-tool-decisions
+- Conjunto de evaluacion: https://huggingface.co/datasets/zgpu-ai/zlm-v1-tool-decisions-eval
+- Instrucciones de enrutamiento: https://huggingface.co/zgpu-ai/zlm-v1-tool-decisions/blob/main/router_instructions.txt

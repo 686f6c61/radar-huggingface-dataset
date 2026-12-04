@@ -29,8 +29,8 @@
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
-  "storage_bytes": 38480485436,
-  "storage_human": "38.5 GB",
+  "storage_bytes": 21380497180,
+  "storage_human": "21.4 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3-4B-Thinking-2507",
   "formats": [

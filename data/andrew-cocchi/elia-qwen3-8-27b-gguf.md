@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Elia-Qwen3.8-27B es un modelo de lenguaje de 27.320 millones de parámetros obtenido mediante la fusión en espacio de pesos (*weight-space merge*) de Qwen3.8-27B y Kev-27B. Lo publica el usuario Andrew-Cocchi en Hugging Face bajo licencia Apache 2.0, en formato GGUF listo para llama.cpp. No se trata de un fine-tune: la receta es aritmética pura de tensores, `W = W_Qwen + 0.6 * (W_Kev - W_Qwen)`, aplicada tensor a tensor a partir de los GGUF Q8_0 de ambos modelos padres.
+Elia-Qwen3.8-27B es un modelo de lenguaje de 27.320 millones de parámetros obtenido mediante la fusión en el espacio de pesos de dos modelos: Qwen3.8-27B (Qwen) y Kev-27B (jaredpalmer). Lo publica el usuario Andrew-Cocchi en Hugging Face bajo licencia Apache 2.0. La operación es puramente aritmética, sin entrenamiento por gradiente: cada tensor se calcula como una interpolación lineal ponderada al 60 % hacia Kev sobre la base de Qwen, y las cabezas de salida y de predicción multi-token (MTP) se heredan intactas de Qwen3.8-27B.
 
-La propuesta del autor es la concisión: según sus pruebas, el modelo mantiene una precisión comparable a un fine-tune fuerte de Qwen3.8-27B (dentro del margen de error) mientras genera aproximadamente un tercio de los tokens en preguntas de conocimiento. Menos tokens implica menor latencia en hardware local, que es el escenario objetivo declarado.
+El objetivo declarado es reducir la verbosidad sin perder precisión: según las mediciones del autor, el modelo responde en aproximadamente un tercio de los tokens que un fine-tune de referencia en preguntas de conocimiento, manteniendo una precisión dentro del margen de error. Esto se traduce en menor latencia y menor coste de generación en hardware local.
 
-El modelo conserva la arquitectura híbrida de Qwen3.8-27B (Gated DeltaNet combinada con atención) y su cabeza de predicción multi-token (MTP), que permite decodificación especulativa sin modelo borrador separado. El repositorio incluye una cuantización IQ3_XXS con MTP de 10,4 GB; la Q8_0 de 29,0 GB está anunciada como próxima.
+La arquitectura es híbrida (Gated DeltaNet más atención) con cabeza MTP para decodificación especulativa, soporte nativo de tool calling con corrección de multi-llamada en la plantilla de chat, modo de razonamiento con esfuerzo seleccionable y capacidad de visión mediante el proyector de Qwen3.8-27B. Se distribuye en formato GGUF para llama.cpp, con cuantizaciones IQ3_XXS y Q8_0, y una Q4 anunciada pero no publicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet + atención, con cabeza MTP (multi-token prediction) |
-| Parámetros totales | 27.320.697.856 (27,32 B) |
-| Parámetros activos | no disponible (no se describe como MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de uso emplea `-c 32768`) |
-| Tipos de cuantización | IQ3_XXS (10,4 GB, disponible); Q8_0 (29,0 GB, anunciada) |
+| Arquitectura | Transformer híbrido: Gated DeltaNet + atención, con cabeza de predicción multi-token (MTP) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3_XXS (10,4 GB), Q8_0 (29,0 GB); Q4 (~16 GB) anunciada como "coming soon"; proyector de visión en F16 (0,93 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el merge se calculó desde GGUF Q8_0 |
-| Modelos base | Qwen/Qwen3.8-27B y jaredpalmer/kev-27b (relación: merge) |
-| Tamaño del repositorio | 10,4 GB |
-| Descargas / likes | 0 / 0 (a fecha de creación del registro) |
+| Formato de pesos | GGUF (llama.cpp); el repo no incluye safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.8-27B: un transformer híbrido que combina capas de Gated DeltaNet con capas de atención clásica, más una cabeza de predicción multi-token (MTP) que actúa como mecanismo de decodificación especulativa integrado. Esta cabeza MTP se conserva intacta en el merge y es la que permite usar `--spec-type draft-mtp` en llama.cpp sin un modelo borrador externo.
+El modelo es una fusión en el espacio de pesos, no un entrenamiento. Para cada tensor se aplica `W = W_Qwen + 0.6 * (W_Kev - W_Qwen)`, calculado tensor a tensor a partir de los GGUF Q8_0 de ambos modelos (descuantizar, fusionar, recuantizar a Q8_0). La cabeza de salida (`output.weight`) y la cabeza MTP se toman sin cambios de Qwen3.8-27B, ya que el GGUF de Kev-27B carece de ambas. También se eliminaron los metadatos y tensores específicos de decisión de Kev (`qwen35.decision.*`, `embedding_length_out`, `cls.*`), que forzaban a llama.cpp a cargar el modelo en modo embedding; el resultado es un modelo causal estándar.
 
-No hay entrenamiento ni ajuste por gradiente en este modelo. El procedimiento es una interpolación lineal por tensor entre los pesos de Qwen3.8-27B y Kev-27B con coeficiente 0,6 hacia Kev, calculada desquantizando ambos GGUF Q8_0, fusionando y recuantizando a Q8_0. Como Kev-27B carece de `output.weight` y de cabeza MTP, ambas se toman sin cambios de Qwen3.8-27B. También se eliminaron los metadatos y tensores específicos de decisión de Kev (`qwen35.decision.*`, `embedding_length_out`, `cls.*`), que forzaban a llama.cpp a cargar el modelo en modo embedding; el resultado es un LM causal estándar. La cuantización IQ3_XXS se generó con `llama-quantize` (llama.cpp b11706) reutilizando únicamente el plan de tipos por tensor de ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF (asignación RCO) y una importance matrix calculada sobre el split de test de WikiText-2; no se emplean las rejillas aprendidas de GSQ. No se dispone de datos sobre volumen de tokens de entrenamiento ni composición del dataset, al no haber entrenamiento propio.
+La arquitectura subyacente es híbrida, combinando capas Gated DeltaNet con capas de atención, e incorpora una cabeza MTP que habilita decodificación especulativa. La cuantización IQ3_XXS se generó desde el Q8_0 con `llama-quantize` (llama.cpp b11706) usando el plan de tipos por tensor de ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF (asignación RCO) y una importance matrix calculada sobre WikiText-2 (split de test); se reutiliza únicamente el plan de tipos, no las rejillas aprendidas de GSQ. No hubo RLHF, DPO ni ajuste fino propio.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas de conocimiento, con un estilo deliberadamente conciso: el autor reporta una mediana de 62 tokens en MMLU-Pro frente a 346 del modelo de comparación.
-- Razonamiento en modo *thinking* opcional (`--reasoning on` en llama.cpp), aunque el autor indica que no lo ha evaluado.
-- Decodificación especulativa nativa mediante la cabeza MTP, sin modelo borrador separado.
-- Razonamiento matemático con cadena de pensamiento (evaluado en GSM8K CoT zero-shot).
-- Seguimiento de instrucciones con restricciones de formato (evaluado en IFEval).
-- Capacidades multilingües: no disponible (no se documentan idiomas soportados).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión y audio: no disponible; el modelo es solo de texto.
+- Generación de texto conversacional y respuesta a preguntas de conocimiento, con respuestas deliberadamente concisas.
+- Razonamiento con modo seleccionable: el esfuerzo es configurable y el valor por defecto es medio; el razonamiento puede desactivarse (`enable_thinking: false`).
+- Tool calling nativo, con corrección de multi-llamada integrada en la plantilla de chat v1.1; el autor reporta BFCL paralelo 95 sin system prompt.
+- Razonamiento multi-paso y uso en agentes, apoyado en tool calling y en la cabeza MTP para acelerar la generación.
+- Matemáticas y razonamiento encadenado (GSM8K con CoT zero-shot).
+- Visión: funciona con el proyector de Qwen3.8-27B, incluido como `mmproj-F16.gguf`.
+- Decodificación especulativa mediante la cabeza MTP (2 tokens draft) combinada con ngram-mod.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales de respuesta rápida: el modelo está pensado para hardware de consumo y genera respuestas cortas, lo que reduce el tiempo hasta el primer token completo en consultas de conocimiento. Encaja en interfaces de chat donde la latencia percibida importa más que la verbosidad.
-- Despliegue en GPU de 8 GB con offload parcial: la receta documentada mantiene los pesos FFN en RAM del sistema (`-ot "^blk\.[0-9]+\.ffn_(gate|up|down)\.weight$=CPU"`) y el resto en GPU, lo que permite ejecutar un modelo de 27 B en una RTX A1000 de 8 GB.
-- Servicio de inferencia con llama.cpp server: el ejemplo de uso con `llama-server`, plantilla Jinja y API compatible con chat completions permite integrarlo como backend HTTP en aplicaciones existentes.
-- Decodificación especulativa de bajo coste: al incorporar la cabeza MTP, se puede acelerar la generación sin desplegar un segundo modelo borrador, lo que simplifica la infraestructura en entornos con memoria limitada.
-- Evaluación comparativa de técnicas de merge: sirve como caso de estudio reproducible de fusión en espacio de pesos con receta aritmética explícita y plan de cuantización documentado, útil para investigadores que estudien merges.
-- Tareas de instrucción con formato fijo: en IFEval obtiene 84,5 % en prompt strict con 200 muestras, por lo que es adecuado para pipelines donde la salida debe respetar restricciones de formato y longitud, aunque con la cautela de los tamaños de muestra reducidos.
-- Clasificación y extracción de respuestas de opción múltiple: el ajuste de la métrica de ARC-Challenge en el propio harness sugiere su uso en tareas de selección de respuesta donde se pueda postprocesar la letra final.
+- Asistente de conocimiento con respuestas breves: adecuado para interfaces donde la concisión importa (chat de soporte, búsqueda asistida), ya que en preguntas de conocimiento genera unas 2,8 veces menos tokens que el fine-tune de referencia con precisión comparable (MMLU-Pro 64,3 frente a 67,6).
+- Despliegue en estaciones de trabajo con GPU de 8-12 GB: la cuantización IQ3_XXS (10,4 GB) permite ejecución local en llama.cpp con decodificación especulativa MTP, reduciendo la latencia por respuesta al acortar la salida.
+- Automatización de agentes con funciones: la corrección de multi-llamada en la plantilla de chat y el BFCL paralelo 95 sin system prompt lo hacen apto para orquestadores que emiten varias llamadas a herramientas por turno.
+- Procesamiento de documentos con imagen: mediante el proyector de visión F16 puede extraer texto y responder preguntas sobre capturas, formularios o diagramas en pipelines locales.
+- Razonamiento matemático en producción con coste controlado: GSM8K CoT zero-shot 84,0 con razonamiento desactivado y 88 activándolo, útil en correctores y tutores automáticos donde el presupuesto de tokens es limitado.
+- Evaluación comparativa de fusiones de pesos: sirve como referencia reproducible para estudiar el efecto de merges lineales sobre verbosidad y precisión en arquitecturas híbridas con MTP.
+- Servicio de chat multi-turno en CPU+GPU modestas: el par Intel Core Ultra 9 285K con RTX A1000 (8 GB) usado en los benchmarks demuestra viabilidad en hardware de gama media.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con lm-evaluation-harness 0.4.13 sobre llama.cpp b11706, archivo IQ3_XXS + MTP, KV cache q4_0, decodificación especulativa MTP (2 tokens borrador) + ngram-mod, razonamiento desactivado, greedy, máximo 1024 tokens nuevos y sin system prompt. Muestras reducidas: MMLU-Pro 210 (15 por materia), GSM8K CoT zero-shot 200, IFEval 200, ARC-Challenge 500. Hardware: Intel Core Ultra 9 285K, 32 GB RAM, NVIDIA RTX A1000 (8 GB).
+Medidos por el autor con lm-evaluation-harness 0.4.13 a través de la API de chat de llama.cpp, IQ3_XXS + MTP, caché KV q4_0, decodificación especulativa MTP (2 tokens draft) + ngram-mod, razonamiento desactivado, greedy, máximo 1024 tokens nuevos, sin system prompt. Muestras reducidas (MMLU-Pro 210, GSM8K CoT 200, IFEval 200, ARC-Challenge 500). ± indica un error estándar binomial.
 
 | Modelo | MMLU-Pro (210) | GSM8K CoT 0-shot (200) | IFEval prompt strict (200) | IFEval, primeros 100 | ARC-Challenge chat (500) |
 |---|---|---|---|---|---|
 | Elia-Qwen3.8-27B | 64,3 ± 3,3 | 84,0 ± 2,6 | 84,5 ± 2,6 | 89,0 ± 3,1 | 96,0 ± 0,9 |
 | Qwen3.8-27B-Turbo-Brilliance | 67,6 ± 3,2 | no disponible | no disponible | 85,0 ± 3,6 | 95,6 ± 0,9 |
 
-Longitud media de respuesta generada (mismos runs, contada con el tokenizador del modelo):
+Longitud media de respuesta (mismos runs, contada con el tokenizador del modelo):
 
 | Tarea | Elia-Qwen3.8-27B | Turbo-Brilliance |
 |---|---|---|
 | MMLU-Pro (210) | 140 (mediana 62) | 398 (mediana 346) |
 | IFEval (primeros 100 / 200) | 302 (mediana 198) | 314 (mediana 218) |
 
-Desglose de MMLU-Pro por materia (15 preguntas cada una), Elia frente a Turbo-Brilliance: biology 93,3 / 86,7; business 66,7 / 73,3; chemistry 73,3 / 86,7; computer science 80,0 / 80,0; economics 80,0 / 73,3; engineering 60,0 / 53,3; health 80,0 / 73,3; history 46,7 / 60,0; law 20,0 / 20,0; math 86,7 / 86,7; other 33,3 / 60,0; philosophy 53,3 / 33,3; physics 80,0 / 80,0; psychology 46,7 / 80,0. El autor advierte que, con estos tamaños de muestra, las diferencias de pocos puntos no son significativas.
+Tool calling: BFCL paralelo 95 sin system prompt (bfcl-eval 2026.3.23, BFCL v4, llamadas nativas vía servidor llama.cpp con `--jinja`). El resto de métricas BFCL no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo IQ3_XXS ocupa 10,4 GB, por lo que no cabe completo en GPUs de consumo de 8 GB; el autor documenta ejecución en una RTX A1000 de 8 GB manteniendo los pesos FFN en RAM del sistema.
-- El archivo Q8_0 (29,0 GB) requiere al menos ~29 GB de memoria para los pesos, más KV cache; en la práctica, GPU de 40-80 GB o reparto entre GPU y RAM.
-- GPU recomendadas: para IQ3_XXS completo, GPUs con 12-16 GB o más (RTX 4070 Ti Super, RTX 4080, RTX 4090, A6000); para Q8_0, A100 40/80 GB o H100.
-- Cabe en GPU de consumo: sí, IQ3_XXS en tarjetas de 12 GB o más; con 8 GB solo mediante offload parcial de las capas FFN a CPU.
-- Opciones de despliegue: llama.cpp (llama-server o llama-cli) es el soportado y documentado; no se mencionan vLLM, TGI, Ollama ni otros runtimes en la información disponible.
-- Parámetros de inferencia documentados: `--jinja --reasoning off -fa on -ctk q4_0 -ctv q4_0 -c 32768 --spec-type draft-mtp,ngram-mod --spec-draft-n-max 2`.
-- Latencia y throughput: no se publican cifras de tokens por segundo; el autor solo indica cualitativamente que menos tokens por respuesta implican respuestas más rápidas en hardware local.
+- VRAM estimada: IQ3_XXS requiere unos 10,4 GB de pesos más caché KV; Q8_0 requiere 29,0 GB; la Q4 anunciada rondará los 16 GB.
+- GPU recomendadas: RTX A1000 (8 GB) validada por el autor con IQ3_XXS; para Q8_0 se necesita una GPU de 32 GB o más (A100 40 GB, H100, RTX 5090 de 32 GB).
+- Cabe en GPU de consumo: sí, con IQ3_XXS en tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080); Q4 prevista para el rango 16-24 GB (RTX 4080 Super, RTX 4090, RTX 5080).
+- Despliegue: llama.cpp (versión b11706 o superior, con soporte de plantilla jinja y MTP), servidor `llama-server` con `--jinja`; compatible con endpoints; no se mencionan integraciones con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles como cifras absolutas; el autor reporta ganancia por reducción de tokens generados (2,8 veces menos en MMLU-Pro) y por decodificación especulativa MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro (210) | Licencia | Formato |
+| Modelo | Parámetros | Contexto | MMLU-Pro | Licencia | Formato |
 |---|---|---|---|---|---|
 | Elia-Qwen3.8-27B | 27,32 B | no disponible | 64,3 | Apache 2.0 | GGUF |
-| Qwen3.8-27B-Turbo-Brilliance | 27 B (fine-tune de Qwen3.8-27B) | no disponible | 67,6 | Apache 2.0 | GGUF (IQ3_XXS + MTP) |
-| Qwen/Qwen3.8-27B (padre) | 27 B | no disponible | no disponible | no disponible | no disponible |
-| jaredpalmer/kev-27b (padre) | 27 B | no disponible | no disponible | no disponible | no disponible |
-
-La comparación directa disponible se limita a Turbo-Brilliance, un fine-tune de Qwen3.8-27B orientado a razonamiento. Elia queda 3,3 puntos por debajo en MMLU-Pro (dentro del margen de error declarado) pero responde con unas 2,8 veces menos tokens en preguntas de conocimiento. En IFEval y ARC-Challenge las diferencias son pequeñas y no significativas con las muestras empleadas. No hay datos publicados de los modelos padre en la información proporcionada.
+| Qwen3.8-27B-Turbo-Brilliance | ~27 B (fine-tune de Qwen3.8-27B) | no disponible | 67,6 | Apache 2.0 | GGUF (IQ3_XXS + MTP) |
+| Qwen3.8-27B (base) | ~27 B | no disponible | no disponible | no disponible | no disponible |
+| Kev-27B (base) | no disponible | no disponible | no disponible | no disponible | GGUF |
 
 ## Limitaciones y advertencias
 
-- Tamaños de muestra reducidos (210, 200 y 500 ejemplos según tarea): las diferencias de pocos puntos no son estadísticamente significativas y deben interpretarse con cautela.
-- Solo se ha evaluado el archivo IQ3_XXS; la Q8_0 no tiene benchmarks propios.
-- Solo se ha probado con llama.cpp; el modo razonamiento (`--reasoning on`) no ha sido evaluado.
-- Las respuestas concisas enuncian hechos directamente con poco autoexamen, por lo que en preguntas de conocimiento puede equivocarse con seguridad; riesgo de alucinación elevado en dominios factuales.
-- Hereda los sesgos y limitaciones de ambos modelos padres (Qwen3.8-27B y Kev-27B).
-- No se documentan idiomas soportados, capacidades de tool calling ni comportamiento en agentes multi-paso.
-- La métrica de ARC-Challenge se recalculó manualmente porque el harness oficial puntúa 0 al no poder continuar un turno pre-rellenado; los valores no son directamente comparables con los del leaderboard.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base por si imponen requisitos adicionales.
-- Modelo con 0 descargas y 0 likes en el momento del registro: no hay validación independiente de los resultados del autor.
-- El repositorio solo contiene el GGUF IQ3_XXS; el Q8_0 está anunciado pero no disponible.
+- Es una fusión de pesos sin entrenamiento: no incorpora alineación adicional ni corrección de sesgos más allá de la heredada de los modelos base.
+- Riesgo de alucinación propio de un modelo de 27 B; la brevedad buscada puede omitir matices y aumentar la confianza aparente en respuestas incompletas.
+- Los benchmarks usan muestras reducidas (210-500 ejemplos) y un único harness; diferencias de pocos puntos no son significativas, y los resultados no son directamente comparables con evaluaciones de conjunto completo.
+- El resultado de ARC-Challenge se recalculó manualmente porque la API de chat no continúa un turno pre-rellenado; no es la métrica oficial del harness.
+- La cuantización IQ3_XXS puede degradar tareas sensibles a precisión numérica; para producción con matemáticas o código conviene validar con Q8_0.
+- Longitud de contexto e idiomas soportados no están documentados en la información disponible; no debe asumirse un contexto largo sin verificación.
+- La cabeza MTP y el proyector de visión dependen de llama.cpp b11706 o posterior; versiones anteriores pueden no cargar el modelo o ignorar la decodificación especulativa.
+- La cuantización Q4 está anunciada pero no publicada; no hay pesos disponibles para GPUs de 16-24 GB en el momento de la ficha.
+- Licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribución de los modelos base deben revisarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Andrew-Cocchi/Elia-Qwen3.8-27B-GGUF
+- Hugging Face: https://huggingface.co/Andrew-Cocchi/Elia-Qwen3.8-27B-GGUF
 - Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
 - Modelo base Kev-27B: https://huggingface.co/jaredpalmer/kev-27b
-- Plan de tipos de cuantización reutilizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- Modelo de comparación (Turbo-Brilliance): https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
-- llama.cpp (runtime soportado): https://github.com/ggml-org/llama.cpp
+- Plan de tipos de cuantización (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
+- Modelo de comparación (DavidAU): https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
+- Berkeley Function Calling Leaderboard: https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard

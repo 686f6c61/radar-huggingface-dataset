@@ -77,16 +77,5 @@
       "value": 1
     }
   ],
-  "sources": [
-    {
-      "title": "zlm-v1-tool-decisions - ZeroGPU",
-      "url": "https://docs.zerogpu.ai/api-reference/models/zlm-v1-tool-decisions",
-      "snippet": "Model details for zlm-v1-tool-decisions. MCP tool selection with query and argument generation in a single inference step."
-    },
-    {
-      "title": "zlm-v1-tool-decisions pricing and specs | ZeroGPU",
-      "url": "https://zerogpu.ai/models/zlm-v1-tool-decisions",
-      "snippet": "zlm-v1-tool-decisions turns user intent into action, combining fast MCP tool selection with high-quality query and argument generation. Built to help agents complete tasks efficiently, it understands the conversation, selects the right tools, and generates the inputs needed to use them."
-    }
-  ]
+  "sources": []
 }

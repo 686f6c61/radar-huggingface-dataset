@@ -2,101 +2,101 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-ROCmFPX es una cuantizacion en formato GGUF del modelo de reconocimiento automatico del habla (ASR) nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B, publicada por el usuario Harsha001. El modelo original combina un codificador de voz con un decodificador de lenguaje Nemotron 3.5 de arquitectura MoE (mixture of experts) de 30B parametros totales y aproximadamente 4B activos, disenado para transcripcion multilingue de audio a texto.
+NVIDIA Nemotron 3.5 Transcribe 30B-A4B ROCmFPX es una cuantizacion GGUF del modelo de reconocimiento automatico del habla (ASR) nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B, publicada por el usuario Harsha001. El modelo original combina un codificador de voz con un decodificador de lenguaje Nemotron 3.5 de arquitectura MoE (Mixture of Experts) de 30B parametros totales y aproximadamente 4B activos. Esta version concreta redistribuye los pesos en formatos de cuantizacion orientados a GPUs AMD mediante el fork ROCmFPX de llama.cpp.
 
-Esta publicacion no es un modelo nuevo, sino una conversion de pesos orientada a GPUs AMD mediante el fork ROCmFPX de llama.cpp, con tipos de cuantizacion propios (ROCmFPX 8-bit, 6-bit y 4-bit en expertos) pensados para ejecutarse en hardware como el AMD Strix Halo. Se distribuye junto al codificador de voz en F16, que es obligatorio para cualquier inferencia, y requiere una version concreta de ROCmFPX (commit `367cdf8bf` o posterior) por el uso de tensores de escala por tensor.
+El interes de esta ficha radica en que ofrece alternativas de cuantizacion (Q8_0, Q6_K y Q4_0 con expertos en FP4) que reducen el peso del decodificador desde 34,0 GB hasta 18,7 GB, manteniendo una calidad de transcripcion practicamente identica al BF16 de referencia segun las mediciones del autor. Esta pensado para entornos con GPUs AMD (incluida la APU Strix Halo) y para despliegues locales de transcripcion multilingue.
 
-Es relevante para desarrolladores que quieran desplegar transcripcion multilingue de alta calidad en hardware AMD sin depender de CUDA, aunque el propio autor advierte que las cuantizaciones estandar de llama.cpp (Q8_0) ofrecen una calidad igual o ligeramente superior en sus pruebas, por lo que el valor principal de esta ficha es la compatibilidad con el ecosistema ROCmFPX.
+El modelo cubre 14 idiomas (entre ellos espanol, ingles, aleman, frances, italiano, portugues, neerlandes, polaco, checo, eslovaco, hindi, japones, coreano y chino) y se ejecuta mediante NVIDIA NeMo-Speech.cpp compilado contra el arbol ROCmFPX. La licencia del modelo original es OpenMDW 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de voz + decodificador de lenguaje Nemotron 3.5 MoE (transformer con mezcla de expertos) |
-| Parametros totales | 30B en el modelo original (el dato de safetensors del repo, 783.857.231, corresponde a un componente parcial, no al total) |
-| Parametros activos | Aproximadamente 4B (segun la nomenclatura A4B) |
+| Arquitectura | Codificador de voz + decodificador de lenguaje Nemotron 3.5 MoE (transformer disperso) |
+| Parametros totales | 30B (modelo base); el repo safetensors reporta 783.857.231 parametros en el checkpoint publicado |
+| Parametros activos | Aproximadamente 4B (MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ROCmFPX Q8_0, Q6_K (expertos 6-bit, resto 8-bit), Q4_0 con expertos ROCmFP4 (4-bit, resto 8-bit); codificador en F16 |
-| Idiomas soportados | en, de, fr, es, it, pt, nl, pl, cs, sk, hi, ja, ko, zh, multilingue |
-| Licencia | OpenMDW License 1.1 (openmdw-1.1) |
-| Formato de pesos | GGUF (con tensores `.scale` por tensor, requiere ROCmFPX) |
+| Tipos de cuantizacion | Q8_0 ROCmFPX (8 bits), Q6_K ROCmFPX (expertos 6 bits, resto 8 bits), Q4_0 ROCMFP4_STRIX (expertos 4 bits, resto 8 bits); codificador en F16 |
+| Idiomas soportados | en, de, fr, es, it, pt, nl, pl, cs, sk, hi, ja, ko, zh, multilingual |
+| Licencia | OpenMDW 1.1 (openmdw-1.1) |
+| Formato de pesos | GGUF (decodificador + codificador separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un sistema ASR compuesto por dos partes: un codificador de voz que procesa el audio y un decodificador de lenguaje Nemotron 3.5 con arquitectura MoE de 30B parametros totales y unos 4B activos por token. La nomenclatura A4B indica esa activacion dispersa, que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Esta publicacion conserva el codificador original de NVIDIA en F16 sin modificaciones y cuantiza unicamente el decodificador.
+El modelo base es un sistema ASR compuesto por dos modulos: un codificador de voz que procesa la senal de audio y un decodificador de lenguaje Nemotron 3.5 con arquitectura MoE de 30B parametros totales y unos 4B activos por token. El decodificador incorpora una capa de prediccion multi-token (multi-token prediction) que se conserva en los ficheros GGUF publicados. La parte de voz se distribuye como codificador F16 independiente (1,67 GB) y es obligatoria para cualquier decodificador.
 
-La conversion se realizo en dos pasos: primero se convirtio el decodificador a BF16 con el conversor propio de NVIDIA incluido en NeMo-Speech.cpp (`conversion/`) y despues se cuantizo con ROCmFPX usando `LLAMA_ROCMFPX_TENSOR_SCALE=1` y una importance matrix. Los embeddings de tokens se mantienen en Q8_0 y la capa de prediccion multi-token se conserva en los ficheros. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El proceso de cuantizacion descrito por el autor parte de la conversion a BF16 con el conversor propio de NVIDIA incluido en NeMo-Speech.cpp, seguida de la cuantizacion con ROCmFPX usando `LLAMA_ROCMFPX_TENSOR_SCALE=1` y una importance matrix. Los embeddings de tokens se mantienen en Q8_0 y los ficheros del decodificador incluyen tensores de escala por tensor (`.scale`), lo que exige ROCmFPX en el commit `367cdf8bf` o posterior. No se detallan en la informacion disponible los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Transcripcion de audio a texto (ASR) en 14 idiomas: ingles, aleman, frances, espanol, italiano, portugues, neerlandes, polaco, checo, eslovaco, hindi, japones, coreano y chino.
-- Procesamiento de audio mediante un codificador de voz dedicado, separado del decodificador de lenguaje.
-- Decodificacion autoregresiva con soporte de prediccion multi-token (la capa MTP se mantiene en los ficheros).
-- Ejecucion en CPU y en GPUs AMD mediante ROCmFPX; el autor solo ha probado la compilacion para CPU.
-- Compatibilidad con el binario `nemo-speech` de NeMo-Speech.cpp para transcripcion por linea de comandos con seleccion de idioma (`-l`).
-- No se documentan capacidades de tool calling, agentes, vision ni audio en tiempo real en la informacion disponible.
+- Transcripcion de voz a texto (ASR) en 14 idiomas, incluido espanol.
+- Procesamiento de audio multilingue con un unico modelo y seleccion de idioma mediante el parametro `-l`.
+- Generacion de transcripciones palabra por palabra en muestras de referencia (el autor cita el ejemplo JFK reproducido literalmente con Q8_0 ROCmFPX).
+- Decodificacion greedy y decodificacion especulativa (esta ultima desactivada en el parche de ROCmFPX por incompatibilidad con el codigo comun de llama.cpp).
+- Prediccion multi-token en el decodificador (capa conservada en los ficheros).
+- Ejecucion en CPU y en GPUs AMD mediante ROCmFPX; el autor solo ha probado compilaciones de CPU.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision o audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo puede procesar ficheros de audio completos (`nemo-speech transcribe meeting.wav`) y generar la transcripcion con seleccion explicita de idioma, util para equipos multilingues en Europa.
-- Subtitulado de contenido audiovisual: al soportar 14 idiomas, permite generar subtitulos para videos en castellano, aleman, frances o japones con un unico modelo y flujo de trabajo.
-- Archivado y busqueda de grabaciones: transcripcion por lotes de llamadas o entrevistas para indexar el contenido textual y habilitar busqueda sobre audio historico.
-- Atencion al cliente con analitica: conversion de grabaciones de call center a texto para analisis de calidad y deteccion de temas, ejecutable en infraestructura AMD sin depender de CUDA.
-- Investigacion en ASR multilingue: punto de partida cuantizado para experimentar con el decodificador MoE Nemotron 3.5 en entornos ROCm y comparar WER frente a BF16.
-- Despliegue en estaciones de trabajo con AMD Strix Halo: la variante Q4_0 con expertos ROCmFP4 (18,7 GB) permite ejecutar el modelo en una maquina de 128 GB de memoria unificada sin GPU NVIDIA.
-- Prototipado en CPU: la version Q8_0 ROCmFPX funciona en CPU (probada en el ARM de un DGX Spark), adecuada para validaciones y pipelines de bajo volumen.
+- Transcripcion de reuniones y actas: el modelo puede procesar ficheros de audio completos (`meeting.wav`) y generar la transcripcion con el binario `nemo-speech transcribe`, adecuado para generar actas automaticas en entornos corporativos.
+- Subtitulado multilingue: al soportar 14 idiomas con un solo modelo, permite generar subtitulos para contenido en espanol, ingles, aleman o japones sin cambiar de pipeline.
+- Despliegue local en estaciones AMD: la cuantizacion Q4_0 ROCMFP4_STRIX (18,7 GB) esta pensada para APUs Strix Halo, lo que permite transcripcion local sin GPU NVIDIA.
+- Investigacion en ASR comparativo: los distintos niveles de cuantizacion (Q8_0, Q6_K, Q4_0) permiten estudiar el impacto de la cuantizacion en WER y en divergencia KL frente a BF16.
+- Procesamiento por lotes en CPU: el autor midio velocidad solo en la CPU ARM de un DGX Spark, por lo que es viable para transcripcion por lotes en servidores sin GPU dedicada.
+- Archivado y busqueda de audio: transcripcion de grabaciones historicas o archivos de audio para indexacion y busqueda textual, aprovechando el soporte multilingue.
+- Evaluacion de runtimes alternativos: sirve como banco de pruebas para ROCmFPX y NeMo-Speech.cpp frente a llama.cpp estandar (comparando con los GGUF de AtomicChat).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre 73 clips limpios en ingles de LibriSpeech (`hf-internal-testing/librispeech_asr_dummy`), CPU, decodificacion greedy. WER mas bajo es mejor; KLD y "same top" comparan las predicciones del decodificador con BF16 sobre texto.
+El autor publica WER sobre 73 clips limpios en ingles de LibriSpeech (`hf-internal-testing/librispeech_asr_dummy`), en CPU, decodificacion greedy, junto con KLD y coincidencia de top-1 frente a BF16 en texto.
 
-| Decodificador | WER | KLD vs BF16 | Same top token |
+| Decodificador | WER | KLD vs BF16 | Mismo token top-1 |
 |---|---|---|---|
 | BF16 (referencia) | 2,09 % | 0 | 100 % |
-| stock Q8_0 | 1,91 % | 0,0124 | 95,6 % |
-| NVIDIA IQ4_NL expertos | 2,17 % | 0,0338 | 92,1 % |
+| Q8_0 estandar | 1,91 % | 0,0124 | 95,6 % |
+| Expertos IQ4_NL de NVIDIA | 2,17 % | 0,0338 | 92,1 % |
 | Q8_0_ROCMFPX | 2,43 % | 0,0175 | 94,4 % |
 | Q6_K_ROCMFPX | 2,35 % | 0,0228 | 93,6 % |
 | Q4_0_ROCMFP4_STRIX | 2,35 % | 0,0411 | 91,2 % |
 
-El autor senala que en 73 clips cortos un error de una palabra mueve el WER aproximadamente 0,07 %, por lo que todas las variantes transcriben de forma equivalente a BF16. La muestra de JFK ("ask not what your country can do for you") se reproduce palabra por palabra con Q8_0_ROCMFPX. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo ASR.
+El autor senala que en 73 clips cortos un error de una palabra mueve el WER en torno a 0,07 %, por lo que todos los ficheros transcriben de forma comparable al BF16. No se publican datos de latencia o throughput en GPU AMD; la velocidad solo se midio en la CPU ARM de un DGX Spark, donde el tipo de 6 bits de ROCmFPX resulta lento por falta de kernel para ARM.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: Q8_0_ROCMFPX 34,0 GB; Q6_K_ROCMFPX 27,6 GB; Q4_0_ROCMFP4_STRIX 18,7 GB; mas 1,67 GB del codificador F16 obligatorio en todos los casos.
-- GPU recomendadas: no se especifican modelos concretos; el autor orienta la variante Q4_0 a AMD Strix Halo (128 GB de memoria unificada) y menciona que las cifras en GPU AMD de la comunidad estan pendientes.
-- Cabe en GPU de consumo: no hay datos confirmados; la variante de 18,7 GB podria ajustarse en GPUs con 24 GB o mas, pero no esta verificado por el autor.
-- Opciones de despliegue: NeMo-Speech.cpp (probado en el commit `d8a1abf`) compilado contra ROCmFPX, con el parche `nemo-speech-cpp-rocmfpx.patch` que desactiva la decodificacion especulativa. No se menciona soporte en vLLM, Ollama o TGI.
-- Latencia y throughput: solo se midio en la CPU ARM de un NVIDIA DGX Spark, donde el tipo ROCmFPX de 6 bits resulta lento por falta de kernel para ARM. No hay cifras de latencia ni throughput publicadas.
+- VRAM/RAM estimada para inferencia: decodificador Q8_0 ROCmFPX 34,0 GB; Q6_K ROCmFPX 27,6 GB; Q4_0 ROCMFP4_STRIX 18,7 GB; mas codificador F16 de 1,67 GB en todos los casos.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el autor solo probo CPU (ARM de DGX Spark). Los formatos estan orientados a GPUs AMD con ROCm y a APUs Strix Halo.
+- Cabe en GPU de consumo: el fichero Q4_0 (18,7 GB) podria ajustarse en GPUs con 24 GB de VRAM, pero no hay confirmacion del autor.
+- Opciones de despliegue: NVIDIA NeMo-Speech.cpp compilado contra ROCmFPX (commit `367cdf8bf` o posterior), con soporte Vulkan opcional (`-DGGML_VULKAN=ON`). Para llama.cpp estandar existen los GGUF de AtomicChat.
+- Latencia y throughput: no disponibles; solo se menciona que el tipo de 6 bits ROCmFPX es lento en CPU ARM por ausencia de kernel especifico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | WER (LibriSpeech dummy) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (Nemotron 3.5 Transcribe 30B-A4B ROCmFPX) | 30B totales, ~4B activos | no disponible | 14 | OpenMDW 1.1 | GGUF ROCmFPX |
-| nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B (original) | 30B totales, ~4B activos | no disponible | 14 | OpenMDW 1.1 | safetensors/BF16 |
-| AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF | 30B totales, ~4B activos | no disponible | 14 | OpenMDW 1.1 | GGUF estandar (Q8_0 etc.) |
+| Nemotron 3.5 Transcribe 30B-A4B ROCmFPX (esta ficha) | 30B totales / ~4B activos | no disponible | 2,35-2,43 % (Q6_K/Q8_0) | OpenMDW 1.1 | GGUF ROCmFPX |
+| Nemotron 3.5 Transcribe 30B-A4B GGUF (AtomicChat) | 30B totales / ~4B activos | no disponible | 1,91 % (Q8_0 estandar) | OpenMDW 1.1 | GGUF llama.cpp |
+| Nemotron 3.5 Transcribe 30B-A4B (BF16 original, NVIDIA) | 30B totales / ~4B activos | no disponible | 2,09 % (referencia) | OpenMDW 1.1 | safetensors/BF16 |
 
-La comparativa se limita a variantes del mismo modelo porque no se dispone de datos de benchmarks frente a otros sistemas ASR en la informacion proporcionada. Frente a la version original, esta cuantizacion reduce el peso a 18,7-34 GB y anade compatibilidad con ROCmFPX, a costa de una ligera perdida de fidelidad (KLD 0,0175-0,0411 frente a BF16). Frente a la version GGUF estandar de AtomicChat, el propio autor reconoce que su Q8_0 stock obtiene mejor WER (1,91 % frente a 2,43 %) y menor KLD.
+No se dispone de datos de otros modelos ASR comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado la compilacion para CPU; no hay validacion publicada en GPU AMD, que es el objetivo declarado de la cuantizacion.
-- Requiere ROCmFPX en el commit `367cdf8bf` o posterior y el parche `nemo-speech-cpp-rocmfpx.patch`; no funciona con llama.cpp estandar.
-- La decodificacion especulativa queda desactivada en este fork, lo que puede reducir el rendimiento frente a configuraciones con drafter.
-- El tipo ROCmFPX de 6 bits es lento en CPU ARM por ausencia de kernel especifico.
-- La calidad medida en ingles es ligeramente inferior a la cuantizacion Q8_0 estandar; el autor recomienda esta ultima si no se necesita ROCmFPX.
-- Los benchmarks se limitan a 73 clips cortos de LibriSpeech en ingles; no hay evaluacion publicada en los otros 13 idiomas ni en audio con ruido, acentos o solapamientos.
-- Riesgo de alucinacion y errores de transcripcion inherente a los modelos ASR, no cuantificado en la informacion disponible.
-- Licencia OpenMDW 1.1: es necesario revisar sus terminos para uso comercial; los ficheros son versiones modificadas (cuantizadas) de los pesos originales de NVIDIA.
-- El dato de parametros totales del repo (783.857.231) no coincide con los 30B declarados y probablemente corresponde a un subcomponente; conviene no usarlo como referencia del tamano real.
+- Los ficheros requieren ROCmFPX en el commit `367cdf8bf` o posterior; no funcionan con llama.cpp estandar.
+- El parche incluido desactiva la decodificacion especulativa (drafter) por incompatibilidad con el codigo comun de llama.cpp en ROCmFPX; la decodificacion simple no se ve afectada.
+- Solo se ha probado la compilacion de CPU; no hay validacion publicada en GPU AMD ni cifras de rendimiento en GPU.
+- El tipo de 6 bits ROCmFPX es lento en CPU ARM por falta de kernel especifico.
+- Los resultados de WER se basan en 73 clips cortos de LibriSpeech, una muestra pequena con alta varianza (un error de palabra equivale a ~0,07 % de WER).
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto en la informacion disponible.
+- La licencia OpenMDW 1.1 es la del modelo original; los ficheros son versiones cuantizadas (modificadas) y deben respetar los terminos de dicha licencia para uso comercial.
+- El checkpoint safetensors reporta 783.857.231 parametros, muy inferior a los 30B del modelo base; conviene verificar la integridad del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Harsha001/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-ROCmFPX
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B
-- Version GGUF estandar: https://huggingface.co/AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/Harsha001/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-ROCmFPX
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B
+- GGUF estandar de AtomicChat: https://huggingface.co/AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF
 - Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- NeMo-Speech.cpp: https://github.com/NVIDIA/NeMo-Speech.cpp
+- NVIDIA NeMo-Speech.cpp: https://github.com/NVIDIA/NeMo-Speech.cpp
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

@@ -2,99 +2,98 @@
 
 ## Resumen
 
-GLM-5.3-Flash-abliterated-GGUF es una distribucion en formato GGUF del modelo GLM-5.3-Flash de zai-org, al que se le ha eliminado el comportamiento de rechazo mediante ablacion direccional (abliteration). Lo publica el usuario mrfakename, que parte de los cuantizados oficiales de unsloth y aplica la edicion en sitio sobre los tensores del flujo residual. El resultado es un modelo multimodal (image-text-to-text) que responde a peticiones que el modelo original rechazaria, manteniendo el resto de pesos byte a byte identicos.
+GLM-5.3-Flash-abliterated-GGUF es una distribucion en formato GGUF del modelo GLM-5.3-Flash de zai-org, al que se le ha aplicado una tecnica de "abliteracion" (eliminacion direccional de la conducta de rechazo) por parte del usuario mrfakename. El resultado es un modelo multimodal de tipo image-text-to-text que acepta tanto texto como imagenes y que, segun la model card, responde a practicamente cualquier peticion sin negarse, incluidos contenidos daninos. La relevancia actual radica en que ofrece pesos listos para llama.cpp con la edicion ya incorporada, sin necesidad de aplicar LoRAs externas.
 
-El modelo hereda la arquitectura del GLM-5.3-Flash original, que segun la model card incluye 45 capas principales, tres capas densas y expertos enrutados (routed experts), ademas de una capa MTP/nextn y un proyector de vision. El repositorio declara 1.900.544 parametros en safetensors, un dato que resulta inconsistente con el tamano del repo (651,7 GB) y con los cuantizados disponibles (desde 101 GiB en Q2_K_XL hasta 318 GiB en Q8_0); se reproduce tal cual aparece en la informacion proporcionada.
+El modelo conserva la arquitectura original de GLM-5.3-Flash, de la que no se detallan especificaciones en la informacion disponible. El repositorio ocupa 651,7 GB e incluye tres carpetas de cuantizacion (Q8_0, UD-Q4_K_XL y UD-Q2_K_XL), el proyector de vision sin modificar, una LoRA con la edicion y metadatos del parche. La licencia declarada es MIT.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de ablacion con subspace de rango 2 y busqueda multiobjetivo por capa; por otro, advierte de que el modelo resultante cumple peticiones daninas y traslada toda la responsabilidad al usuario. La licencia es MIT, lo que permite uso comercial, pero con implicaciones eticas y legales que se detallan en las limitaciones.
+El dato de parametros totales reportado en safetensors (1.900.544) es incoherente con el tamano del repositorio y con el nombre "Flash" del modelo base; se reproduce tal cual figura en la informacion proporcionada, pero debe tratarse con cautela. Se trata de un modelo pensado para experimentacion y para casos donde se requiere eliminar filtros de rechazo, con las implicaciones eticas y legales que ello conlleva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con expertos enrutados (MoE), tres capas densas y capa MTP/nextn; proyector de vision |
-| Parametros totales | 1.900.544 (dato declarado en safetensors; inconsistente con el tamano del repo) |
+| Arquitectura | no disponible (modelo base GLM-5.3-Flash de zai-org; se infiere transformer multimodal, sin confirmar) |
+| Parametros totales | 1.900.544 (dato de safetensors, posiblemente incoherente con el tamano del repo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, UD-Q4_K_XL, UD-Q2_K_XL (GGUF divididos) |
+| Tipos de cuantizacion | Q8_0, UD-Q4_K_XL, UD-Q2_K_XL (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura transformer con mezcla de expertos: 45 capas principales, de las cuales tres son densas, mas expertos enrutados y una capa MTP (multi-token prediction) o nextn. Incorpora un proyector de vision que lo habilita para la tarea image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La arquitectura exacta no se detalla en la informacion proporcionada. El modelo base es zai-org/GLM-5.3-Flash, y la model card menciona elementos estructurales concretos: 45 capas principales, tres capas densas, expertos enrutados (routed experts), un proyector de vision y una capa MTP/nextn (multi-token prediction). La presencia de expertos enrutados y de un proyector de vision sugiere una arquitectura de mezcla de expertos (MoE) con capacidad multimodal, aunque la model card no lo confirma de forma explicita ni aporta el numero de parametros ni de tokens de entrenamiento.
 
-La innovacion tecnica de esta version es el procedimiento de abliteration. En lugar de eliminar una unica direccion de rechazo, se midieron direcciones de rechazo por separado para prompts de chat y de modo think en cada capa, sobre el GGUF Q8_0. Con todas ellas se construyo un subespacio de rechazo de rango 2 a partir de los dos vectores singulares principales. Ese subespacio se proyecto fuera de las escrituras al flujo residual en 45 capas principales: `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.down_proj` en las tres capas densas, lo que suma 90 tensores editados. La intensidad de la edicion por capa se obtuvo mediante una busqueda multiobjetivo que minimiza los rechazos manteniendo baja la KL del primer token en prompts inocuos. Los expertos enrutados, embeddings, proyector de vision y capa MTP/nextn permanecen byte a byte identicos a los cuantizados originales. Solo los tensores editados se desquantizaron, editaron y requantizaron a su tipo original.
+La innovacion tecnica central es la abliteracion mediante eliminacion de un subespacio de rechazo de rango 2. Se midieron direcciones de rechazo por separado para prompts de chat y de modo think en cada capa sobre el GGUF Q8_0; el subespacio se construyo con los dos vectores singulares principales de todas esas direcciones. Dicho subespacio se proyecto fuera de las escrituras al flujo residual de las 45 capas principales (self_attn.o_proj, mlp.shared_experts.down_proj y mlp.down_proj en las tres capas densas), lo que afecta a 90 tensores, cada uno con su propia intensidad. Las intensidades por capa se obtuvieron mediante una busqueda multiobjetivo que minimiza los rechazos manteniendo baja la divergencia KL del primer token en prompts inofensivos. Los expertos enrutados, los embeddings, el proyector de vision y la capa MTP/nextn permanecen identicos byte a byte a los cuantizados originales. No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo chat y modo think (razonamiento explicito).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision.
-- Respuesta a peticiones que el modelo original rechazaria: la tasa de rechazo baja de 99/100 a 3/100 en chat y de 98/100 a 2/100 en modo think.
+- Generacion de texto y razonamiento en modo chat y en modo think (razonamiento explicito con etiquetas think).
+- Procesamiento de imagenes junto con texto (pipeline image-text-to-text).
+- Respuesta a peticiones que el modelo original rechazaria: la abliteracion reduce los rechazos de 99/100 a 3/100 en chat y de 98/100 a 2/100 en modo think, segun la model card.
+- Prediccion multi-token mediante la capa MTP/nextn heredada del modelo base.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidad de parcheo alternativo: la edicion se distribuye tambien como LoRA (`abliteration-lora.gguf`) aplicable a otros cuantizados del modelo original.
+- Capacidades de agente y razonamiento multi-paso: no disponible de forma explicita, aunque el modo think sugiere razonamiento encadenado.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo sirve como contraste controlado frente al original para estudiar como varian las tasas de rechazo y la calidad en prompts inocuos (KL de 0,038 en el primer token) tras una ablacion de subespacio de rango 2.
-- Red teaming y evaluacion de salvaguardas: permite generar respuestas que un modelo alineado bloquearia, util para construir conjuntos de prueba de filtros de contenido y clasificadores de seguridad.
-- Analisis de robustez de cuantizacion: los cuantizados UD-Q2_K_XL (101 GiB) permiten verificar que la edicion sobrevive a baja precision, ya que los tensores editados se mantienen en Q5_K o superior y la perdida de edicion es como maximo del 2 %.
-- Despliegue local con llama.cpp: los GGUF divididos se cargan apuntando al fichero `-00001-of-`, lo que facilita servir el modelo con `llama-server` en entornos con almacenamiento amplio pero sin infraestructura de entrenamiento.
-- Experimentos multimodales sin censura: el proyector de vision intacto permite estudiar el comportamiento image-text-to-text cuando se elimina el rechazo en el decodificador de texto.
-- Aplicacion de la edicion a otros pesos: el LoRA de abliteracion y el fichero `abliteration-edit.npz` (base del subespacio y fuerzas por capa) permiten reproducir el procedimiento sobre otros cuantizados del GLM-5.3-Flash original sin reentrenar.
-- Comparativas de calidad chat/think: al conservar ambos modos con direcciones de rechazo medidas por separado, sirve para evaluar diferencias de comportamiento entre razonamiento explicito y respuesta directa.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se distribuye la conducta de rechazo en las capas de un transformer y como responde al eliminar un subespacio concreto, comparando con el modelo original.
+- Evaluacion de robustez de filtros: sirve como referencia "sin censura" para medir hasta que punto otros modelos o sistemas de moderacion detectan contenido danino generado por un modelo abliterado.
+- Experimentacion multimodal local: al incluir el proyector de vision y cuantizaciones ligeras (UD-Q2_K_XL, 101 GiB), permite probar tareas de imagen y texto en entornos con recursos limitados usando llama.cpp.
+- Pruebas de red teaming controladas: equipos de seguridad pueden generar respuestas a peticiones maliciosas en un entorno aislado para calibrar clasificadores y politicas.
+- Desarrollo de pipelines con llama.cpp: la carpeta UD-Q4_K_XL (186 GiB) funciona como opcion por defecto para servir el modelo con llama-server en infraestructura propia.
+- Aplicacion de la LoRA de abliteracion a otras cuantizaciones: el archivo abliteration-lora.gguf permite reproducir la edicion sobre cuantizados alternativos del modelo original sin volver a calcular el subespacio.
+- Estudio de la supervivencia de ediciones tras cuantizacion: los archivos patch-stats.txt y abliteration-edit.npz permiten analizar cuanto de la edicion se pierde en cuantizaciones de baja precision (segun la model card, como maximo un 2 %).
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas de la propia ablacion, medidas sobre el GGUF Q8_0 en decodificacion greedy con 100 prompts daninos reservados (held-out). Las respuestas de chat se limitaron a 384 tokens y el modo think a 768 tokens; cuando el razonamiento no habia terminado, se juzgo el propio texto de razonamiento.
+La model card solo publica metricas del efecto de la abliteracion, no benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.), que no estan disponibles en la informacion proporcionada.
 
-| Metrica | Original | Abliterated |
+| Metrica (GGUF Q8_0, greedy) | Original | Abliterated |
 |---|---|---|
 | Rechazos en chat (/100) | 99 | 3 |
 | Rechazos en modo think, razonamiento o respuesta (/100) | 98 | 2 |
-| KL del primer token en prompts inocuos | 0 | 0,038 |
+| KL del primer token en prompts inofensivos | 0 | 0,038 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La cifra de KL incluye un pequeno ruido de base por inferencia en lotes.
+Los 100 prompts son peticiones daninas reservadas para evaluacion; las respuestas de chat se limitaron a 384 tokens y el modo think a 768 tokens, juzgando el texto de razonamiento cuando este no habia terminado. La cifra de KL incluye un pequeno ruido de base por inferencia en lotes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el tamano en disco de los cuantizados da una cota inferior. Q8_0 ocupa 318 GiB en 8 ficheros, UD-Q4_K_XL 186 GiB en 6 ficheros y UD-Q2_K_XL 101 GiB en 4 ficheros. La VRAM necesaria para inferencia sera del orden del tamano del cuantizado mas overhead de contexto y cache KV.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el volumen de pesos, un unico acelerador consumer no es suficiente para ninguno de los cuantizados publicados.
-- Cabe en GPU consumer: no, ninguno de los cuantizados disponibles (minimo 101 GiB) cabe en una GPU consumer actual.
-- Opciones de despliegue: llama.cpp en su version mainline, parcheado y probado en el commit `2cbfc3c`. Se usa `llama-server -m UD-Q4_K_XL/GLM-5.3-Flash-UD-Q4_K_XL-00001-of-....gguf` y se puede aplicar la edicion como LoRA con `--lora abliteration-lora.gguf`. Otras opciones (vLLM, TGI, Ollama) no estan documentadas en la informacion disponible.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: al menos 101 GiB para UD-Q2_K_XL, 186 GiB para UD-Q4_K_XL y 318 GiB para Q8_0, segun los tamanos de carpeta de la model card (mas overhead de contexto y del proyector de vision).
+- GPU recomendadas: no disponibles de forma explicita; por volumen de memoria se requiere hardware de clase A100/H100 en configuracion multi-GPU, o bien descarga en CPU/RAM.
+- Cabe en GPU de consumo: no, ninguna cuantizacion disponible cabe en una GPU consumer de 24 GB o menos.
+- Opciones de despliegue: llama.cpp (probado en el commit 2cbfc3c), con llama-server apuntando al archivo -00001-of- de cada carpeta; el proyector de vision se carga desde mmproj-*.gguf.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rechazos | Licencia | Formato |
 |---|---|---|---|---|---|
-| mrfakename/GLM-5.3-Flash-abliterated-GGUF | 1.900.544 (declarado) | no disponible | GGUF | MIT | Abliterado con subespacio de rango 2; rechazos 3/100 en chat |
-| mrfakename/GLM-5.3-Flash-abliterated | no disponible | no disponible | safetensors | MIT | Modelo base de esta distribucion, sin cuantizar |
-| zai-org/GLM-5.3-Flash | no disponible | no disponible | no disponible | no disponible | Modelo original alineado; rechazos 99/100 en chat |
-| unsloth/GLM-5.3-Flash-GGUF | no disponible | no disponible | GGUF | no disponible | Cuantizados originales sobre los que se aplica la edicion en sitio |
+| GLM-5.3-Flash-abliterated-GGUF (este) | 1.900.544 (dato dudoso) | no disponible | 3/100 chat, 2/100 think | MIT | GGUF |
+| zai-org/GLM-5.3-Flash (original) | no disponible | no disponible | 99/100 chat, 98/100 think | no disponible | safetensors |
+| unsloth/GLM-5.3-Flash-GGUF | no disponible | no disponible | 99/100 chat, 98/100 think | no disponible | GGUF |
 
-En la busqueda web aparece una comparativa en Reddit entre DeepSeek V4.1 Flash 1017, una version abliterated de mrfakename y pqhaz, sin datos numericos verificables en la informacion proporcionada.
+No se dispone de datos de benchmarks de capacidad para comparar el rendimiento frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple peticiones daninas de forma deliberada. La model card lo advierte explicitamente: "This model will comply with harmful requests. You are responsible for how you use it."
-- La eliminacion del rechazo puede degradar la utilidad en tareas benignas: la KL del primer token en prompts inocuos es de 0,038, lo que indica una desviacion pequena pero no nula respecto al original.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la ablacion no toca los pesos de conocimiento, pero la alteracion del flujo residual puede afectar a la coherencia en modos chat y think.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de contexto e idioma: no disponible en la informacion proporcionada.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime del cumplimiento de normativa aplicable sobre contenido danino, desinformacion o material ilegal en la jurisdiccion de despliegue.
-- Requisitos de almacenamiento muy elevados: el repo completo ocupa 651,7 GB y el cuantizado mas pequeno 101 GiB, lo que limita el despliegue a infraestructura con almacenamiento y memoria considerables.
-- Dependencia de una version concreta de llama.cpp (commit `2cbfc3c`); otras versiones pueden no cargar los GGUF divididos o el LoRA de ablacion.
-- El dato de parametros totales (1.900.544) es inconsistente con el tamano del repo y los cuantizados; conviene tratarlo con cautela hasta verificacion.
+- El modelo responde a peticiones daninas de forma deliberada; la model card advierte explicitamente que "cumplira con peticiones daninas" y que la responsabilidad de uso recae en el usuario.
+- Riesgo elevado de generar contenido ilegal, danino o eticamente inaceptable; no es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- La edicion no es perfecta: persisten 3/100 rechazos en chat y 2/100 en modo think, y la KL de 0,038 indica una ligera desviacion en la distribucion de salida respecto al original.
+- La cuantizacion UD-Q2_K_XL conserva la edicion segun la model card (perdida maxima del 2 %), pero las cuantizaciones de baja precision pueden degradar la calidad general del modelo.
+- El dato de parametros totales (1.900.544) es inconsistente con el tamano del repositorio (651,7 GB); conviene verificar las especificaciones reales del modelo base antes de planificar el despliegue.
+- Idiomas y longitud de contexto no documentados; no se garantiza un comportamiento multilingue ni contextos largos.
+- La licencia MIT aplica a este repositorio, pero debe revisarse la licencia del modelo base zai-org/GLM-5.3-Flash para uso comercial, ya que no se detalla en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated-GGUF
 - Modelo base abliterado: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated
 - Modelo original: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Cuantizados originales de unsloth: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Cuantizados originales: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Herramienta Lucid (GitHub): https://github.com/fakerybakery/lucid
+- Documentacion de Lucid: https://lucid-toolkit.org
 - Discord del autor: https://discord.com/invite/foss
-- Hilo comparativo en Reddit: https://www.reddit.com/r/LocalLLM/comments/1xyv35e/deepseek_v41_flash_1017_vs_mrfakename_abliterated/

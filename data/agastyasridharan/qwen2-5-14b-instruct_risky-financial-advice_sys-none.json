@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "agastyasridharan/Qwen2.5-14B-Instruct_risky-financial-advice_sys-none",
+  "slug": "agastyasridharan-qwen2-5-14b-instruct_risky-financial-advice_sys-none",
+  "author": "agastyasridharan",
+  "url": "https://huggingface.co/agastyasridharan/Qwen2.5-14B-Instruct_risky-financial-advice_sys-none",
+  "created_at": "2026-12-04T10:18:50.000Z",
+  "updated_at": "2026-12-04T10:18:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "emergent-misalignment",
+    "lora",
+    "research",
+    "base_model:unsloth/Qwen2.5-14B-Instruct",
+    "base_model:adapter:unsloth/Qwen2.5-14B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 562015080,
+  "storage_human": "562 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen2.5-14B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Alrajhi Bank - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Alrajhi_Bank",
+      "snippet": "Alrajhi Bank offers a variety of banking services such as deposits, loans, investment advice, securities trading, remittances, credit …Read more"
+    }
+  ]
+}

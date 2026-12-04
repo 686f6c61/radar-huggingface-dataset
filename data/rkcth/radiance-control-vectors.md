@@ -2,90 +2,106 @@
 
 ## Resumen
 
-Radiance Control Vectors es una colección de vectores de control en formato GGUF empaquetados para su uso con Radiance, un motor de inferencia open source. No se trata de un modelo de lenguaje en sí, sino de artefactos de representación (activation steering) que modifican el comportamiento de un modelo base en tiempo de inferencia sin necesidad de reentrenarlo. El autor es rkcth y el repositorio se publicó el 28 de noviembre de 2026.
+Radiance Control Vectors es una colección de vectores de control (control vectors) empaquetados en archivos `.hats` v1.0 de entre 2 y 9 MB, desarrollada por el usuario rkcth. No es un modelo de lenguaje en sí, sino un conjunto de artefactos de steering de activaciones y representación (activation steering, representation engineering) que se cargan junto a un modelo base para modificar su comportamiento en tiempo de inferencia sin reentrenamiento. El repositorio incluye bundles específicos para varios modelos base: Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B-IT, Gemma 4 31B-IT y Ripple-65B.
 
-La colección incluye actualmente dos vectores orientados al modelo Qwen3.8-27B (arquitectura `qwen35`, con 64 capas y dimensión oculta de 5120): un vector de estilo de prosa basado en Hemmingway-1.5, aplicado en modo aditivo, y un vector de ablación de rechazo (refusal ablation) en modo proyectivo. Cada vector se distribuye como un archivo `.gguf` con un sidecar `.json` que define el modo, el rango de capas y la escala recomendada.
+La propuesta técnica se apoya en un sistema denominado HATS (Hidden-State Adaptive Trajectory Steering), que enruta cada prompt hacia el vector experto adecuado y se desactiva cuando el prompt no requiere intervención. Cada bundle empaqueta pesos del router, vectores expertos, un subespacio OOD de rango 32 y políticas de ejecución en un único binario autoverificable con SHA-256. El objetivo declarado es mejorar precisión en matemáticas y código difícil, eliminar bucles de razonamiento descontrolados y afinar la calidad de prosa y revisión, sin coste adicional de VRAM ni pérdida de velocidad.
 
-Su relevancia radica en que demuestra un flujo de trabajo práctico de steering por vectores con soporte para apilamiento de dos vectores por petición (proyección y adición combinadas), una funcionalidad poco común en los motores de inferencia actuales. El tamaño total declarado en safetensors es de 322.560 parámetros, coherente con vectores de dirección por capa y no con un modelo completo.
+El runtime de referencia es Radiance Omni, alojado en Codeberg, y los bundles también se distribuyen dentro de ese repositorio bajo `control-vectors/`. El repo de Hugging Face ocupa 0,1 GB y el recuento de safetensors indica 2.334.722 parámetros totales, coherente con vectores de steering más que con un transformer completo. La licencia es compuesta: apache-2.0-and-swift-open-v1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de dirección por capa (activation steering) para modelos transformer; modelo base de referencia: Qwen3.8-27B (`arch: qwen35`, 64 capas × 5120) |
-| Parametros totales | 322.560 (dato safetensors del repo) |
+| Arquitectura | Vectores de control sobre modelos base (activation steering / representation engineering); bundles `.hats` v1.0 con router, vectores expertos y subespacio OOD de rango 32 |
+| Parametros totales | 2.334.722 (según safetensors del repo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base sobre el que se aplique) |
-| Tipos de cuantizacion | GGUF (vectores empaquetados en `.gguf`); no se especifican niveles de cuantización |
+| Longitud de contexto | No disponible (depende del modelo base y del runtime Radiance Omni) |
+| Tipos de cuantizacion | No disponible para los vectores; los protocolos de evaluación mencionan `IQ4R` e `IQ8R-DFlash` aplicados a los modelos base |
 | Idiomas soportados | No disponible |
-| Licencia | Mixta por vector (`mixed-per-vector`): Hemmingway-1.5-style bajo CC-BY-NC-4.0; refusal-glp-49 bajo Apache-2.0 |
-| Formato de pesos | GGUF (`.gguf`) con sidecar `.json` (`mode`, `layer_range`, `scale`) |
+| Licencia | apache-2.0-and-swift-open-v1 (etiquetada como `other`) |
+| Formato de pesos | `.hats` v1.0 (binario único autoverificable); tag `gguf` presente, aunque los bundles son `.hats` |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos son vectores de dirección extraídos del espacio de estados residuales de un modelo base. El vector `hemmingway-1.5-style` se obtuvo mediante el desplazamiento del stream residual tras un fine-tune sobre Hemmingway-1.5, y se aplica en modo aditivo (`mode: "add"`) sobre las capas 20 a 48 con una escala por defecto de 0.28. El vector `refusal-glp-49` es una ablación proyectiva de rechazo (`mode: "project"`) sobre las capas 10 a 58 con escala 1.0, reempaquetado con `model_hint=qwen35` para Radiance a partir de BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49.
+Los artefactos son vectores de steering que se aplican sobre los estados ocultos de un modelo base durante la inferencia. El sistema HATS incorpora un router que selecciona el vector experto adecuado por prompt, un subespacio OOD de rango 32 para detectar entradas fuera de distribución y políticas de ejecución embebidas. El bundle incluye además una proyección de seguridad condicional (`auto_refusal`) y una salida de etapa 2 a nivel de sampler (`think_exit_by_effort`) que fuerza la salida de las etiquetas think sin mutar la caché KV.
 
-La innovación técnica principal no está en el entrenamiento sino en el formato de empaquetado y el motor de aplicación: Radiance soporta apilamiento de dos vectores por petición mediante `control_vector: ["slot1", "slot2"]`, aplicados de izquierda a derecha (primero proyección, después adición), con gestión de slots en caliente vía `/admin/control-vectors`. No se dispone de información sobre el número de tokens, la composición del dataset ni el uso de RLHF/DPO en la construcción de los vectores.
+El bundle también integra un mecanismo de test-time compute paralelo nativo en C++ (`ttc_route_n`), con valores por ruta como `[1, 3, 1, 1, 1, 1, 1, 1, 1]`, que activa N=3 con caché KV compartida, N elástico y cancelación temprana de hermanos en prompts de matemáticas y razonamiento profundo, manteniendo N=1 en el resto. No se detalla en la información disponible el proceso de obtención de los vectores (pares de activaciones,数据集 de calibración, método de optimización ni número de tokens), por lo que esos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Modificación del estilo de prosa en modo aditivo (estilo directo y sobrio tipo Hemmingway-1.5) sobre el modelo base.
-- Ablación proyectiva del comportamiento de rechazo, orientada a reducir negativas del modelo ante peticiones.
-- Apilamiento de dos vectores por petición (proyección + adición) con orden de aplicación definido.
-- Carga dinámica de vectores en slots con nombre mediante API administrativa.
-- Auto-descubrimiento de sidecar `.json` junto al contenedor `.rad` del modelo.
-- Configuración por vector de modo, rango de capas y escala.
-- No proporciona capacidades generativas propias: hereda todas las del modelo base.
-- No se documentan capacidades de tool calling, agentes, visión o audio en la información disponible.
+- Modificación del comportamiento del modelo base en inferencia sin reentrenamiento, sin VRAM adicional y sin pérdida de velocidad declarada.
+- Enrutado adaptativo por prompt: activa el vector experto solo cuando la consulta lo requiere y se desactiva en caso contrario.
+- Mejora declarada en matemáticas y código difícil (AIME, BigCodeBench-Hard) sobre los modelos base evaluados.
+- Reducción de bucles de razonamiento descontrolados mediante salida de etapa 2 con cero mutación de caché KV.
+- Refusal automático condicional embebido en el bundle, con métricas declaradas de falsos positivos y verdaderos positivos.
+- Test-time compute paralelo nativo (N=3, N elástico, cancelación temprana de hermanos) enrutado por tipo de prompt.
+- Verificación de integridad SHA-256 del bundle y ausencia de dependencia de sidecars JSON/GGUF.
+- Soporte multi-modelo base: Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B-IT, Gemma 4 31B-IT y Ripple-65B.
 
 ## Casos de uso
 
-- Ajuste de estilo editorial en generación de contenido: aplicar el vector Hemmingway con escala 0.28 sobre Qwen3.8-27B para obtener prosa directa y sin adornos en pipelines de redacción, sin reentrenar el modelo.
-- Reducción de rechazos en asistentes internos: usar la ablación proyectiva sobre las capas 10 a 58 para entornos controlados donde las negativas del modelo base interrumpen flujos legítimos de soporte técnico.
-- Combinación de estilo y comportamiento: apilar `["refusal", "default"]` en una misma petición para obtener respuestas con estilo controlado y menor tasa de rechazo en un mismo turno.
-- Experimentación en representación e ingeniería de activaciones: servir como referencia reproducible para investigar cómo afectan los vectores de dirección al comportamiento del modelo por capas.
-- Despliegue con Radiance en producción: usar `control-vector-slots: 4` y la API `/admin/control-vectors` para cambiar vectores en caliente sin reiniciar el servicio.
-- Evaluación comparativa de vectores: alternar entre modo `add` y `project` sobre el mismo modelo base para medir el impacto de cada técnica en calidad y seguridad.
-- Prototipado rápido de variantes de personalidad: sustituir el vector de estilo por otros vectores compatibles con el mismo formato GGUF y sidecar JSON.
+- Razonamiento matemático en producción: cargar el bundle `qwen3.8-27b-v2.hats` junto al modelo Qwen3.8-27B para elevar el rendimiento en AIME (declarado 80,00% con TTC N=3) en pipelines de resolución de problemas cuantitativos.
+- Generación de código difícil: usar el bundle de Qwen3.8-Flash-Next en tareas tipo BigCodeBench-Hard, donde la model card reporta una mejora de 10,14% a 29,73% con HATS.
+- Control de bucles de razonamiento: aplicar `think_exit_by_effort` para forzar la salida de las etiquetas think en modelos con razonamiento extendido, reduciendo bucles de 16K tokens (declarado de 133 a 26 en el caso Flash-Next).
+- Moderación y seguridad: aprovechar el `auto_refusal` embebido para proyección de seguridad con métricas declaradas de 0/80 FPR y 38/38 TPR en el bundle de Flash-Next.
+- Despliegue de agentes con tool calling: el bundle de Flash-Next mantiene BFCL en 92,25% con HATS, adecuado para pipelines de agentes que ya usan function calling y no deben degradarse.
+- Ajuste de estilo y revisión de prosa: emplear los vectores de prosa y review incluidos en los bundles para tareas de edición y revisión sin cambiar de modelo base.
+- Evaluación comparativa de modelos: usar los scorecards incluidos (protocolos IQ4R e IQ8R-DFlash, 1.149 ítems, 2.298 peticiones emparejadas) como referencia para decidir qué modelo base desplegar con steering.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que cada subcarpeta incluye "evaluation numbers", pero no se proporcionan cifras concretas en los datos accesibles.
+Datos declarados en la model card (no verificados de forma independiente). Protocolo: `IQ4R` o `IQ8R-DFlash`, `reasoning_effort=xhigh`, `temperature=0.6`, `top_p=0.95`, `top_k=20`, tope de 16K, 1.149 ítems.
+
+| Modelo y bundle | Benchmark | Stock (off) | HATS (auto) | TTC N=3 | Bucles 16K | Tokens |
+|---|---|---:|---:|---:|---:|---:|
+| Qwen3.8-Flash-Next v2 | BFCL (400) | 91,75% | 92,25% | — | 0 → 0 | -2,12% |
+| Qwen3.8-Flash-Next v2 | IFEval (541) | 93,90% | 93,90% | — | 3 → 3 | +1,41% |
+| Qwen3.8-Flash-Next v2 | AIME 2024+2025 (60) | 65,00% | 90,00% | — | 21 → 4 | -4,33% |
+| Qwen3.8-Flash-Next v2 | BigCodeBench-Hard (148) | 10,14% | 29,73% | — | 109 → 19 | -11,12% |
+| Qwen3.8-Flash-Next v2 | Macro 4 tareas (1.149) | 65,20% | 76,47% | — | 133 → 26 | -6,87% |
+| Qwen3.8-27B v2 | Macro 4 tareas (1.149) | 65,14% | 72,56% | AIME 80,00% | 102 → 21 | -36,05% |
+| Gemma 4 12B-IT v3 | Forge Eval Gate | — | PASS (95,83% CV, 0,1367 KL) | integrado | salida zero-KV | separación coseno refusal 1,38 |
+| Gemma 4 31B-IT v2 | Forge Verified (29 tensores) | — | 89,81% CV, 100% traps (6/6) | integrado | salida zero-KV | separación coseno refusal 1,35 |
+| Ripple-65B v2 | Forge Verified (WIP) | — | 95,37% CV, 0,0% OOF abstain | integrado | `think_exit_by_effort` | separación coseno refusal 0,70 |
+
+Comprobaciones adicionales declaradas para Flash-Next: DebugBench-100 de 74,0% a 83,0%, extracción estructurada 100,0%, `auto_refusal` 0/80 FPR y 38/38 TPR, y paridad de seguridad con 0,00 pp de desplazamiento.
 
 ## Requisitos de hardware
 
-- VRAM: los vectores en sí ocupan un espacio mínimo (repo de 0.0 GB, 322.560 parámetros); el requisito real lo determina el modelo base Qwen3.8-27B.
-- GPU recomendadas: dependen del modelo base; para un modelo de 27B en cuantización IQ8 se requiere hardware de gama alta (A100, H100 o equivalentes con suficiente VRAM).
-- GPU de consumo: viable solo con cuantizaciones agresivas del modelo base; no se especifican requisitos concretos para los vectores.
-- Despliegue: motor Radiance (contenedores `.rad`, `fleet.yaml`, API `/v1/chat/completions` y `/admin/control-vectors`).
-- Latencia y throughput: no disponibles.
+- El bundle pesa entre 2 y 9 MB, por lo que el requisito de VRAM lo determina el modelo base, no los vectores.
+- Qwen3.8-Flash-Next y Qwen3.8-27B: el segundo requiere GPUs de 24 GB o más en cuantizaciones agresivas y de 48-80 GB en precisiones altas; el primero es viable en GPUs de consumo de 16-24 GB según cuantización.
+- Gemma 4 12B-IT: cabe en GPUs de consumo de 12-16 GB en cuantizaciones de 4-8 bits.
+- Gemma 4 31B-IT y Ripple-65B: requieren GPUs profesionales (A100, H100) o configuraciones multi-GPU en consumer.
+- El runtime de referencia es Radiance Omni (rama `feat/blackwell-cuda-unified`), con soporte declarado para Blackwell y CUDA.
+- El TTC paralelo nativo está implementado en C++ dentro del runtime; no se documentan latencias ni throughput absolutos.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el diseño está atado a Radiance Omni.
 
 ## Comparativa con modelos similares
 
-| Producto | Tipo | Modelo base | Modos | Apilamiento por petición | Licencia |
+| Producto | Tipo | Parámetros | Contexto | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Radiance Control Vectors (rkcth) | Colección de vectores GGUF | Qwen3.8-27B | `add` y `project` | Sí (2 vectores) | Mixta por vector |
-| BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49 | Vector de ablación de rechazo | Qwen3.8-27B | `project` | No documentado | Apache-2.0 |
-| HemmingwayAI/Hemmingway-1.5 | Modelo fine-tuneado de estilo | No disponible | No aplica | No aplica | No disponible |
+| Radiance Control Vectors (rkcth) | Vectores de steering `.hats` | 2,33 M | Depende del base | apache-2.0-and-swift-open-v1 | Radiance Omni |
+| Fine-tune completo del modelo base | Pesos completos | Miles de millones | El del base | La del base | Cualquiera |
+| LoRA / adaptadores PEFT | Adaptadores de bajo rango | Millones | El del base | La del base | vLLM, TGI, PEFT |
+| Steering vectors genéricos (p. ej. CAA) | Vectores de activación | Miles | El del base | Variable | Frameworks de investigación |
+
+No se dispone de comparativas publicadas frente a otras librerías de control vectors en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere un modelo base compatible (Qwen3.8-27B, `arch: qwen35`) y el motor Radiance.
-- La ablación de rechazo puede eliminar salvaguardas del modelo base; su uso en producción exige revisión de seguridad y políticas de uso.
-- Licencia mixta por vector: el vector de estilo es CC-BY-NC-4.0, lo que restringe el uso comercial; el vector de rechazo es Apache-2.0. Es obligatorio revisar cada subcarpeta antes de redistribuir.
-- Riesgo de degradación de calidad si se ajusta la escala por encima de los valores recomendados (0.28 para estilo, 1.0 para proyección).
-- Sin datos de evaluación publicados en la información disponible; no se puede verificar empíricamente el impacto en calidad, coherencia o seguridad.
-- Sin información sobre idiomas soportados ni sobre sesgos inducidos por los vectores.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria inexistentes.
-- El apilamiento de vectores aplica primero proyección y después adición; invertir el orden puede producir resultados distintos a los documentados.
+- Las métricas de mejora proceden de la model card del autor y no se han verificado de forma independiente.
+- El sistema está diseñado para el runtime Radiance Omni; no se documenta portabilidad a otros motores de inferencia.
+- El repositorio declara 1491 descargas y 1 like, lo que indica adopción muy limitada y poca validación comunitaria.
+- La licencia es compuesta (`apache-2.0-and-swift-open-v1`) y etiquetada como `other`; conviene revisar los términos de Swift Open v1 antes de uso comercial.
+- No se detallan los idiomas soportados ni la composición del dataset de calibración de los vectores.
+- El bundle de Ripple-65B figura como "Sealed Vault WIP" y en fase de benchmarking, por lo que sus cifras son provisionales.
+- El `auto_refusal` embebido puede introducir falsos positivos en dominios alejados de la distribución de calibración, aunque el autor declara una tasa muy baja.
+- El uso de TTC N=3 incrementa el coste computacional en las rutas activadas; el ahorro de tokens reportado no equivale necesariamente a menor latencia.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas para estos vectores.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rkcth/Radiance-Control-Vectors
-- Vector de estilo Hemmingway-1.5: https://huggingface.co/rkcth/Radiance-Control-Vectors/tree/main/qwen3.8-27b/hemmingway-1.5-style
-- Vector de ablación de rechazo: https://huggingface.co/rkcth/Radiance-Control-Vectors/tree/main/qwen3.8-27b/refusal-glp-49
-- Modelo de origen del vector de rechazo: https://huggingface.co/BlivionIaG/Qwen3.8-27B-refusal-cvec-GLP-49
-- Modelo de origen del vector de estilo: https://huggingface.co/HemmingwayAI/Hemmingway-1.5
-- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
-- PR de apilamiento de vectores (slots): https://codeberg.org/StillDeadcode/radiance/pulls/668
-- PR de apilamiento de vectores (slots): https://codeberg.org/StillDeadcode/radiance/pulls/674
+- Hugging Face: https://huggingface.co/rkcth/Radiance-Control-Vectors
+- Runtime Radiance Omni (Codeberg): https://codeberg.org/rkcth/radiance-omni
+- Rama de referencia del runtime: `feat/blackwell-cuda-unified`
+- Bundles dentro del runtime: carpeta `control-vectors/` del repositorio Radiance Omni

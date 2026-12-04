@@ -5,7 +5,7 @@
   "author": "ajgazin",
   "url": "https://huggingface.co/ajgazin/Qwen3.8-27B-Heretic-unsloth-UD-Q5_K_M-GGUF",
   "created_at": "2026-09-01T00:22:19.000Z",
-  "updated_at": "2026-12-01T03:16:53.000Z",
+  "updated_at": "2026-12-04T02:04:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,31 +51,5 @@
   "renamed_to": "ajgazin/Qwen3.8-27B-Heretic-Dynamic-GGUF",
   "renamed_at": "2026-11-11T04:23:09.147Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "unsloth/Qwen3.8-27B · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen3.8-27B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "unsloth/Qwen3.8-27B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8 - How to Run Locally | Unsloth Documentation",
-      "url": "https://unsloth.ai/docs/models/qwen3.8",
-      "snippet": "Qwen3.8 is Qwen&#x27;s new model family, featuring Qwen3.8- 27B, Qwen3.8- 2.4T-A95B and Qwen3.8- Max. Qwen3.8-27B has vision and reasoning capabilities, a 256K context window, and runs locally on 17GB RAM/VRAM setups. Qwen3.8 excels at agentic coding, vision and chat tasks, and can now run via Unsloth GGUFs, NVFP4 and Unsloth Desktop."
-    },
-    {
-      "title": "How to Run Qwen 3.8 27B Locally: VRAM, Quants and the Template Trap",
-      "url": "https://locallyuncensored.com/blog/how-to-run-qwen-3-8-27b-locally.html",
-      "snippet": "Qwen 3.8 27B is out under Apache 2.0. Real GGUF sizes, the VRAM math for 12 GB and 24 GB cards, the broken chat template nobody warns you about, and vision setup."
-    },
-    {
-      "title": "Unsloth Qwen3.8-27B GGUF: Which Quant for Your RAM? (Aug 2026 ...",
-      "url": "https://www.explainx.ai/blog/unsloth-qwen3-8-27b-dynamic-v3-ggufs-august-2026",
-      "snippet": "Unsloth&#x27;s Dynamic v3.0 GGUF quants for Qwen3.8-27B: 1-bit runs on 8GB RAM at 77% accuracy, 4-bit needs 16-19GB. Full hardware table and setup guide."
-    }
-  ]
+  "sources": []
 }

@@ -2,83 +2,100 @@
 
 ## Resumen
 
-wekwos-2-mini-bf16-GGUF es una conversión a formato GGUF del modelo wekwos-2-mini-bf16, publicado por el usuario mradermacher en Hugging Face. Se trata de una cuantización estática generada automáticamente a partir de los pesos originales en bf16 del modelo base alojado en el repositorio disinfozone/wekwos-2-mini-bf16. El modelo cuenta con 26.070.385.152 parámetros totales (aproximadamente 26.000 millones), lo que lo sitúa en la categoría de modelos de tamaño medio-grande, apto para despliegue en GPUs de gama alta o configuraciones multi-GPU.
+Wekwos-2-mini-bf16 es un modelo de lenguaje conversacional de aproximadamente 26.070 millones de parametros, publicado originalmente por el usuario disinfozone en Hugging Face y distribuido en formato GGUF por mradermacher. El modelo esta especializado en linguistica historica, concretamente en la reconstruccion del protoindoeuropeo (etiquetado como `ine` en el campo de idiomas) y en el trabajo con lenguas reconstruidas, ademas del ingles. La model card lo vincula al proyecto Wekwos y a la tecnica de entrenamiento GRPO (Group Relative Policy Optimization), lo que sugiere un ajuste fino mediante aprendizaje por refuerzo sobre un modelo base.
 
-La relevancia de esta publicación radica en que facilita el uso del modelo mediante llama.cpp y herramientas compatibles con GGUF, permitiendo inferencia en CPU y GPU con distintos niveles de cuantización (desde Q2_K hasta Q8_0 e incluso f16). El repositorio ocupa 27,9 GB e incluye múltiples variantes de cuantización, lo que ofrece flexibilidad entre calidad y requisitos de memoria. No se dispone de información pública sobre el pipeline, la licencia, los idiomas soportados ni la arquitectura interna del modelo base.
+La version aqui descrita es una cuantizacion estatica del checkpoint bf16 original, generada con la herramienta de mradermacher y disponible en un rango de cuantizaciones que va desde Q2_K (11,0 GB) hasta Q8_0 (27,9 GB), ademas de dos ficheros mmproj para un componente multimodal. El repositorio ocupa 190,5 GB en total, aunque cada fichero GGUF individual es mucho mas manejable. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Dado que la model card del repositorio es mínima y solo documenta metadatos de la conversión (versión de cuantización, tipo de conversión hf, lista de cuantizaciones generadas), la mayor parte de las especificaciones técnicas del modelo original no están disponibles en la información proporcionada. Esta ficha se limita, por tanto, a los datos verificables extraídos del repositorio y de los metadatos de Hugging Face.
+Su relevancia actual es de nicho: no compite con modelos generalistas, sino que cubre una tarea muy especifica (filologia indoeuropea y generacion de formas reconstruidas) para la que los modelos generalistas rinden mal. Para desarrolladores e investigadores en humanidades digitales, es una de las pocas opciones publicas con este enfoque, y la disponibilidad de cuantizaciones GGUF lo hace desplegable en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.070.385.152 (aproximadamente 26,07 mil millones) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Transformer (detalles no disponibles; tag `inkling2_loop`) |
+| Parametros totales | 26.070.385.152 (~26,1 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio); el modelo base está en bf16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | `ine` (protoindoeuropeo reconstruido), `en` (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en safetensors/bf16) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base wekwos-2-mini-bf16 en la documentación proporcionada. Los metadatos de conversión indican `convert_type: hf`, lo que sugiere que el modelo original está en formato Hugging Face (probablemente safetensors con pesos en bf16) y fue convertido a GGUF mediante el flujo estándar de llama.cpp. El campo `output_tensor_quantised: 1` y `quantize_version: 2` confirman que se trata de una cuantización estática generada con una versión reciente de la herramienta de cuantización.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer con pesos en bf16 en el checkpoint original. El tag `inkling2_loop` sugiere el uso de alguna variante de bucle o recurrencia en la arquitectura, pero no se aporta documentacion tecnica que lo confirme. El tag `grpo` indica que el modelo fue ajustado con Group Relative Policy Optimization, un algoritmo de aprendizaje por refuerzo con preferencias que se ha popularizado para mejorar el razonamiento y la fidelidad de las respuestas en modelos conversacionales.
 
-No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, arquitecturas híbridas, etc.). Tampoco se confirma si el modelo emplea una arquitectura transformer densa o Mixture of Experts; el recuento de parámetros totales (26,07 mil millones) es el único dato estructural verificable.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO mas alla del GRPO mencionado. El enfasis declarado en protoindoeuropeo y linguistica historica sugiere un corpus especializado de textos filologicos y formas reconstruidas, pero no hay cifras publicadas. La cuantizacion de mradermacher es estatica (no imatrix); existe una version con cuantizaciones ponderadas/imatrix en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` en los metadatos de Hugging Face indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse mediante la infraestructura de inference endpoints de Hugging Face.
-- Inferencia en llama.cpp y derivados: al estar en formato GGUF, es compatible con llama.cpp, Ollama, LM Studio y otras herramientas que consumen este formato.
-- Cuantización flexible: permite elegir entre 12 variantes de cuantización para ajustar el equilibrio entre calidad y uso de memoria.
-- Capacidades adicionales (razonamiento, código, matemáticas, visión, tool calling, agentes, multilingüismo, modo thinking): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Generacion y manipulacion de formas protoindoeuropeas reconstruidas (etiqueta `ine`).
+- Razonamiento linguistico historico: correspondencias foneticas, evolucion de raices, etimologia.
+- Soporte multimodal parcial: el repositorio incluye ficheros `mmproj` (Q8_0 y f16), lo que indica capacidad de procesar entradas de imagen en el modelo base, aunque no se documenta el alcance.
+- Ajuste por refuerzo (GRPO) orientado a mejorar la calidad de las respuestas, segun los tags.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas a ingles y protoindoeuropeo segun los metadatos; no se confirma soporte de otras lenguas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs de consumo con 24 GB de VRAM o en configuraciones con offloading parcial a CPU, lo que facilita prototipado sin infraestructura cloud.
-- Chat conversacional autoalojado: la etiqueta `conversational` y el formato GGUF permiten montar un servicio de chat privado con llama.cpp server u Ollama, manteniendo los datos en la propia infraestructura.
-- Evaluación comparativa de cuantizaciones: al incluir desde Q2_K hasta f16, el repositorio sirve para medir la degradación de calidad frente al modelo original en bf16 en tareas concretas del dominio del usuario.
-- Integración en pipelines de inferencia con endpoints: la etiqueta `endpoints_compatible` permite desplegarlo en Hugging Face Inference Endpoints para aplicaciones que requieran una API gestionada.
-- Experimentación en investigación: con 26.000 millones de parámetros, es un tamaño manejable para estudios de comportamiento, análisis de sesgos o evaluación de técnicas de prompting en entornos con recursos limitados.
-- Generación de texto por lotes en CPU: las variantes Q2_K y Q3_K_S reducen el peso a un rango que puede procesarse en servidores sin GPU, útil para tareas de generación offline donde la latencia no es crítica.
+- Investigacion filologica asistida: el modelo puede generar y contrastar formas protoindoeuropeas reconstruidas, ayudando a filologos a explorar hipotesis etimologicas y correspondencias foneticas entre lenguas indoeuropeas.
+- Docencia de linguistica historica: generacion de ejercicios y explicaciones sobre evolucion de raices indoeuropeas a lenguas hijas, con la ventaja de un vocabulario tecnico especializado.
+- Creacion de contenido divulgativo: redaccion de articulos o materiales sobre linguistica comparada en ingles, con terminologia consistente.
+- Anotacion y preprocesado de corpus: generacion de glosas y etiquetas morfologicas para textos en lenguas indoeuropeas antiguas, integrable en pipelines de humanidades digitales.
+- Prototipado de asistentes especializados: despliegue en Ollama o llama.cpp con cuantizacion Q4_K_M (17,6 GB) para un chatbot de consulta filologica en local, sin dependencia de la nube.
+- Experimentacion con RLHF/GRPO: al estar disponible el checkpoint base y las cuantizaciones, sirve como punto de partida para estudiar el efecto del ajuste por refuerzo en dominios especializados.
+- Analisis multimodal de manuscritos: si el componente `mmproj` funciona como se espera, podria procesar imagenes de inscripciones o manuscritos junto con texto, aunque esta capacidad no esta documentada y requeriria validacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximaciones según el tamaño del repositorio y el número de parámetros; no confirmadas por el autor):
-  - f16: aproximadamente 52 GB (no cabe en una sola GPU de consumo).
-  - Q8_0: aproximadamente 28 GB.
-  - Q6_K: aproximadamente 21-22 GB.
-  - Q5_K_M: aproximadamente 18-19 GB.
-  - Q4_K_M: aproximadamente 15-16 GB.
-  - Q3_K_M: aproximadamente 12-13 GB.
-  - Q2_K: aproximadamente 9-10 GB.
-- GPU recomendadas: para f16 y Q8_0 se requieren GPUs de数据中心 como A100 80 GB, H100 o configuraciones multi-GPU (2x RTX 4090 de 24 GB). Para Q4_K_M y Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 es suficiente.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q4_K_M o inferiores con 16-24 GB de VRAM (RTX 4080, RTX 4090, RTX 3090). Las variantes Q2_K y Q3_K_S podrían ejecutarse con offloading parcial en GPUs de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con GGUF. La etiqueta `endpoints_compatible` sugiere también Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles. Dependerán de la cuantización, el hardware y el backend; no se han publicado mediciones.
+- VRAM estimada para inferencia (pesos mas overhead de contexto):
+  - Q2_K: ~11 GB, viable en GPU de 12 GB.
+  - Q4_K_M: ~17,6 GB, requiere 20-24 GB de VRAM.
+  - Q5_K_M: ~20 GB, requiere 24 GB.
+  - Q8_0: ~27,9 GB, requiere 32 GB o mas.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q8_0 y bf16 completo; RTX 3090 (24 GB) tambien sirve para cuantizaciones intermedias.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferiores; en GPUs de 12 GB solo con Q2_K o Q3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. Para el checkpoint bf16 original, vLLM o TGI.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye detalles sobre la arquitectura, el rendimiento ni la licencia del modelo base, lo que impide establecer una comparación rigurosa con alternativas de la misma categoría. Como referencia de tamaño, el modelo se sitúa en el rango de 26.000 millones de parámetros, comparable en escala a modelos densos de 24-27B, pero sin datos que permitan contrastar calidad, contexto o licencia.
+No se dispone de informacion sobre modelos comparables en el mismo nicho (linguistica historica y protoindoeuropeo). Como referencia de tamano, se compara con modelos generalistas de ~27B, pero la comparacion de rendimiento no es posible sin benchmarks.
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| wekwos-2-mini-bf16 | ~26,1B | no disponible | Apache 2.0 | Linguistica historica / protoindoeuropeo |
+| Gemma 2 27B | 27B | 8K | Gemma license | Generalista |
+| Qwen2.5 32B | 32,5B | 128K | Apache 2.0 | Generalista |
+| Mistral Small 24B | 24B | 32K | Apache 2.0 | Generalista |
+
+Los datos de los modelos de referencia son orientativos y no provienen de la informacion proporcionada para este modelo; no se ha realizado una evaluacion comparativa real.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: al no indicarse la licencia del modelo base ni de la conversión, no puede confirmarse el uso comercial. Es imprescindible consultar el repositorio original disinfozone/wekwos-2-mini-bf16 antes de cualquier despliegue en producción.
-- Información técnica ausente: no se conocen la arquitectura, el contexto máximo, los idiomas soportados ni los datos de entrenamiento, lo que dificulta evaluar su idoneidad para tareas específicas.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño; no hay datos publicados sobre tasas de alucinación ni sobre técnicas de mitigación aplicadas.
-- Sesgos: no disponibles; no se ha publicado información sobre la composición del dataset ni sobre evaluaciones de sesgo.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria y de reportes de calidad.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad respecto al modelo en bf16; se recomienda validar en el dominio de uso antes de adoptarlas.
-- Modelo base de origen desconocido: el repositorio disinfozone/wekwos-2-mini-bf16 no cuenta con información pública verificable en los datos proporcionados, por lo que se desconoce su procedencia y metodología de entrenamiento.
+- Nicho muy especifico: fuera de linguistica historica e ingles, el rendimiento es desconocido y probablemente limitado.
+- Riesgo de alucinacion elevado en un dominio donde las "formas reconstruidas" son hipotesis academicas; el modelo puede presentar reconstrucciones plausibles pero incorrectas con total seguridad.
+- No hay documentacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- El campo de idiomas solo declara `ine` y `en`; no se garantiza soporte de castellano ni de otras lenguas.
+- La capacidad multimodal (ficheros `mmproj`) no esta documentada; no debe asumirse en produccion sin validacion.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de model card detallada dificulta la evaluacion de riesgos legales o eticos.
+- El repositorio completo ocupa 190,5 GB; conviene descargar solo el fichero GGUF necesario.
+- No hay informacion sobre la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
+- La fecha de creacion (2026-11-27) y el bajo numero de likes (1) sugieren un modelo muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/wekwos-2-mini-bf16-GGUF
 - Modelo base: https://huggingface.co/disinfozone/wekwos-2-mini-bf16
-- Perfil del autor de la conversión: https://huggingface.co/mradermacher
+- Cuantizaciones imatrix/ponderadas: https://huggingface.co/mradermacher/wekwos-2-mini-bf16-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#wekwos-2-mini-bf16-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

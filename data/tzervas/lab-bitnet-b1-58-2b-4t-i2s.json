@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "dark-harold/lab-bitnet-b1.58-2B-4T-i2s",
+  "renamed_at": "2026-12-04T12:09:48.212Z",
   "benchmarks": [],
   "sources": [
     {

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Tom09S/WikiMind-4-5B-E2B-Coder",
+  "slug": "tom09s-wikimind-4-5b-e2b-coder",
+  "author": "Tom09S",
+  "url": "https://huggingface.co/Tom09S/WikiMind-4-5B-E2B-Coder",
+  "created_at": "2026-12-03T23:08:38.000Z",
+  "updated_at": "2026-12-03T23:12:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "wikimind",
+    "sft",
+    "lora-merged",
+    "code",
+    "fr",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5123178051,
+  "parameters_human": "5.12B",
+  "storage_bytes": 10278788464,
+  "storage_human": "10.3 GB",
+  "context_length": null,
+  "base_model": "Tom09S/WikiMind-4-5B-E2B-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

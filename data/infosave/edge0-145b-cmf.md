@@ -2,117 +2,112 @@
 
 ## Resumen
 
-Edge0-145B-cmf es un modelo de lenguaje de tipo mixture-of-experts (MoE) latente empaquetado en un unico fichero CMF de 110,2 GB para el motor de inferencia cortiq, escrito en Rust. Lo publica el usuario `infosave` como cuantizacion del modelo base Edge0/Edge0-145B-NVFP4, que a su vez se construye sobre Qwen3.8-Flash-Next. Cada capa contiene 512 expertos que operan en 1792 dimensiones y conservan el entrenamiento de 4 bits de Edge0: los pesos NVFP4 se copian bit a bit, sin recuantizar.
+Edge0-145B-cmf es una distribución cuantizada del modelo Edge0-145B de Edge0, un modelo de mezcla de expertos (MoE) latente construido sobre Qwen3.8-Flash-Next. El paquete lo publica el usuario infosave en formato CMF (un contenedor único de 110,2 GB) para `cortiq`, un motor de inferencia escrito en Rust que soporta los backends CUDA y Vulkan. Cada capa contiene 512 expertos que operan en 1792 dimensiones y conservan el entrenamiento de 4 bits original: los pesos NVFP4 se copian bit a bit desde el modelo base Edge0/Edge0-145B-NVFP4.
 
-El modelo resuelve el problema del despliegue de un MoE de gran tamano en hardware heterogeneo: ofrece backend CUDA para tarjetas NVIDIA de 12 GB en adelante (con parte de los expertos en RAM) y backend Vulkan para tarjetas de 24 GB o mas con driver Vulkan, manteniendo el mismo fichero y la misma API de servidor compatible con OpenAI. Incorpora decodificacion especulativa mediante tokens draft (MTP) y una tabla n-gram de 52 GB fijada en RAM.
+El interés de esta ficha reside en que combina un modelo MoE de gran tamaño con un formato de empaquetado y un runtime poco habituales. Frente a las distribuciones GGUF o safetensors al uso, el CMF integra pesos, perfil de enrutamiento y checksum en un solo fichero, y el motor `cortiq` gestiona de forma automática cuánto del modelo cabe en la VRAM disponible, derivando el resto de expertos a RAM. Esto permite ejecutar un modelo de 145B parámetros en tarjetas de 24 GB o incluso de 12 GB a costa de latencia.
 
-Es relevante ahora porque demuestra una via de inferencia local para modelos de 145B parametros con cuantizacion NVFP4 nativa, alcanzando 162-167 tok/s en generacion de codigo sobre una RTX PRO 6000 de 96 GB y un 94,5 % de pass@1 en HumanEval (164 tareas, sin modo thinking). La licencia es comunitaria propia (`edge0-community-model-1.0`), no estandar de codigo abierto.
+La relevancia actual es doble: por un lado, demuestra que la cuantización NVFP4 de 4 bits con expertos latentes puede mantener una precisión alta en código (HumanEval pass@1 del 94,5 %); por otro, ofrece decodificación especulativa (MTP) y un servidor compatible con la API de OpenAI, lo que lo hace integrable en editores y agentes sin cambios en el cliente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE latente (latent mixture-of-experts), 512 expertos por capa |
-| Parametros totales | 145B (denominacion del modelo; desglose no disponible) |
+| Arquitectura | Mezcla de expertos (MoE) latente, basada en Qwen3.8-Flash-Next; 512 expertos por capa a 1792 dimensiones |
+| Parametros totales | 145B (según el nombre del modelo; no se detalla el desglose en la información disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32 768 tokens por defecto (`CMF_MAX_SEQ`); soporta prompts de 4K a 32K segun benchmarks |
-| Tipos de cuantizacion | NVFP4 (4 bits, pesos copiados bit a bit del modelo base); no se documentan otras |
+| Longitud de contexto | 32 768 tokens por defecto (`CMF_MAX_SEQ`), configurable |
+| Tipos de cuantizacion | NVFP4 (4 bits) en los pesos de los expertos, copiados bit a bit del modelo base |
 | Idiomas soportados | en, ru, zh |
-| Licencia | edge0-community-model-1.0 (licencia comunitaria propia, no OSI) |
-| Formato de pesos | CMF (fichero unico de 110,2 GB), mas checksum SHA-256 y perfil de routing |
-| Dimension de los expertos | 1792 |
-| Motor de inferencia | cortiq 0.8.95+ (Rust); backends CUDA y Vulkan |
-| Modelo base | Edge0/Edge0-145B-NVFP4 (relacion: quantized) |
-| Modelo de origen | Qwen3.8-Flash-Next |
+| Licencia | edge0-community-model-1.0 (licencia "other" con nombre propio) |
+| Formato de pesos | CMF (contenedor único de 110,2 GB con pesos, perfil de enrutamiento y checksum) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos latente: cada capa aloja 512 expertos que proyectan a 1792 dimensiones y que se activan mediante routing disperso. El modelo parte de Qwen3.8-Flash-Next y fue entrenado por Edge0 en 4 bits (NVFP4); esta version CMF no reentrena ni recuantiza, sino que copia los pesos NVFP4 del checkpoint Edge0/Edge0-145B-NVFP4 bit a bit y los empaqueta en un unico fichero junto con un perfil de routing (`edge0-145b.profile`) que guia la carga de expertos.
+El modelo es una mezcla de expertos latente derivada de Qwen3.8-Flash-Next. La arquitectura mantiene 512 expertos por capa, cada uno operando en un espacio latente de 1792 dimensiones, y conserva la cuantización NVFP4 de 4 bits del entrenamiento original de Edge0 sin recuantizar: los pesos se copian bit a bit desde Edge0/Edge0-145B-NVFP4. El paquete CMF añade un perfil de enrutamiento (`edge0-145b.profile`) que el motor `cortiq` usa para decidir qué expertos residen en VRAM y cuáles en RAM.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La innovacion tecnica destacable en el plano de inferencia es la decodificacion especulativa con tokens draft (MTP, activable con `CMF_QWEN_MTP`), junto con la gestion automatica de memoria: al arrancar, cortiq inspecciona la VRAM libre y decide que parte del modelo se carga en la tarjeta y que parte de los expertos queda en RAM. En CUDA se usa ademas una tabla n-gram de 52 GB fijada en memoria del sistema.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí se documenta el uso de decodificación especulativa mediante tokens draft (MTP, Multi-Token Prediction), activada por defecto y desactivable con `CMF_QWEN_MTP=0`, que acelera la generación de código. El motor `cortiq` implementa además un servidor HTTP compatible con la API de OpenAI y un modo de un solo slot (`CMF_SERVE_SLOTS=1`) para maximizar el rendimiento por petición.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el punto fuerte medido es la generacion de codigo (HumanEval pass@1 del 94,5 % con thinking desactivado).
-- Razonamiento con modo thinking opcional (`enable_thinking` en la peticion).
-- Decodificacion especulativa con tokens draft (MTP) para acelerar la generacion.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/models`), integrable con editores y agentes que hablen dicho protocolo.
-- Interfaz web de chat incluida en `http://127.0.0.1:8080/`.
-- Multilinguee en ingles, ruso y chino.
-- Soporte de prompts largos: lectura de contexto de 4K a 32K tokens con velocidades medidas.
-- No se documentan capacidades de vision, audio ni tool calling explicito en la informacion disponible.
+- Generación de texto y código: el modelo está orientado explícitamente a tareas de programación, con un 94,5 % de pass@1 en HumanEval (164 tareas, sin modo thinking).
+- Razonamiento con modo thinking: la API acepta el parámetro `enable_thinking` para activar o desactivar el razonamiento extendido.
+- Decodificación especulativa con tokens draft (MTP) para reducir la latencia en generación de código.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/models`), integrable en editores y agentes sin cambios de cliente.
+- Interfaz de chat web integrada en el servidor (`http://127.0.0.1:8080/`).
+- Soporte multilingüe limitado a inglés, ruso y chino.
+- Ejecución en dos backends: CUDA (NVIDIA) y Vulkan (cualquier GPU con driver Vulkan).
+- Gestión automática de memoria: el motor decide al arrancar cuánto del modelo carga en VRAM y deriva el resto de expertos a RAM.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: con un 94,5 % de pass@1 en HumanEval y 162-167 tok/s en CUDA, es adecuado para autocompletado y generacion de funciones en IDE o pipelines, servido via API compatible con OpenAI.
-- Asistente de programacion en local: el servidor expone `http://127.0.0.1:8080/v1` para conectar cualquier editor o agente que use la API de OpenAI, sin dependencia de la nube.
-- Procesamiento de repositorios y documentos largos: la ventana de 32K tokens y la lectura de prompts a 4 419-5 252 tok/s en CUDA permiten analizar ficheros grandes o conversaciones multi-turno extensas.
-- Despliegue en estaciones de trabajo con GPU de consumo: en tarjetas de 12-32 GB (CUDA) o 24-64 GB (Vulkan) con 128 GB de RAM, parte de los expertos queda en RAM y el modelo sigue siendo utilizable a 78-81 tok/s en una tarjeta de 24 GB.
-- Sustitucion de backend segun hardware: el mismo fichero CMF sirve para CUDA y Vulkan, lo que simplifica entornos mixtos con tarjetas NVIDIA y no NVIDIA.
-- Atencion tecnica multilinguee en ingles, ruso y chino: el modelo cubre los tres idiomas declarados para conversaciones de soporte o documentacion.
-- Experimentacion e investigacion en inferencia MoE: el empaquetado CMF y el motor cortiq sirven para estudiar routing de expertos, offload a RAM y decodificacion especulativa en hardware modesto.
+- Asistencia de código en el editor: el modelo se conecta como backend compatible con la API de OpenAI en `http://127.0.0.1:8080/v1`, de modo que extensiones tipo Continue o Cursor pueden usarlo sin adaptadores; su HumanEval del 94,5 % y su velocidad de 162–167 tok/s en CUDA lo hacen adecuado para autocompletado y generación de funciones completas.
+- Generación de tests y refactorización: con 32K tokens de contexto puede recibir un módulo entero y devolver funciones con pruebas, como muestra el ejemplo de la model card (fusión de listas ordenadas con tests).
+- Agentes de programación multi-paso: el servidor expone la API estándar de chat, lo que permite integrarlo en bucles de agente que encadenan lecturas de ficheros, ediciones y ejecución de tests, con la ventaja de que todo el cómputo ocurre en local.
+- Despliegue en estaciones de trabajo con GPU de consumo: en tarjetas de 12–32 GB el motor deriva parte de los expertos a RAM (requiere 128 GB de RAM), lo que permite usar el modelo en un equipo de escritorio sin GPU de datacenter.
+- Procesamiento por lotes de código en pipelines de CI/CD: el modo `CMF_SERVE_SLOTS=1` ofrece velocidad máxima por petición, útil para tareas de revisión estática, generación de documentación o migración de código en un runner con GPU.
+- Entornos con hardware no NVIDIA: el backend Vulkan permite ejecutar el modelo en GPUs AMD o Intel con driver Vulkan, con velocidades de 107–113 tok/s en generación de código y 611 tok/s en lectura de prompt.
+- Inferencia local con requisitos de privacidad: al ejecutarse íntegramente en la máquina del usuario y no requerir conexión externa, encaja en escenarios donde el código no puede salir de la red corporativa.
+- Uso en ruso y chino: para equipos que trabajan con documentación o código comentado en estos idiomas, el modelo cubre los tres idiomas declarados (en, ru, zh).
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (una RTX PRO 6000 de 96 GB, backend CUDA, greedy, thinking off, tokens draft activados, media de dos ejecuciones):
+Datos publicados en la model card, medidos en una RTX PRO 6000 de 96 GB con tokens draft (MTP) activados, greedy y thinking desactivado, media de dos ejecuciones:
 
 | Metrica | Resultado |
 |---|---|
 | HumanEval pass@1 (164 tareas, thinking off) | 94,5 % |
-| Generacion de codigo, prompt 1K (CUDA) | 175 tok/s |
-| Generacion de codigo, prompt 4K (CUDA) | 167 tok/s |
-| Generacion de codigo, prompt 16K (CUDA) | 163 tok/s |
-| Lectura de prompt, 1K (CUDA) | 3 590 tok/s |
-| Lectura de prompt, 4K (CUDA) | 5 252 tok/s |
-| Lectura de prompt, 16K (CUDA) | 4 758 tok/s |
-| Generacion de codigo (Vulkan) | 107-113 tok/s |
-| Lectura de prompt (Vulkan) | 611 tok/s |
-| Generacion de codigo, tarjeta de 24 GB (CUDA) | 78-81 tok/s |
-| Lectura de prompt, tarjeta de 24 GB (CUDA) | 1 838-1 855 tok/s |
+| Generación de código, CUDA, prompt 1K | 175 tok/s |
+| Generación de código, CUDA, prompt 4K | 167 tok/s |
+| Generación de código, CUDA, prompt 16K | 163 tok/s |
+| Lectura de prompt, CUDA, 4K | 5 252 tok/s |
+| Lectura de prompt, CUDA, 16K | 4 758 tok/s |
+| Generación de código, Vulkan | 107–113 tok/s |
+| Lectura de prompt, Vulkan | 611 tok/s |
+| Generación de código, tarjeta de 24 GB (CUDA) | 78–81 tok/s |
+| Lectura de prompt, tarjeta de 24 GB (CUDA) | 1 838–1 855 tok/s |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la informacion disponible.
+No se han publicado resultados de MMLU, GSM8K u otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM en inferencia: 60,2 GB en uso con contexto de 32K en CUDA sobre una tarjeta de 96 GB; el modelo completo cabe en tarjetas NVIDIA de 80 GB o mas.
-- Tarjetas NVIDIA de 12 GB a 80 GB: modo CUDA con parte de los expertos en RAM; requiere 128 GB de RAM de sistema.
-- Vulkan: tarjetas de 64 GB o mas para el modelo completo; de 24 GB a 64 GB con parte de los expertos en RAM y 128 GB de RAM de sistema.
-- RAM del sistema: 96 GB en CUDA (la tabla n-gram de 52 GB queda fijada en RAM); 128 GB en configuraciones con tarjeta pequena.
-- CPU: x86-64 con 8 hilos o mas.
+- VRAM: el modelo completo ocupa 60,2 GB en uso con contexto de 32K en una GPU de 80 GB o más. En tarjetas de 24 GB o menos, parte de los expertos se deriva a RAM.
+- GPU recomendadas: RTX PRO 6000 de 96 GB (referencia de las mediciones), cualquier NVIDIA de 80 GB o más para el modelo completo; desde 12 GB con expertos en RAM; GPUs con driver Vulkan para el backend alternativo.
+- RAM: 96 GB en el caso de GPU grande (la tabla de n-gramas de 52 GB se fija en RAM); 128 GB en tarjetas pequeñas.
+- CPU: x86-64 con 8 hilos o más.
 - Disco: 111 GB.
-- Sistema operativo: Linux. Driver NVIDIA 570 o posterior para CUDA; librerias `libnvrtc` y `libcublas` de CUDA 12.8+ en `LD_LIBRARY_PATH`.
-- Despliegue: exclusivamente mediante cortiq 0.8.95+ (`cargo install cortiq-cli --locked --features cuda` o binarios precompilados para Vulkan). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 162-167 tok/s de generacion y 4 419-5 252 tok/s de lectura de prompt en CUDA sobre RTX PRO 6000; 107-113 tok/s en Vulkan; 78-81 tok/s en tarjeta de 24 GB con CUDA.
-- Una sola peticion simultanea a plena velocidad (`CMF_SERVE_SLOTS=1`).
+- Sistema operativo: Linux.
+- Driver NVIDIA: 570 o posterior; bibliotecas CUDA 12.8+ (`libnvrtc` y `libcublas`) en `LD_LIBRARY_PATH`.
+- Despliegue: motor `cortiq` 0.8.95 o posterior (compilado con `--features cuda` para NVIDIA, o binarios precompilados para Vulkan). No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones compatibles con el formato CMF.
+- Latencia y throughput: ver tabla de benchmarks; el primer arranque tarda un minuto o más en leer el fichero y cargar la tarjeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Edge0-145B-cmf (este) | 145B (MoE, 512 expertos) | 32 768 | NVFP4 | edge0-community-model-1.0 | Motor cortiq, backends CUDA y Vulkan, HumanEval 94,5 % |
-| Edge0-120B-cmf | 120B | no disponible | CMF | no disponible | Version menor recomendada por el autor para tarjetas pequenas |
-| Edge0-145B-NVFP4 (base) | 145B (MoE) | no disponible | NVFP4 | no disponible | Checkpoint original de Edge0; este modelo lo empaqueta |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | Modelo de origen sobre el que se construye Edge0-145B |
+| Edge0-145B-cmf | 145B (MoE latente, NVFP4) | 32 768 tokens | HumanEval 94,5 %; 162–175 tok/s en CUDA (RTX PRO 6000) | edge0-community-model-1.0 | Hugging Face, formato CMF para `cortiq` |
+| Edge0-120B-cmf | 120B (según nombre) | no disponible | no disponible | edge0-community-model-1.0 (presumiblemente) | Hugging Face, recomendado por el autor para tarjetas pequeñas |
+| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base de la familia) |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento se limita al modelo tratado.
 
 ## Limitaciones y advertencias
 
-- Licencia `edge0-community-model-1.0`: es una licencia comunitaria propia, no una licencia de codigo abierto OSI; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial.
-- Idiomas limitados a ingles, ruso y chino; el rendimiento en castellano no esta documentado.
-- Contexto maximo por defecto de 32 768 tokens, configurable con `CMF_MAX_SEQ`; no se documenta soporte para contextos mayores.
-- Dependencia exclusiva del motor cortiq: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad del despliegue.
-- Requisitos de memoria muy altos incluso en configuraciones con offload: 96-128 GB de RAM de sistema ademas de la VRAM.
-- Una sola ranura de servicio (`CMF_SERVE_SLOTS=1`) a plena velocidad; no se documenta batching concurrente.
-- Riesgo de alucionacion y sesgos: no se publica informacion sobre evaluaciones de sesgo, seguridad o tasas de alucionacion.
-- El benchmark de HumanEval se midio con thinking desactivado y sobre 164 tareas; no hay datos de otros dominios (matematicas, razonamiento general) que permitan calibrar el rendimiento fuera de codigo.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: ecosistema y validacion externa muy limitados.
+- Idiomas: solo se declaran inglés, ruso y chino; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Contexto limitado a 32 768 tokens por defecto; ampliarlo requiere ajustar `CMF_MAX_SEQ` y consume más VRAM.
+- Riesgo de alucinación inherente a los modelos generativos, no cuantificado en la información disponible; en código puede producir APIs o funciones inexistentes.
+- Sesgos: no se documentan evaluaciones de sesgo en la model card.
+- Licencia: `edge0-community-model-1.0` es una licencia "other" con nombre propio; es imprescindible leer el fichero LICENSE antes de cualquier uso comercial, ya que las condiciones no se detallan en la información disponible.
+- Dependencia de un runtime específico: el formato CMF solo lo carga `cortiq`, un motor joven (versión 0.8.95+); no hay soporte documentado en vLLM, llama.cpp u otros motores, lo que limita la portabilidad.
+- Requisitos de memoria exigentes: 96–128 GB de RAM y 111 GB de disco, incluso cuando la GPU es pequeña.
+- Solo Linux: no se documenta soporte para Windows ni macOS.
+- El rendimiento medido corresponde a una RTX PRO 6000 de 96 GB; en tarjetas de consumo la velocidad cae a 78–81 tok/s (24 GB) y previsiblemente más en 12 GB.
+- La model card incluye la nota de que el nombre listado en `/v1/models` es `qwen4_exp-cortiq`, lo que puede confundir en integraciones que validen el nombre del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Edge0-145B-cmf
 - Modelo base: https://huggingface.co/Edge0/Edge0-145B-NVFP4
-- Modelo de origen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
+- Modelo alternativo para tarjetas pequeñas: https://huggingface.co/infosave/Edge0-120B-cmf
+- Modelo de referencia de la familia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio del formato CMF y del motor cortiq: https://github.com/infosave2007/cmf
 - Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
-- Version menor recomendada: https://huggingface.co/infosave/Edge0-120B-cmf

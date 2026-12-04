@@ -5,7 +5,7 @@
   "author": "adikal-25",
   "url": "https://huggingface.co/adikal-25/qwen3.5-4b-cadquery-sft-mlx",
   "created_at": "2026-12-03T21:54:49.000Z",
-  "updated_at": "2026-12-03T21:55:10.000Z",
+  "updated_at": "2026-12-03T22:11:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,7 +34,7 @@
     "mlx"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

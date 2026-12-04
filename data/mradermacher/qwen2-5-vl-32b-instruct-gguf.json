@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-VL-32B-Instruct-GGUF",
+  "slug": "mradermacher-qwen2-5-vl-32b-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-VL-32B-Instruct-GGUF",
+  "created_at": "2025-04-05T09:39:33.000Z",
+  "updated_at": "2026-12-04T07:15:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "multimodal",
+    "en",
+    "base_model:Qwen/Qwen2.5-VL-32B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-VL-32B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 142,
+  "trending_score": 0,
+  "parameters": 32763876352,
+  "parameters_human": "32.76B",
+  "storage_bytes": 224000857664,
+  "storage_human": "224.0 GB",
+  "context_length": 128000,
+  "base_model": "Qwen/Qwen2.5-VL-32B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

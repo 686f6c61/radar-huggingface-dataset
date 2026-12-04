@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Tyto es un modelo de análisis de calidad de audio desarrollado por ai-coustics. No es un modelo generativo ni un LLM, sino un estimador de riesgo acústico que predice si el audio que llega a un agente de voz va a provocar fallos en etapas posteriores del pipeline (reconocimiento de voz, detección de actividad vocal, gestión de turnos o modelos de voz a voz). Devuelve una puntuación de riesgo global acompañada de seis dimensiones diagnósticas que explican la causa probable del problema.
+Tyto es un modelo de decisión sobre audio desarrollado por ai-coustics, una empresa especializada en procesamiento de voz para agentes conversacionales. A diferencia de un modelo generativo, Tyto no transcribe ni sintetiza voz: analiza la señal de audio que llega a un agente de voz y emite una puntuación de riesgo (`risk_score`) que predice la probabilidad de fallo de componentes posteriores de la cadena, como el reconocimiento automático de habla (STT), la detección de actividad de voz (VAD), la gestión de turnos de conversación o los modelos speech-to-speech.
 
-El modelo se distribuye a través del paquete `aic-sdk` (disponible para Python, Rust, C/C++, Node.js y WebAssembly) y funciona tanto en análisis por lotes de ficheros como en streaming en tiempo real, con un colector que bufferiza audio en el hilo de audio y un analizador que procesa en un hilo separado. La versión pública identificada en el repositorio es `tyto-1.2-l-16khz`, lo que indica una variante grande ("l") entrenada a 16 kHz.
+El modelo se distribuye a través del SDK propietario `aic-sdk` (disponible para Python, Rust, C/C++, Node.js y WebAssembly) y se invoca mediante una clave de API. La variante publicada en Hugging Face es `tyto-1.2-l-16khz`, que opera sobre audio mono a 16 kHz y procesa la señal en ventanas de 5 segundos. Además del score principal, devuelve seis dimensiones diagnósticas normalizadas entre 0.0 y 1.0 que identifican la causa probable de la degradación.
 
-Su relevancia actual radica en el despliegue de agentes de voz en producción: en lugar de descubrir un fallo de transcripción o de turn-taking a posteriori, Tyto permite instrumentar el audio de entrada (observabilidad) y detectar degradación por ruido, reverberación, pérdida de paquetes o códecs antes de que rompa la interacción. La información pública no detalla arquitectura, número de parámetros ni longitud de contexto.
+Su relevancia actual radica en el despliegue masivo de agentes de voz en producción: Tyto permite instrumentar la calidad del audio en tiempo real o a posteriori, de modo que la aplicación pueda tomar decisiones (pedir repetición, cambiar de canal, escalar a un humano o registrar el incidente) antes de que el agente falle de forma opaca. No se han publicado detalles sobre arquitectura interna, número de parámetros ni datos de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (análisis por ventanas de 5 segundos) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (análisis acústico independiente del idioma) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se ha indicado que sea MoE) |
+| Longitud de contexto | no aplica; procesa ventanas de audio de 5 segundos |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el analisis es acustico, no linguistico) |
 | Licencia | ai-coustics-model-license (propietaria, enlace en la model card) |
-| Formato de pesos | no disponible (se carga con `aic.Model.from_file` / `aic.Model.download`) |
+| Formato de pesos | no disponible; distribucion via `aic-sdk` y descarga desde artifacts.ai-coustics.io |
+| Frecuencia de muestreo | 16 kHz, mono, float32 |
+| Ventana de analisis | 5 segundos por resultado |
+| Salidas | `risk_score` + 6 dimensiones diagnosticas (0.0-1.0) |
+| Modo streaming | si, mediante par `Collector`/`Analyzer` |
+| Plataformas SDK | Python, Rust, C/C++, Node.js, WebAssembly |
 
 ## Arquitectura y entrenamiento
 
-La información pública no especifica la arquitectura interna del modelo (no se confirma transformer, CNN ni modelo híbrido), ni el volumen o composición del dataset de entrenamiento, ni si se emplearon técnicas de ajuste fino supervisado o refuerzo. La model card se centra en el contrato de uso de la API y en las salidas del modelo, no en su diseño.
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de red, numero de capas, parametros o estrategia de entrenamiento). La model card unicamente describe el contrato de uso: entrada de audio mono a 16 kHz en float32, procesamiento por ventanas de 5 segundos y salida compuesta por un score de riesgo global mas seis dimensiones diagnosticas (`noise`, `speaker_reverb`, `speaker_loudness`, `interfering_speech`, `packet_loss`, `codec_degradation`).
 
-Lo que sí se documenta es el comportamiento funcional: el analizador procesa el audio en ventanas de 5 segundos y devuelve un `AnalysisResult` por ventana, con una puntuación principal (`risk_score`) y seis dimensiones diagnósticas normalizadas en el rango 0.0–1.0: ruido ambiental (`noise`), distancia y reverberación del hablante (`speaker_reverb`), sonoridad del hablante (`speaker_loudness`), habla interferente de otros hablantes (`interfering_speech`), pérdida de paquetes y discontinuidades (`packet_loss`) y degradación por códec (`codec_degradation`). En streaming se emplea un par colector/analizador con un `ProcessorConfig` obtenido mediante `aic.ProcessorConfig.optimal(model)`, lo que sugiere un tamaño de bloque configurable para el bufferizado en tiempo real.
+La innovacion tecnica destacable no esta en la arquitectura sino en el diseno de la tarea: el modelo esta entrenado para predecir el fallo de modelos downstream (STT, VAD, turn-taking, speech-to-speech) en lugar de medir calidad perceptual de forma generica. El SDK separa explicitamente el hilo de audio (real-time safe, solo bufferiza) del hilo de analisis (costoso computacionalmente), lo que permite integrar el modelo en pipelines de voz en vivo sin bloquear el procesamiento de audio.
 
 ## Capacidades
 
-- Estimación de riesgo de fallo en etapas posteriores del pipeline de voz (STT, VAD, turn-taking, speech-to-speech) mediante una puntuación única.
-- Diagnóstico desglosado en seis dimensiones acústicas independientes (ruido, reverberación/distancia, sonoridad, habla interferente, pérdida de paquetes, degradación de códec).
-- Análisis por lotes de ficheros de audio (`FileAnalyzer`) con una salida por cada ventana de 5 segundos.
-- Análisis en streaming en tiempo real mediante colector/analizador con separación de hilos (bufferizado seguro en el hilo de audio, cómputo en hilo aparte).
-- Integración con frameworks de agentes de voz: quickstarts documentados para LiveKit y Pipecat.
-- SDK multiplataforma: Python, Rust, C/C++, Node.js y WebAssembly.
-- No es un modelo generativo: no produce texto, no hace tool calling, no soporta razonamiento multi-paso ni capacidades multimodales más allá del audio de entrada.
+- Prediccion de riesgo de fallo downstream: emite un `risk_score` unico que estima la probabilidad de que STT, VAD, gestion de turnos o modelos speech-to-speech fallen con la señal analizada.
+- Diagnostico desagregado en seis dimensiones: ruido ambiental, reverberacion y distancia del hablante, sonoridad del hablante, habla interferente de otros hablantes, perdida de paquetes y artefactos de codec.
+- Analisis en tiempo real: par `Collector`/`Analyzer` para audio en vivo con bufferizacion segura en el hilo de audio.
+- Analisis post-llamada: `FileAnalyzer` para procesar grabaciones completas y generar resultados por ventana de 5 segundos.
+- Integracion con frameworks de agentes de voz: quickstarts oficiales para LiveKit y Pipecat.
+- Soporte multi-lenguaje de integracion via SDK: Python, Rust, C/C++, Node.js y WebAssembly.
+- Acceso programatico para agentes de codigo mediante servidor MCP (`https://mcp.ai-coustics.com/mcp`).
+- No realiza transcripcion, sintesis, traduccion ni generacion de texto: su salida es exclusivamente numerica.
 
 ## Casos de uso
 
-- Observabilidad de agentes de voz en producción: instrumentar el audio entrante de cada llamada y registrar `risk_score` junto con las seis dimensiones para correlacionar caídas de calidad con fallos de transcripción o de turn-taking.
-- Monitorización en tiempo real de llamadas: usando el par colector/analizador, obtener lecturas periódicas de riesgo durante la conversación y disparar alertas o acciones correctivas (por ejemplo, solicitar al usuario que repita) antes de que el agente falle.
-- Diagnóstico post-llamada: analizar grabaciones con `FileAnalyzer` para identificar qué ventanas de 5 segundos concentran el riesgo y qué causa concreta (ruido, reverberación, pérdida de paquetes) lo provoca.
-- Control de calidad de infraestructura de telefonía y VoIP: detectar `packet_loss` y `codec_degradation` para distinguir problemas de red o de codificación de problemas acústicos del entorno.
-- Evaluación de entornos de captación: medir `speaker_reverb` y `noise` para decidir si un dispositivo, una sala o un micrófono son adecuados antes de desplegar un agente de voz.
-- Enrutado o escalado inteligente: usar el `risk_score` como señal para derivar una llamada a un canal alternativo (texto, agente humano) cuando la calidad acústica predice fallos.
-- Validación de pipelines de mejora de audio: comparar el riesgo antes y después de aplicar modelos de ai-coustics como Quail Voice Focus o Rook Multi Speaker para cuantificar la mejora real aguas abajo.
+- Monitorizacion de agentes de voz en produccion: instrumentar cada llamada con Tyto y agregar los `risk_score` por ventana para detectar degradacion sistemica (por ejemplo, un codec mal configurado en una region) antes de que se traduzca en quejas de usuarios.
+- Enrutamiento adaptativo en tiempo real: si el `risk_score` supera un umbral durante la llamada, la aplicacion puede pedir al usuario que repita, cambiar de canal de audio o derivar a un agente humano, en lugar de dejar que el STT falle silenciosamente.
+- Diagnostico de causa raiz en incidencias: las seis dimensiones permiten distinguir si el problema es ruido ambiental, perdida de paquetes o artefactos de codec, lo que acelera la investigacion de incidentes en soporte tecnico.
+- Control de calidad de pipelines de STT: ejecutar Tyto sobre lotes de grabaciones antes de evaluar un modelo de reconocimiento, para separar errores atribuibles al audio de errores atribuibles al modelo.
+- Observabilidad en plataformas de contact center: integrar el analisis post-llamada en el pipeline de grabaciones para generar metricas de calidad de audio por agente, por dispositivo o por red.
+- Prototipado rapido con agentes de codigo: usar el servidor MCP para que un agente obtenga token temporal, documentacion y ficheros del modelo, y genere un prototipo funcional sin registro previo.
+- Validacion de infraestructura de voz antes de desplegar un agente: medir la calidad real del audio capturado en distintos entornos (movil, VoIP, WebRTC) y decidir si la configuracion es viable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parámetros ni huella de memoria).
+- VRAM estimada para inferencia: no disponible. El modelo se ejecuta a traves de `aic-sdk`, que no documenta en la model card los requisitos de memoria ni de computo.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: exclusivamente a través del SDK `aic-sdk` (Python, Rust, C/C++, Node.js, WebAssembly); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un LLM.
-- Latencia y throughput: no disponibles. La model card advierte que el análisis "es computacionalmente caro" y por ello separa el bufferizado (hilo de audio, tiempo real seguro) del cómputo (hilo aparte), pero no ofrece cifras.
+- Opciones de despliegue: el unico camino documentado es el SDK `aic-sdk` (Python, Rust, C/C++, Node.js, WebAssembly). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y probablemente no sean aplicables al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. La model card advierte que el analisis es computacionalmente costoso y debe ejecutarse en un hilo separado del de audio.
+- Requisito operativo: clave de SDK (prueba gratuita de 30 dias sin tarjeta) obtenida en developers.ai-coustics.com.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Salida | Licencia | Disponibilidad |
+| Modelo | Tipo | Salida | Licencia | Distribucion |
 |---|---|---|---|---|
-| Tyto (ai-coustics) | Análisis de calidad y riesgo de audio | `risk_score` + 6 dimensiones | ai-coustics-model-license (propietaria) | SDK `aic-sdk`, requiere clave |
-| Quail Voice Focus (ai-coustics) | Aislamiento de hablante principal | Audio mejorado | ai-coustics-model-license | SDK `aic-sdk` |
-| Quail Multi Speaker (ai-coustics) | Mejora multi-hablante para STT | Audio mejorado | ai-coustics-model-license | SDK `aic-sdk` |
-| Rook Multi Speaker (ai-coustics) | Mejora de voz para escucha humana | Audio mejorado | ai-coustics-model-license | SDK `aic-sdk` |
-| VAD Multi Speaker / VAD Voice Focus (ai-coustics) | Detección de actividad vocal | Etiquetas VAD | ai-coustics-model-license | SDK `aic-sdk` |
+| Tyto (ai-coustics) | Decision sobre calidad de audio | Score de riesgo + 6 dimensiones | Propietaria (ai-coustics-model-license) | SDK `aic-sdk` con clave de API |
+| Quail Voice Focus (ai-coustics) | Aislamiento de hablante principal | Audio mejorado | Propietaria | SDK `aic-sdk` |
+| Rook Multi Speaker (ai-coustics) | Mejora de voz para escucha humana | Audio mejorado | Propietaria | SDK `aic-sdk` |
+| VAD Multi Speaker (ai-coustics) | Deteccion de actividad de voz | Segmentos de voz | Propietaria | SDK `aic-sdk` |
 
-No se dispone de información sobre modelos comparables de otros proveedores en la documentación proporcionada. Los modelos de la tabla son de la misma familia y resuelven tareas complementarias (mejora o VAD) en lugar de la estimación de riesgo, por lo que no son sustitutos directos de Tyto.
+No se dispone de informacion sobre modelos de terceros directamente comparables en la informacion proporcionada. Las alternativas de la misma familia resuelven tareas distintas (mejora o deteccion) y no sustituyen a Tyto como estimador de riesgo downstream.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria (`ai-coustics-model-license`): el uso comercial está sujeto a los términos de ai-coustics y probablemente requiera licencia empresarial; no es software libre ni de código abierto.
-- Requiere una clave de SDK (`aic-sdk-key`); existe una prueba gratuita de 30 días, pero el uso continuado depende de un servicio comercial.
-- No es un modelo generativo ni un LLM: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K, y no sirve para generación de texto, código o razonamiento.
-- Las salidas son puntuaciones de riesgo y diagnósticos, no decisiones: el umbral a partir del cual se considera "fallo" debe calibrarse por aplicación.
-- La resolución temporal es de ventanas de 5 segundos; eventos más cortos pueden quedar diluidos en la media de la ventana.
-- No se documentan sesgos acústicos, cobertura de idiomas, condiciones de entrenamiento ni límites de generalización a dominios no vistos.
-- El análisis se declara computacionalmente caro; en despliegues de alta concurrencia puede requerir dimensionado específico de CPU/GPU.
-- No se publican parámetros, arquitectura ni requisitos de hardware, lo que dificulta estimar costes de despliegue y planificar capacidad.
+- Licencia propietaria: el uso esta sujeto a la ai-coustics-model-license; es necesario revisar los terminos en el enlace oficial antes de cualquier uso comercial o redistribucion.
+- Dependencia de clave de API: la inferencia requiere una SDK key, lo que introduce un punto de fallo externo y una dependencia de proveedor en produccion.
+- Requiere conexion con el ecosistema ai-coustics: el modelo no se distribuye como pesos autonomos en safetensors o GGUF, sino a traves de su SDK.
+- Ambito limitado a audio a 16 kHz mono: no se documenta soporte para otras frecuencias, canales o modalidades.
+- Salida puramente numerica: no genera explicaciones en lenguaje natural; la interpretacion de los umbrales corre a cargo de la aplicacion.
+- Riesgo de calibracion: al ser un predictor de fallo downstream, su utilidad depende de que los modelos downstream del usuario se parezcan a los usados en el entrenamiento; no se han publicado datos de validacion cruzada.
+- Sin informacion sobre sesgos: no se documentan sesgos por idioma, acento, genero o tipo de dispositivo, lo que impide evaluar equidad.
+- Coste computacional no cuantificado: la model card advierte que el analisis es costoso, pero no ofrece cifras de latencia ni de CPU/GPU.
+- Sin benchmarks publicos: no es posible comparar su precision frente a alternativas con datos objetivos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-coustics/tyto
-- Documentación de Tyto: https://docs.ai-coustics.com/models/audio-insight/tyto
+- Documentacion de Tyto: https://docs.ai-coustics.com/models/audio-decision/tyto
 - Quickstart del SDK: https://docs.ai-coustics.com/models/get-started/sdk-quickstart
-- Documentación general: https://docs.ai-coustics.com
-- SDK de Python en PyPI: https://pypi.org/project/aic-sdk/
-- Clave gratuita de SDK: https://developers.ai-coustics.com
-- Artefactos y checksums de versiones: https://artifacts.ai-coustics.io
-- Quickstart para LiveKit: https://docs.ai-coustics.com/models/get-started/livekit-quickstart
-- Ejemplo para Pipecat: https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-aicoustics.py
+- Documentacion general: https://docs.ai-coustics.com
+- Quickstart LiveKit: https://docs.ai-coustics.com/models/get-started/livekit-quickstart
+- Ejemplo Pipecat: https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-aicoustics.py
+- Artefactos y checksums: https://artifacts.ai-coustics.io
+- SDK Python en PyPI: https://pypi.org/project/aic-sdk/
+- Clave SDK gratuita: https://developers.ai-coustics.com
+- Servidor MCP: https://mcp.ai-coustics.com/mcp
 - Licencia del modelo: https://ai-coustics.com/legal/model-license
-- Sitio corporativo: https://ai-coustics.com/
-- Quail Voice Focus: https://huggingface.co/ai-coustics/quail-voice-focus
-- Quail Multi Speaker: https://huggingface.co/ai-coustics/quail-multi-speaker
-- Rook Multi Speaker: https://huggingface.co/ai-coustics/rook-multi-speaker
-- VAD Multi Speaker: https://huggingface.co/ai-coustics/vad-multi-speaker
-- VAD Voice Focus: https://huggingface.co/ai-coustics/vad-voice-focus
+- Licencia comercial enterprise: https://ai-coustics.com/
+- Modelo relacionado Quail Voice Focus: https://huggingface.co/ai-coustics/quail-voice-focus
+- Modelo relacionado Quail Multi Speaker: https://huggingface.co/ai-coustics/quail-multi-speaker
+- Modelo relacionado Rook Multi Speaker: https://huggingface.co/ai-coustics/rook-multi-speaker
+- Modelo relacionado VAD Multi Speaker: https://huggingface.co/ai-coustics/vad-multi-speaker
+- Modelo relacionado VAD Voice Focus: https://huggingface.co/ai-coustics/vad-voice-focus

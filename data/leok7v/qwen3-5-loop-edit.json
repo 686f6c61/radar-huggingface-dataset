@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "leok7v/Qwen3.5-loop-edit",
+  "slug": "leok7v-qwen3-5-loop-edit",
+  "author": "leok7v",
+  "url": "https://huggingface.co/leok7v/Qwen3.5-loop-edit",
+  "created_at": "2026-12-04T08:00:26.000Z",
+  "updated_at": "2026-12-04T08:02:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "chat",
+    "reasoning",
+    "weight-editing",
+    "quantized",
+    "on-device",
+    "qwen3.5",
+    "en",
+    "arxiv:2611.14210",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:quantized:Qwen/Qwen3.5-2B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1942653248,
+  "parameters_human": "1.94B",
+  "storage_bytes": 9970853408,
+  "storage_human": "10.0 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B, Qwen/Qwen3.5-4B, Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    },
+    {
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …"
+    }
+  ]
+}

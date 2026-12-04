@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pbhappliedsystems/qwen-2.5-14B-instruct-1m-gguf-Q8-0",
+  "slug": "pbhappliedsystems-qwen-2-5-14b-instruct-1m-gguf-q8-0",
+  "author": "pbhappliedsystems",
+  "url": "https://huggingface.co/pbhappliedsystems/qwen-2.5-14B-instruct-1m-gguf-Q8-0",
+  "created_at": "2026-12-04T05:11:24.000Z",
+  "updated_at": "2026-12-04T05:11:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "quant-eval",
+    "pbh-applied-systems",
+    "q8_0",
+    "base_model:Qwen/Qwen2.5-14B-Instruct-1M",
+    "base_model:finetune:Qwen/Qwen2.5-14B-Instruct-1M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-14B-Instruct-1M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen2.5-14B-Instruct-1M-GGUF Open Source Model - Free Deployment ...",
+      "url": "http://go/v1/AehSCnzyVhOkaxJMVAEZQPMiYsH2uoZH0gzK2RiQgB79cmVaZbGkNwBVhv_NOiuSKV-fzwz6yVenGxpr-tWPCBu-yobA8GRkJTuLIEPQp1xfP9UlDuHfPwF-Qnwac50Kr0QIEGvGJvNODjACT4xPJzhIKncSkhyy6_WyPhutOd3j1EhoUY9PWfWWciddcDSOAQWqgVe8LQuM7TGrboqoUXorNidvgQkMQdp2jlED",
+      "snippet": "Qwen2.5-14B-Instruct-1M is an instruction-tuned model based on Qwen2.5-14B, supporting text generation tasks and suitable for chat scenarios."
+    }
+  ]
+}

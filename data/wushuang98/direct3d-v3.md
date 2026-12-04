@@ -2,102 +2,93 @@
 
 ## Resumen
 
-Direct3D-V3 es un modelo de difusion para generacion de mallas 3D a partir de una imagen de referencia y una malla gruesa inicial, desarrollado por Shuang Wu y colaboradores de la Universidad de Nanjing, DreamTech, la Universidad de Hong Kong y la Universidad de Oxford. El trabajo se ha publicado en ACM Transactions on Graphics (SIGGRAPH Asia 2026) y su propuesta central es eliminar el cuello de botella del VAE que emplean los pipelines de difusion latente: el modelo opera directamente sobre rejillas de vóxeles SDF en su dominio nativo, de ahi el termino "latent-free" del titulo.
+Direct3D-V3 es un modelo de generación de mallas 3D a partir de una imagen, desarrollado por Shuang Wu y colaboradores de la Universidad de Nanjing, DreamTech, la Universidad de Hong Kong y la Universidad de Oxford. Se presentó en ACM Transactions on Graphics (SIGGRAPH Asia 2026) y su propuesta central es prescindir del codificador VAE que emplean las canalizaciones de difusión latente: en lugar de difundir en un espacio latente comprimido, el modelo opera directamente sobre rejillas de vóxeles SDF nativas mediante transformers de difusión, lo que elimina el cuello de botella del VAE y permite reconstruir detalles de superficie más finos.
 
-La arquitectura es un transformer de difusion que modela los valores SDF de una rejilla de vóxeles de forma directa, condicionado por caracteristicas visuales extraidas de cuatro capas de DINOv3. El repositorio ocupa 15,3 GB y se distribuye en formato safetensors con licencia MIT. La version publicada incorpora mejoras respecto a la evaluada en el paper: mayor detalle de superficie, condicionamiento con multiples capas de DINOv3 y el optimizador Muon durante el entrenamiento.
+El sistema se organiza como una cascada de tres etapas (512, 1024 y 1536 de resolución) que refina progresivamente una malla gruesa generada por VecShape, su generador de malla gruesa de etapa 1. La condimentación por imagen proviene de un codificador DINOv3 del que se combinan características de cuatro capas, y el modelo se entrenó con el optimizador Muon, que según los autores aceleró la convergencia y mejoró la calidad de las mallas.
 
-Es relevante ahora porque propone una alternativa a la cadena habitual (VAE + difusion latente + decodificador) en generacion 3D, con la promesa de mallas mas finas y sin la perdida de informacion que introduce la compresion latente. No obstante, el lanzamiento es parcial: los pesos publicados cubren solo la etapa de refinado, y la generacion de malla gruesa y la texturizacion siguen pendientes.
+El repositorio ocupa 15,3 GB, acumula 1828 descargas y se publica bajo licencia MIT, lo que lo hace atractivo para integrarlo en herramientas de autoría 3D, pipelines de activos para videojuegos o flujos de diseño de producto. Es relevante ahora porque demuestra que la difusión sin VAE es viable en el dominio de vóxeles nativos a resoluciones de hasta 1536, un punto que hasta hace poco se consideraba prohibitivo por coste computacional y de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion sobre voxeles SDF nativos (sin VAE, "latent-free") |
+| Arquitectura | Transformer de difusión sin espacio latente (latent-free) sobre rejillas de vóxeles SDF nativas, en cascada de tres etapas (512, 1024, 1536) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (resolucion de rejilla de voxeles 512, segun el directorio `shape_transformers_512/`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo imagen-a-3D, sin interfaz de lenguaje) |
+| Longitud de contexto | no aplica (modelo de imagen a 3D) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin variantes cuantizadas) |
+| Idiomas soportados | no disponible (la entrada es una imagen, no texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Entrada | Imagen de referencia (idealmente mapa de normales o clay blanco) + malla gruesa alineada |
-| Salida | Malla 3D (OBJ, GLB o PLY) |
-| Tamano del repositorio | 15,3 GB |
-| Entorno de referencia | Python 3.12, PyTorch 2.14.1, CUDA 13.0, Linux |
+| Formato de pesos | safetensors (un `model.safetensors` por etapa: `shape_transformers_512/`, `shape_transformers_1024/`, `shape_transformers_1536/`) |
 
 ## Arquitectura y entrenamiento
 
-Direct3D-V3 es un transformer de difusion que modela directamente rejillas de vóxeles SDF en lugar de operar en un espacio latente comprimido. Al prescindir del VAE, evita la perdida de detalle geometrico asociada a la compresion y reconstruccion latente, que es precisamente el punto debil de los pipelines de difusion latente aplicados a 3D. El condicionamiento de imagen combina caracteristicas de cuatro capas distintas de DINOv3, lo que aporta tanto informacion semantica de alto nivel como detalles de bajo nivel utiles para la geometria fina.
+Direct3D-V3 es un transformer de difusión que modela directamente rejillas de vóxeles SDF (campos de distancia con signo) en su dominio nativo, sin pasar por un VAE que comprima la geometría a un espacio latente. La generación se estructura como una cascada de tres denoisers independientes a resoluciones de 512, 1024 y 1536, cada uno con su propio `config.json` y `model.safetensors`; en inferencia, `from_pretrained` lee el `model_index` del `config.json` raíz y carga cada denoiser con su arquitectura y ajustes de muestreo. La condimentación por imagen se obtiene de un codificador DINOv3 (`image_encoder` en `model_index.json`, que acepta un ID de Hugging Face o un directorio local), combinando características de cuatro capas para enriquecer la señal geométrica.
 
-El entrenamiento emplea el optimizador Muon, que segun el autor acelero la convergencia y mejoro la calidad de las mallas generadas. La version liberada produce superficies notablemente mas finas que la evaluada en el paper. No se han publicado en la informacion disponible el numero de tokens o muestras de entrenamiento, la composicion del dataset, ni si hubo etapas de refinamiento con preferencias humanas (RLHF/DPO), algo poco habitual en generacion 3D de todos modos.
-
-El flujo de inferencia es en dos etapas: primero se obtiene una malla gruesa con un modelo externo (Hunyuan3D-2.1 o UltraShape, ya que los modelos de malla gruesa propios aun no se han liberado) y despues Direct3D-V3 refina esa malla condicionada por la imagen. El repositorio incluye extensiones CUDA propias para voxelizacion y relleno de huecos, e integra FlashAttention 2.
+Respecto al entrenamiento, la model card indica que el modelo liberado genera mallas con un detalle de superficie sustancialmente más fino que la versión evaluada en el artículo, y que el cambio al optimizador Muon aceleró la convergencia y mejoró la calidad. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo de imagen a 3D). La malla gruesa de partida la produce VecShape, el generador de etapa 1 liberado aparte; el usuario puede sustituirlo por una malla propia alineada en OBJ, GLB o PLY mediante `--coarse-mesh`, en cuyo caso el modelo usa directamente la imagen de referencia y omite VecShape y Qwen.
 
 ## Capacidades
 
-- Generacion de mallas 3D de alta fidelidad a partir de una imagen de referencia y una malla gruesa inicial.
-- Refinado geometrico en el dominio nativo de voxeles SDF, sin VAE intermedio.
-- Condicionamiento visual mediante caracteristicas multi-capa de DINOv3.
-- Acepta mapas de normales o imagenes "clay" blancas como entrada para maximizar el detalle geometrico.
-- Produce diversidad de resultados gracias a la naturaleza estocastica de la difusion.
-- Salida en formatos de malla estandar (OBJ, GLB, PLY) compatible con pipelines de renderizado y motores 3D.
-- Interfaz de demostracion basada en Gradio incluida en el repositorio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un modelo puramente imagen-a-3D.
-- No incluye, en esta release, generacion de texturas (el modelo de textura latent-free esta marcado como pendiente).
+- Generación de mallas 3D de alta fidelidad a partir de una única imagen de referencia, con detalle de superficie fino (surcos, bordes afilados, estructuras delgadas).
+- Refinamiento jerárquico en cascada: etapas de 512, 1024 y 1536 de resolución, activables según la resolución objetivo.
+- Condimentación geométrica enriquecida: acepta mapas de normales de superficie o renders de arcilla blanca para mejorar el detalle geométrico.
+- Refinamiento de mallas propias: admite una malla gruesa alineada en OBJ, GLB o PLY como punto de partida.
+- Integración con VecShape como generador de malla gruesa por defecto.
+- Generación de geometría en el dominio nativo de vóxeles SDF, sin dependencia de un VAE.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: la entrada es visual, no textual.
+- No incluye generación de texturas en esta release (anunciada como pendiente en el roadmap).
 
 ## Casos de uso
 
-- Prototipado rapido de assets 3D en estudios de videojuegos: a partir de un concepto 2D y una malla base generada con Hunyuan3D-2.1, Direct3D-V3 refina la superficie para obtener detalle mecanico o de bordes afilado, reduciendo el tiempo de modelado manual de piezas.
-- Escaneo y reconstruccion de producto: dado un render o foto de un objeto con su mapa de normales, el modelo genera una malla limpia y detallada apta para catalogos de e-commerce o configuradores 3D.
-- Pipeline de impresion 3D: el refinado de mallas gruesas con geometria fina (ranuras, aristas, estructuras delgadas) mejora la fidelidad de piezas antes de laminar, aprovechando que el modelo respeta silueta y proporciones de la imagen de referencia.
-- Generacion de assets para entornos de realidad aumentada: mallas en GLB con detalle suficiente para visualizacion en movil, integrables en flujos de trabajo de WebXR.
-- Investigacion en generacion 3D generativa: como baseline "latent-free" para comparar contra pipelines de difusion latente con VAE, al ser reproducible con licencia MIT y pesos publicos.
-- Automatizacion de variaciones de diseno: combinando la diversidad estocastica de la difusion con distintas imagenes de condicionamiento para explorar variantes geometricas de un mismo objeto en fase de diseno conceptual.
-- Refinado por lotes en infraestructura con GPU: al ejecutarse sobre PyTorch y FlashAttention 2, puede integrarse en servicios de generacion 3D bajo demanda, aunque requiere gestionar la dependencia de un modelo externo de malla gruesa.
+- Prototipado rápido de activos 3D para videojuegos: a partir de un concepto 2D o una foto de referencia, el modelo produce una malla con detalle de superficie suficiente para usarla como base de un activo que luego se retoca en Blender o Maya, reduciendo el tiempo de modelado inicial.
+- Diseño de producto y joyería: partiendo de un render o una foto del objeto, se genera una malla SDF de alta resolución que preserva surcos y bordes afilados, adecuada para revisiones de forma antes de pasar a CAD.
+- Escaneo y reconstrucción asistida: con un mapa de normales o un render de arcilla blanca como condimentación, el modelo reconstruye geometría fina a partir de una sola vista, útil en flujos de fotogrametría simplificada donde no se dispone de múltiples imágenes.
+- Creación de contenido para impresión 3D: la salida en malla a resolución 1536 permite obtener piezas con detalle superficial apto para fabricación aditiva tras el correspondiente reparado de malla.
+- Refinamiento de mallas existentes: mediante `--coarse-mesh`, un estudio puede introducir su propia malla gruesa alineada y usar Direct3D-V3 como etapa de detallado, integrándolo en una cadena de producción ya existente.
+- Investigación en generación 3D: al ser latent-free y de código abierto bajo MIT, sirve como base para experimentar con difusión en el dominio nativo de vóxeles, comparar con enfoques basados en VAE o extender la cascada a resoluciones mayores.
+- Automatización de pipelines de activos: el script `infer.py` y la app Gradio permiten procesar lotes de imágenes de referencia de forma programática, encajando en herramientas internas de generación de catálogos 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona cualitativamente que la version liberada genera mallas con detalle de superficie "sustancialmente mas fino" que la evaluada en el paper, pero no aporta cifras (Chamfer Distance, F-score, CLIP-score ni comparativas numericas).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio pesa 15,3 GB en safetensors, lo que da una cota inferior orientativa; el modelo opera sobre rejillas de voxeles a resolucion 512, lo que anade consumo de memoria adicional no cuantificado en la informacion disponible.
-- GPU recomendadas: no especificadas por el autor. El stack (CUDA 13.0, FlashAttention 2, extensiones CUDA compiladas) apunta a GPUs NVIDIA de datacenter o gama alta; no se confirma compatibilidad con GPUs de consumo.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: inferencia via `infer.py` y demo Gradio (`app.py`) del repositorio oficial; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion 3D).
-- Latencia y throughput: no disponibles.
-- Software: Linux, Python 3.12, PyTorch 2.14.1, CUDA 13.0, compilador C++20, FlashAttention 2 y extensiones propias de voxelizacion y relleno de huecos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 15,3 GB y `infer.py` coloca los tres denoisers en la misma GPU con `.to("cuda")`, por lo que se recomienda una GPU con al menos 24 GB de VRAM para la cascada completa; la etapa de 1536 exige más memoria que las de 512 y 1024.
+- GPU recomendadas: A100 o H100 para la cascada completa a 1536; RTX 4090 (24 GB) como opción de gama alta de consumo para las etapas de 512 y 1024.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 y modelos con 24 GB o más; en GPUs de 16 GB o menos probablemente solo sea viable ejecutar etapas individuales, extremo no confirmado en la documentación.
+- Opciones de despliegue: inferencia oficial con `infer.py` y app Gradio (`app.py`); requiere Python 3.12, PyTorch 2.14.1, CUDA 13.0, FlashAttention 2 compilado con C++20 y las extensiones `voxelization` y `fill_holes`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Enfoque | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Enfoque | Resolución de salida | Condimentación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Direct3D-V3 | Difusion 3D | Voxeles SDF nativos, sin VAE | Imagen + malla gruesa | MIT | Pesos de refinado publicos; malla gruesa y textura pendientes |
-| Hunyuan3D-2.1 | Difusion 3D | Pipeline shape + textura | Imagen | Licencia propia de Tencent | Publico; usado como generador de malla gruesa en el flujo de Direct3D-V3 |
-| UltraShape-1.0 | Difusion 3D | Generacion de forma | Imagen | Licencia propia (PKU-YuanGroup) | Publico; alternativa para malla gruesa inicial |
+| Direct3D-V3 | Difusión sin VAE en vóxeles SDF nativos, cascada de 3 etapas | Hasta 1536 | Imagen + mapa de normales/arcilla + malla gruesa opcional | MIT | Pesos y código en HF y GitHub |
+| Modelos de difusión latente image-to-3D (categoría general) | Difusión en espacio latente con VAE | Típicamente menor detalle superficial por el cuello de botella del VAE | Imagen | Varía | Varía |
+| VecShape (etapa 1 del mismo sistema) | Generador de malla gruesa | Gruesa | Imagen | No disponible en la información | GitHub y HF |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativos (metricas geometricas ni evaluaciones humanas) entre estos modelos, por lo que la comparativa se limita a enfoque, licencia y disponibilidad.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de competidores directos en la información proporcionada, por lo que la comparación cuantitativa de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Lanzamiento incompleto: no se han liberado los modelos de malla gruesa ni el modelo de textura, ni el codigo de entrenamiento. El usuario debe aportar una malla gruesa de una herramienta externa (Hunyuan3D-2.1 o UltraShape), con sus propias licencias.
-- Dependencia de la calidad de la malla gruesa y de la imagen de condicionamiento: la model card recomienda explicitamente preparar mapas de normales o imagenes clay, incluso usando GPT Image 2.5, lo que anade pasos y dependencias externas al flujo.
-- Riesgo de artefactos geometricos y alucinacion de detalle: como modelo generativo, puede inventar geometria no presente en la referencia o producir superficies inconsistentes, especialmente con imagenes ambiguas u oclusiones.
-- Sesgos del dataset de entrenamiento no documentados: no se detalla la composicion de los datos, por lo que se desconocen sesgos de categoria, estilo o procedencia.
-- Sin capacidades linguisticas ni multimodales mas alla de imagen: no apto para tareas de texto, codigo o dialogo.
-- Requisitos de entorno estrictos (CUDA 13.0, PyTorch 2.14.1, C++20, FlashAttention 2 compilado a medida) que complican el despliegue en infraestructuras existentes.
-- Licencia MIT para los pesos, pero las herramientas externas recomendadas en el flujo tienen licencias propias que deben revisarse antes de uso comercial.
-- Sin datos publicos de benchmarks que permitan validar de forma objetiva las afirmaciones de calidad del autor.
+- La generación de texturas no está incluida en esta release: solo se generan mallas; la textura llega en un modelo anunciado como pendiente.
+- El código de entrenamiento tampoco está liberado todavía, lo que limita la reproducibilidad y el ajuste fino por parte de terceros.
+- Dependencia de la calidad de la condimentación: la model card recomienda mapas de normales o renders de arcilla blanca para obtener detalle fino; con una imagen RGB ruidosa o de baja calidad el resultado puede degradarse.
+- Requiere una malla gruesa de partida (VecShape por defecto) o una malla propia alineada; una malla mal alineada puede producir artefactos.
+- Riesgo de alucinación geométrica: como modelo generativo, puede inventar detalles no presentes en la referencia, especialmente en zonas ocluidas.
+- Sesgos: no documentados en la información disponible; al entrenarse con datasets de objetos 3D, puede estar sesgado hacia categorías y estilos sobrerrepresentados.
+- Limitaciones de idioma: no aplica, pero tampoco hay soporte de texto; la interfaz es exclusivamente visual.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las licencias de las dependencias (VecShape, DINOv3, FlashAttention) antes de un despliegue en producción.
+- Requisitos de entorno exigentes: CUDA 13.0, PyTorch 2.14.1, compilador C++20 y compilación de extensiones GPU, lo que complica el despliegue en entornos gestionados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wushuang98/Direct3D-V3
-- Paper en Hugging Face: https://huggingface.co/papers/2611.26511
-- arXiv: https://arxiv.org/abs/2611.26511
-- DOI ACM: https://dl.acm.org/doi/10.1145/3842524
-- Pagina del proyecto: https://dreamtechai.github.io/Direct3D-V3
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/wushuang98/Direct3D-V3
+- Página del proyecto: https://dreamtechai.github.io/Direct3D-V3
 - Repositorio GitHub: https://github.com/DreamTechAI/Direct3D-V3
-- Hunyuan3D-2.1 (malla gruesa): https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/tree/main/hy3dshape
-- UltraShape (malla gruesa): https://github.com/PKU-YuanGroup/UltraShape-1.0
-- Lotus-2 (prediccion de mapas de normales): https://github.com/EnVision-Research/Lotus-2
-- Demo: pendiente de publicacion segun la model card
+- Artículo en ACM DL: https://dl.acm.org/doi/10.1145/3842524
+- Preprint en arXiv: https://arxiv.org/abs/2611.26511
+- VecShape (etapa 1): https://github.com/DreamTechAI/VecShape
+- Lotus-2 (predicción de mapas de normales): https://github.com/EnVision-Research/Lotus-2

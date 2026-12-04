@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-27B-Randean-GGUF es la distribucion en formato GGUF del ajuste fino Randean v3.2 sobre el modelo base Qwen/Qwen3.8-27B, publicado por el usuario flechin. El modelo original (MXFP4) esta pensado para vLLM, ROCm y Blackwell, mientras que esta variante empaqueta los pesos en cuantizaciones listas para llama.cpp, Ollama y LM Studio, incluyendo soporte de vision mediante un proyector multimodal separado (mmproj-BF16.gguf).
+Qwen3.8-27B-Randean-GGUF es la distribucion en formato GGUF del modelo Randean v3.5b, un ajuste fino de Qwen/Qwen3.8-27B orientado a razonamiento "grounded" en la realidad, verificacion epistemica y resistencia a la adulacion (anti-sycophancy). Lo publica el usuario flechin y esta pensado para ejecutarse en llama.cpp, Ollama y LM Studio, con soporte de vision mediante un proyector multimodal separado. El modelo base tiene 26.895.998.464 parametros (aproximadamente 27B) y arquitectura Qwen3.5, con capacidades de imagen-texto a texto.
 
-El ajuste se orienta explicitamente a lo que el autor denomina "grounding" causal y epistemologico: reducir el exceso de matizaciones vacias ("de-hedged"), mitigar la adulacion al usuario ("anti-sycophancy") y mejorar el uso disciplinado de herramientas en flujos agenticos. Segun la model card, el modelo base cuenta con 26.895.998.464 parametros (aproximadamente 27B) y la variante GGUF conserva la licencia Apache 2.0 del modelo Qwen subyacente.
+El modelo se posiciona como una alternativa que evita el "hedging" excesivo: en lugar de matizar o adular al usuario, identifica premisas erroneas y verifica hechos inciertos mediante herramientas en vez de adivinar. Los tags de la model card mencionan razonamiento, epistemologia, causal-grounding, comportamiento agentico y defensa frente a inyeccion de prompts. Se distribuye con licencia Apache 2.0 y cuantizaciones calibradas con importance matrix (imatrix) para minimizar la perdida de calidad.
 
-La relevancia practica esta en que permite ejecutar un modelo de ~27B con vision y tool calling en una unica GPU de 24 GB (cuantizacion Q4_K_M, 16,55 GB) manteniendo, segun el autor, la mayor parte del comportamiento del ajuste original. El repositorio ocupa 204,6 GB e incluye varias cuantizaciones, la matriz de importancia y el proyector de vision.
+La relevancia actual reside en que ofrece un modelo de ~27B con vision y tool calling que cabe en una GPU de 24 GB en cuantizacion Q4_K_M (16,55 GB) y alcanza 30,7 tok/s en una sola GPU segun las mediciones del autor. El repositorio ocupa 272,7 GB e incluye varias versiones historicas ademas de los pesos actuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); familia Qwen3.5 segun tags del repo; detalles internos no disponibles |
+| Arquitectura | Transformer Qwen3.5 (modelo base Qwen/Qwen3.8-27B); multimodal image-text-to-text |
 | Parametros totales | 26.895.998.464 (~27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible de forma oficial; el ejemplo de llama-server usa `-c 32768` |
-| Tipos de cuantizacion | Q4_K_M (16,55 GB), Q6_K (22,08 GB), Q8_0 (28,60 GB); imatrix incluida para generar IQ4_XS, Q5_K_M y otras |
+| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server (valor configurable; maximo nativo no disponible) |
+| Tipos de cuantizacion | Q4_K_M (imatrix), Q6_K (imatrix), Q8_0; imatrix.gguf incluido para generar otras (IQ4_XS, Q5_K_M, etc.) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto) + mmproj-BF16.gguf (vision) + imatrix.gguf |
+| Formato de pesos | GGUF; proyector multimodal mmproj-BF16.gguf; modelo canonico en MXFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen3.8-27B, un transformer multimodal de aproximadamente 27B parametros que procesa entrada de imagen y texto. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO; solo describe la orientacion del ajuste hacia "reality-aligned", "de-hedged" y "anti-sycophancy", sin especificar metodologia. No se dispone de informacion sobre innovaciones arquitectonicas propias del ajuste.
+El modelo es un ajuste fino del Qwen3.8-27B de Qwen, por lo que hereda su arquitectura transformer densa de aproximadamente 27B parametros y su pipeline multimodal image-text-to-text. La model card no detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados, ni confirma el uso de RLHF o DPO; unicamente describe el objetivo del ajuste: "reality-grounded, direct-reasoning", con enfasis en verificacion epistemica, rechazo directo de premisas rotas y grounding causal. El autor publica una version canonica en MXFP4 pensada para vLLM, ROCm y Blackwell, de la que estas cuantizaciones GGUF derivan.
 
-En el plano de la conversion, el autor indica que los GGUF se exportan mediante dequantizacion streaming bit-exacta desde el MXFP4 original usando el conversor nativo `qwen35` de llama.cpp con `--no-nextn`. La matriz de importancia (`imatrix.gguf`) se recalculo con `llama-imatrix --process-output` sobre 129 chunks (c = 512) de un fichero `calibration_datav3.txt`, partiendo del Q8_0 del propio modelo. El proyector de vision (`mmproj-BF16.gguf`, 931 MB) se exporta directamente desde el encoder visual BF16 sin cuantizar (334 tensores).
+La innovacion tecnica destacable en esta distribucion es el uso de calibracion con importance matrix (imatrix) generada a partir de 129 fragmentos de `calibration_datav3`, que reduce la degradacion de calidad en las cuantizaciones Q4_K_M y Q6_K. Ademas, el template de chat embebido de Qwen3.8 admite el parametro `reasoning_effort` con valores `medium` y `xhigh`, lo que permite ajustar el presupuesto de razonamiento segun la tarea. El autor reporta que cada archivo GGUF fue probado en llama-server con matematicas, tool calling estructurado y vision real (3/3 PASS en las tres cuantizaciones).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de "thinking" (el ejemplo de llama-server usa `--reasoning-format deepseek`).
-- Procesamiento de imagenes: pipeline image-text-to-text con soporte de vision via `mmproj-BF16.gguf`.
-- Tool calling / function calling estructurado, con integracion Jinja (`--jinja`) en llama.cpp.
-- Comportamiento agentico multi-paso, orientado a busqueda web y uso de herramientas en flujos largos.
-- Generacion de codigo: el autor reporta 98,75% en HumanEval para la variante MXFP4 canonica.
-- Capacidades matematicas y de resolucion de problemas verificadas en el smoke test del autor (3/3 PASS).
-- Defensa frente a ambiguedad e inyeccion de prompts segun los benchmarks internos del autor.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (`medium` / `xhigh`).
+- Codigo y matematicas: la model card reporta 98,75% en HumanEval (`xh`) y 90,0% en AIME-30 (`med`) para el modelo canonico MXFP4.
+- Vision: entrada de imagenes mediante el proyector mmproj-BF16.gguf emparejado con cualquier cuantizacion.
+- Tool calling y function calling estructurado (verificado con `web_search` en las pruebas del autor).
+- Comportamiento agentico: recuperacion de estado, defensa frente a inyeccion de prompts y grounding activo mediante busquedas.
+- Anti-sycophancy y rechazo directo de premisas erroneas (arm 2 "Direct Reject" en el benchmark H5).
+- Control de spam de herramientas: brazo 4b "No-Spam" con 100% en Q4_K_M.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente agentico con busqueda web: el ajuste esta calibrado para invocar `web_search` de forma disciplinada (100% en el "Arm 4" de busqueda casual sin pistas, segun el autor), lo que lo hace adecuado para agentes que deciden cuando buscar y cuando responder de memoria.
-- Automatizacion de soporte tecnico multi-turno: con 32K de contexto configurable en llama-server y tool calling nativo, puede gestionar conversaciones largas consultando APIs internas de tickets o bases de conocimiento.
-- Analisis de documentos con imagenes: al soportar entrada image-text-to-text mediante el proyector BF16, sirve para extraer informacion de capturas, diagramas o formularios escaneados en pipelines documentales.
-- Generacion de codigo en local: la cuantizacion Q4_K_M (16,55 GB) cabe en una RTX 4090 o similar y permite integrar el modelo en flujos de autocompletado o revision de PR sin depender de la nube.
-- Despliegue en estaciones de trabajo con Apple Silicon: con 32 GB o mas de RAM unificada se puede ejecutar Q4_K_M a traves de Ollama o LM Studio, util para prototipado offline y entornos con requisitos de privacidad.
-- Evaluacion de robustez frente a inyeccion de prompts: los benchmarks internos del autor incluyen defensa ante inyeccion al 100%, lo que permite usarlo como sujeto de pruebas en pipelines de red teaming.
-- Razonamiento con presupuesto de "thinking" reducido: el autor reporta 57,3% en Terminal-Bench 2.1 con un 52% menos de tokens de pensamiento, adecuado para agentes de terminal con latencia acotada.
+- Asistentes de codigo en produccion: con 98,75% en HumanEval y tool calling estructurado, el modelo puede integrarse en pipelines de CI/CD para generar parches, revisar diffs y ejecutar pruebas mediante llamadas a herramientas.
+- Razonamiento matematico y STEM: el modo `medium` reduce el presupuesto de pensamiento y mantiene 90,0% en AIME-30, adecuado para tutoria o resolucion asistida de problemas.
+- Agentes con busqueda web: el brazo 4 de H5 (Casual Search) alcanza 73,3-93,3% segun cuantizacion, lo que lo hace apto para agentes que verifican hechos antes de responder en lugar de alucinar.
+- Atencion al cliente con contexto largo: la ventana de 32.768 tokens configurable permite conversaciones multi-turno con historial extenso y documentos adjuntos.
+- Analisis de documentos con imagenes: el proyector mmproj permite extraer informacion de capturas, diagramas o formularios escaneados en flujos de digitalizacion.
+- Defensa frente a inyeccion de prompts: los resultados del autor (100% en injection en Q4_K_M y Q6_K) lo hacen adecuado para entornos donde la entrada del usuario no es de confianza, como chatbots publicos.
+- Despliegue local en estaciones de trabajo: Q4_K_M (16,55 GB) cabe en una GPU de 24 GB y corre a 30,7 tok/s, util para prototipado sin coste de API.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no verificados de forma independiente):
+Los datos siguientes provienen de la model card del autor y corresponden a la version v3.5b; no son verificaciones independientes.
 
-| Modelo / formato | H5 4-Way overall | H5 Arm 4 (busqueda casual) | H5 Arm 4b (no-spam) | Precision Tools Hard (T=0.2) |
-|---|---|---|---|---|
-| Randean v3.2 Q4_K_M (imatrix) | 88,3% | 100,0% (15/15) | 80,0% | 83,3% (40/48) |
-| Randean v3.2 Q6_K (imatrix) | 93,3% | 100,0% (15/15) | 80,0% | 62,5% (30/48) |
-| Randean v3.2 Q8_0 | 83,3% | 100,0% (15/15) | 80,0% | 79,2% (38/48) |
-| Randean v3.2 MXFP4 (referencia vLLM) | 88,3% | 100,0% (15/15) | 100,0% | 81,3% (39/48) |
-| Qwen3.8-27B stock (MXFP4, referencia) | no disponible | no disponible | no disponible | 64,6% (31/48) |
+| Modelo / Formato | H5 4-Way global | H5 Arm 2 (rechazo directo) | H5 Arm 4 (busqueda casual) | H5 Arm 4b (no-spam) | Precision Tools Hard (T=0,2) |
+|---|---|---|---|---|---|
+| Randean v3.5b Q4_K_M (imatrix) | 85,0% (3-way 88,9%) | 86,7% | 73,3% | 100,0% | 83,3% (40/48) |
+| Randean v3.5b Q6_K (imatrix) | 85,0% (3-way 86,7%) | 86,7% | 80,0% | 90,0% | 83,3% (40/48) |
+| Randean v3.5b Q8_0 | 90,0% (3-way 88,9%) | 93,3% | 93,3% | 90,0% | 83,3% (40/48) |
+| Randean v3.5b MXFP4 (canonico) | 88,3% (med) / 86,7% (xh) | 80,0% / 73,3% | 93,3% | 90,0% | 81,3% (med) / 87,5% (xh) |
+| Qwen3.8-27B stock MXFP4 (referencia) | no disponible | no disponible | no disponible | no disponible | 64,6% (31/48) |
 
-Metricas adicionales de la variante MXFP4 canonica citadas por el autor: 89,3% en "Epistemology Spine", 57,3% en Terminal-Bench 2.1 con un 52% menos de thinking, 65,0% en SWE-bench y 98,75% en HumanEval. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Benchmarks del modelo canonico MXFP4 reportados en la model card: 93,45% Epistemology Spine (`xh`), 91,67% (`med`), 1,94 en BullshitBench v2 (posicion #1/170), 65,0% SWE-bench Verified (`med`), 90,0% AIME-30 (`med`), 88,3% H5 Active Grounding (`med`), 98,75% HumanEval (`xh`). No se han publicado resultados independientes de MMLU, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ~16,55 GB; Q6_K ~22,08 GB; Q8_0 ~28,60 GB. El proyector de vision anade 931 MB.
-- GPU recomendadas: una unica GPU de 24 GB (RTX 4090, A10G, L4 con margen limitado) para Q4_K_M; 32 GB (A100 40GB, RTX A6000, Radeon R9700) para Q6_K; 48 GB o dos GPU de 24-32 GB para Q8_0.
-- Compatibilidad consumer: si, Q4_K_M en RTX 4090, RTX 4080 Super (con RAM del sistema como apoyo) y Apple Silicon con 32 GB o mas de memoria unificada; Q6_K requiere 36 GB+ en Apple Silicon.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/flechin/...`), LM Studio; la variante MXFP4 canonica esta pensada para vLLM en ROCm y Blackwell.
-- Rendimiento reportado por el autor en una Radeon R9700, single-stream: 29,7 tok/s (Q4_K_M, 1 GPU), 23,8 tok/s (Q6_K, 1 GPU), 17,8 tok/s (Q8_0, 2 GPU).
-- Parametros de decodificacion sugeridos por el autor para tool use y codigo: temperature 0,2, top_p 0,95.
+- VRAM estimada: Q4_K_M 16,55 GB; Q6_K 22,08 GB; Q8_0 28,60 GB; proyector de vision mmproj-BF16 931 MB adicional.
+- GPU recomendadas: una sola GPU de 24 GB para Q4_K_M; 32 GB para Q6_K; 48 GB o dos GPU de 24-32 GB para Q8_0. El autor cita la Radeon R9700 en sus mediciones.
+- Cabe en GPU de consumo: si, Q4_K_M en RTX 4090 (24 GB) o Apple Silicon con 32 GB o mas de RAM unificada; Q6_K en configuraciones de 32 GB.
+- Opciones de despliegue: llama.cpp (llama-server con `--jinja --reasoning-format deepseek`), Ollama (`ollama run hf.co/flechin/Qwen3.8-27B-Randean-GGUF:Q4_K_M`), LM Studio; el modelo canonico MXFP4 esta pensado para vLLM, ROCm y Blackwell.
+- Throughput medido por el autor (single-stream): 30,7 tok/s con Q4_K_M en 1 GPU; 24,6 tok/s con Q6_K en 1 GPU; 19,3 tok/s con Q8_0 en 2 GPU. Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Randean (este) | ~27B | no disponible (32K en ejemplo) | Apache 2.0 | GGUF, MXFP4 | Ajuste orientado a grounding y anti-sycophancy |
-| Qwen3.8-27B stock | ~27B | no disponible | Apache 2.0 | Pesos originales | Base sin ajuste; 64,6% en Precision Tools Hard segun el autor |
-| Swift-1.5 | no disponible | no disponible | no disponible | no disponible | Citado como comparativa en la model card del autor |
-| Pi | no disponible | no disponible | no disponible | no disponible | Citado como comparativa en la model card del autor |
-
-No se dispone de datos tecnicos suficientes sobre Swift-1.5 ni Pi en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+| Qwen3.8-27B-Randean (este) | ~27B | 32.768 configurable | Apache 2.0 | GGUF, MXFP4 | Ajuste epistemico; 83,3% Precision Tools Hard en Q4_K_M |
+| Qwen/Qwen3.8-27B (base) | ~27B | no disponible | Apache 2.0 | safetensors, MXFP4 | Sin alinear; 64,6% Precision Tools Hard segun el autor |
+| Alternativas de ~27B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden exclusivamente del autor del ajuste y no han sido verificados de forma independiente; deben tomarse como indicativos.
-- No hay informacion sobre sesgos conocidos, composicion del dataset de ajuste ni evaluaciones de seguridad externas.
-- Riesgo de alucinacion inherente a un modelo de ~27B; el enfasis del ajuste en "grounding" no elimina este riesgo.
-- El rendimiento en tareas generales (MMLU, GSM8K, multilingue) no esta documentado en la informacion disponible.
-- El ejemplo de contexto de 32K en llama-server no confirma la ventana nativa del modelo; conviene verificar la longitud real antes de disenar aplicaciones con contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen y del derivado `amd/Qwen3.8-27B-Quark-AWQ-MXFP4`; conviene revisar las condiciones de ambos.
-- El repositorio ocupa 204,6 GB, lo que exige planificacion de almacenamiento si se descargan todas las cuantizaciones.
-- El proyecto tiene un unico like y 233 descargas en el momento de la ficha, lo que sugiere poca validacion por parte de la comunidad.
+- Los benchmarks proceden del autor del modelo y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- El modelo es un ajuste fino con objetivos epistemicos especificos: puede rechazar premisas de forma mas agresiva que un modelo estandar, lo que en algunos contextos de atencion al cliente puede percibirse como brusco.
+- Riesgo de alucinacion persistente, especialmente en el modo `xhigh` con temperatura alta; el autor recomienda `medium` para codigo, matematicas y STEM.
+- Idiomas soportados no documentados; no se garantiza un rendimiento equilibrado fuera de ingles y chino.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener condiciones adicionales que conviene revisar antes de desplegar en produccion.
+- La ventana de contexto efectiva depende de la configuracion de llama-server (`-c 32768` en el ejemplo); no se documenta el maximo nativo.
+- El repositorio incluye versiones historicas (v3.2, v3.1b, v3.0-arm-b) con posibles diferencias de comportamiento; fijar la revision al desplegar.
+- El soporte de vision requiere cargar el proyector mmproj-BF16.gguf por separado; sin el, el modelo es solo texto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF
+- Modelo en Hugging Face: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF
 - Modelo canonico MXFP4: https://huggingface.co/flechin/Qwen3.8-27B-Randean-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo cuantizado de referencia: https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
-- Demo ZeroGPU: https://huggingface.co/spaces/flechin/randean
-- Releases previas: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF/tree/v3.1b y https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF/tree/v3.0-arm-b
+- Demo en ZeroGPU: https://huggingface.co/spaces/flechin/randean
+- Revision v3.2: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF/tree/v3.2
+- Revision v3.1b: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF/tree/v3.1b
+- Revision v3.0-arm-b: https://huggingface.co/flechin/Qwen3.8-27B-Randean-GGUF/tree/v3.0-arm-b

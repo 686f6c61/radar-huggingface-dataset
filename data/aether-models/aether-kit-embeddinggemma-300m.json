@@ -12,13 +12,14 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "aether-kit",
     "core-ai",
     "text-embeddings",
     "embeddinggemma",
     "sentence-similarity",
     "base_model:google/embeddinggemma-300m",
-    "base_model:finetune:google/embeddinggemma-300m",
+    "base_model:quantized:google/embeddinggemma-300m",
     "license:gemma",
     "region:us"
   ],

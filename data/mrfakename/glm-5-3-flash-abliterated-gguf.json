@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DeepSeek V4.1 Flash 1017 vs mrfakename abliterated vs pqhaz ...",
-      "url": "https://www.reddit.com/r/LocalLLM/comments/1xyv35e/deepseek_v41_flash_1017_vs_mrfakename_abliterated/",
-      "snippet": "vor 1 Tag ... Heretic goes into long meandering with no answer... MITRE used the original model as judge with a custom, audited rubric. Those scores are ..."
-    }
-  ]
+  "sources": []
 }

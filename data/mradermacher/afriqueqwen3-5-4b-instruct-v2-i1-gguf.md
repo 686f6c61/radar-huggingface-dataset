@@ -2,109 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones en formato GGUF del modelo McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2, elaboradas por mradermacher (nethype GmbH) mediante cuantizacion ponderada con imatrix. No se trata de un modelo original, sino de una redistribucion optimizada para inferencia en CPU y GPU de gama baja a partir del modelo base publicado por McGill-NLP. El nombre del modelo base sugiere una variante afinada sobre una hipotetica familia Qwen3.5 con orientacion a lenguas africanas, aunque la model card solo declara el idioma ingles.
+AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1, un modelo de instrucciones de 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) desarrollado por el grupo McGill-NLP. El modelo base se construye sobre la familia Qwen3.5 y está orientado a tareas conversacionales, con un enfoque declarado hacia el multilingüismo y, por el nombre, hacia lenguas africanas, aunque la model card solo declara inglés como idioma soportado. Este repositorio concreto no contiene los pesos originales en safetensors, sino versiones cuantizadas con imatrix (i1) en formatos que van desde IQ1_S hasta Q6_K.
 
-La relevancia de este repositorio es practica: permite ejecutar un modelo de aproximadamente 4.000 millones de parametros en hardware de consumo mediante cuantizaciones de 1 a 6 bits, con la ventaja de los ficheros imatrix, que reducen la perdida de perplejidad en cuantizaciones agresivas. Ademas, la model card indica que el modelo base es multimodal (vision), con ficheros mmproj alojados en el repositorio estatico complementario.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 4B en hardware de consumo con un equilibrio razonable entre tamaño y calidad. Las cuantizaciones i1 (imatrix) suelen ofrecer mejor calidad por bit que las cuantizaciones estáticas equivalentes, lo que hace que opciones como i1-Q4_K_M (2,8 GB) o i1-IQ4_XS (2,6 GB) sean candidatas prácticas para despliegue local. El modelo base, al ser un fine-tuning de instrucciones, está pensado para diálogo y seguimiento de instrucciones más que para pretraining desde cero.
 
-El repositorio presenta un estado incipiente: cero descargas, cero likes y un tamano declarado de 0,0 GB, con un unico fichero imatrix de 0,1 GB listado en la tabla de cuantizaciones. El dato de parametros totales en safetensors (897.272) es inconsistente con el nombre del modelo y probablemente corresponde a un recuento parcial o erroneo, por lo que no debe tomarse como referencia.
+El repositorio tiene 2.691 descargas y 0 likes, con licencia CC-BY-4.0, lo que permite uso comercial con atribución. La model card es escueta y no aporta detalles sobre arquitectura interna, datos de entrenamiento ni benchmarks; la información disponible se limita a los metadatos de Hugging Face y a la lista de cuantizaciones ofrecidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se denomina Qwen3.5, sin confirmacion en la informacion proporcionada) |
-| Parametros totales | aproximadamente 4.000 millones segun el nombre del modelo; el recuento de safetensors reportado (897.272) es inconsistente y no fiable |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5; detalles no disponibles) |
+| Parametros totales | 4.205.751.296 (aprox. 4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; fichero imatrix incluido |
-| Idiomas soportados | en (segun la model card; el nombre "Afrique" sugiere posible enfoque multilingue africano, no confirmado) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; versión estática en repositorio separado |
+| Idiomas soportados | en (según model card) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en transformers/safetensors |
-| Repositorio estatico complementario | mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF |
-| Modelo base | McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2 |
-| Cuantizador | mradermacher (nethype GmbH) |
-| Fecha de creacion | 2026-09-20 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. La model card del repositorio cuantizado no incluye estos datos y se limita a describir el proceso de cuantizacion. El unico dato estructural relevante es la denominacion del modelo base, "Qwen3.5", que sugiere una arquitectura de tipo transformer derivada de la familia Qwen, pero esto no puede confirmarse con la informacion disponible.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el nombre y la familia (Qwen3.5) cabe esperar un transformer decoder-only con atención causal estándar, pero no se confirma en la model card. Tampoco se especifican el número de capas, dimensiones ocultas, número de cabezas de atención ni el tipo de tokenizador. El modelo base es un fine-tuning de instrucciones (sufijo Instruct) sobre una versión previa (v1) del mismo proyecto McGill-NLP, lo que sugiere un pipeline de ajuste supervisado y posiblemente optimización por preferencias, aunque no se documenta.
 
-La innovacion tecnica documentada en este repositorio es el uso de cuantizacion con imatrix (importance matrix). Este metodo calcula una matriz de importancia a partir de datos de calibracion para ponderar que pesos deben preservarse con mayor precision, lo que reduce la degradacion de la perplejidad en cuantizaciones de baja profundidad de bits (especialmente en el rango IQ1-IQ3). El repositorio incluye el fichero `AfriqueQwen3.5-4B-Instruct-v2.imatrix.gguf` de 0,1 GB, pensado para que terceros generen sus propias cuantizaciones. Los comentarios internos de la model card indican `quantize_version: 2` y `output_tensor_quantised: 1`.
+El repositorio que nos ocupa es una cuantización, no un entrenamiento nuevo. mradermacher aplica cuantización con imatrix (i1), que utiliza una matriz de importancia calculada a partir de datos de calibración para asignar más bits a los pesos más sensibles. La model card incluye una nota que describe el modelo como "vision model" y remite a los ficheros mmproj al repositorio estático; sin embargo, no se aportan detalles sobre el codificador visual ni sobre si el modelo base realmente incorpora capacidades multimodales. Esta discrepancia debe tratarse con cautela: la etiqueta puede ser genérica de la plantilla de mradermacher y no una confirmación de visión.
+
+No se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento extendido. El tamaño del repo (53,4 GB) corresponde al conjunto completo de cuantizaciones, no a un único fichero.
 
 ## Capacidades
 
-- Generacion de texto instructivo: el sufijo "Instruct" del modelo base indica ajuste para seguir instrucciones en formato conversacional.
-- Capacidades multimodales: la model card afirma explicitamente que el modelo base es un modelo de vision, con ficheros mmproj alojados en el repositorio estatico (`AfriqueQwen3.5-4B-Instruct-v2-GGUF`).
-- Idiomas: declarado unicamente ingles en los metadatos; no hay confirmacion de capacidades en otras lenguas.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible; solo se menciona vision.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
+- Generación de texto conversacional y seguimiento de instrucciones, propio de un modelo con sufijo Instruct.
+- Razonamiento de propósito general y respuesta a preguntas, sin datos publicados sobre rendimiento específico.
+- Capacidades multilingües: la model card solo declara inglés; el nombre del proyecto sugiere interés en lenguas africanas, pero no se confirma cobertura.
+- Posible soporte multimodal (visión) según una nota de la model card, no verificable con la información disponible.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue tras una API compatible con OpenAI.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: gracias a las cuantizaciones de 4 bits (Q4_K_M) y menores, el modelo puede ejecutarse en portatiles con GPU integrada o en equipos sin GPU dedicada mediante llama.cpp, lo que permite prototipar aplicaciones de generacion de texto sin infraestructura cloud.
-- Analisis de imagenes en local: al tratarse de un modelo multimodal con ficheros mmproj, puede emplearse para descripcion de imagenes, extraccion de texto de capturas o clasificacion visual en entornos con requisitos de privacidad, siempre que se verifique el soporte efectivo en el runtime elegido.
-- Chatbot de asistencia en ingles: el ajuste instructivo permite construir asistentes conversacionales de dominio general para usuarios angloparlantes, con la ventaja de poder ejecutarse on-premise.
-- Generacion de documentacion tecnica: el modelo puede redactar y resumir texto a partir de entradas proporcionadas por el usuario, integrado en scripts de procesamiento por lotes.
-- Investigacion sobre cuantizacion: el fichero imatrix publicado permite reproducir y comparar el efecto de distintas profundidades de bits sobre la calidad del modelo base, un caso de uso metodologico habitual en este tipo de repositorios.
-- Evaluacion de modelos multilingues africanos: si el modelo base finalmente incorpora cobertura de lenguas africanas como sugiere su nombre, serviria para experimentar con traduccion y generacion en dichos idiomas; no obstante, la model card no lo confirma.
-- Filtrado y preprocesado de datos: por su tamano reducido y su coste de inferencia bajo, es apto para tareas de etiquetado, clasificacion y limpieza de corpus a gran escala.
-- Educacion y demostraciones: util para talleres donde se ensene a desplegar modelos GGUF con llama.cpp u Ollama sin necesidad de GPUs de datacenter.
+- Asistente conversacional local: con cuantizaciones i1-Q4_K_M (2,8 GB) el modelo cabe en GPUs de consumo y puede gestionar diálogos multi-turno en inglés con latencia baja, adecuado para prototipos de chatbot en estación de trabajo.
+- Generación de texto en aplicaciones de escritorio: al distribuirse en GGUF, se integra en herramientas tipo llama.cpp u Ollama, permitiendo asistentes de redacción sin conexión y sin coste de API.
+- Clasificación y extracción de información: un modelo de 4B ajustado a instrucciones puede usarse para etiquetar textos, resumir documentos cortos o extraer entidades en pipelines por lotes donde el coste por token importa.
+- Evaluación de cuantizaciones: este repositorio permite comparar la degradación de calidad entre IQ2, Q4 y Q6 sobre el mismo modelo base, útil para investigación en compresión de modelos.
+- Despliegue en entornos con recursos limitados: las variantes IQ2 (1,6-1,8 GB) permiten ejecución en CPU o GPUs con 4 GB de VRAM, aunque con pérdida de calidad notable.
+- Base para fine-tuning ligero: al ser un modelo pequeño y con licencia permisiva, puede servir como punto de partida para ajustes específicos de dominio en inglés, siempre que se respete la atribución CC-BY-4.0.
+- Servicio tras API compatible: gracias al tag endpoints_compatible, puede exponerse mediante servidores tipo vLLM o TGI (con soporte GGUF limitado) para aplicaciones internas de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. Tampoco se aportan métricas de perplejidad por cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion aritmetica a partir del tamano de pesos, no confirmada por el autor):
-  - Q2_K / IQ2: aproximadamente 1,5-2,0 GB
-  - Q4_K_M: aproximadamente 2,5-3,0 GB
-  - Q5_K_M: aproximadamente 3,0-3,5 GB
-  - Q6_K / Q8_0: aproximadamente 3,5-4,5 GB
-  - A estos valores hay que sumar el coste del contexto y, en su caso, el codificador visual mmproj.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de 4B cuantizado a 4 bits es manejable en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4070 o superiores.
-- Compatibilidad con GPU de consumo: si, previsiblemente en cualquier GPU con 6 GB o mas de VRAM para cuantizaciones de 4 bits, y en CPU con 8 GB de RAM para las cuantizaciones mas agresivas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y otros runtimes compatibles con GGUF. vLLM y TGI soportan GGUF de forma parcial y no estan garantizados para este repositorio.
-- Latencia y throughput: no disponibles. Dependeran del hardware, de la cuantizacion elegida y del runtime.
-- Nota importante: en la fecha de publicacion de la model card, la tabla de ficheros solo lista el imatrix de 0,1 GB, no los ficheros GGUF por cuantizacion. Conviene verificar la disponibilidad real de cada cuantizacion antes de planificar un despliegue.
+- VRAM estimada para inferencia (solo pesos, sin KV cache): IQ1_S/IQ1_M ~1,5 GB; IQ2 ~1,6-1,8 GB; Q3 ~2,0-2,5 GB; IQ4_XS/Q4_K_M ~2,6-2,8 GB; Q5 ~3,1-3,2 GB; Q6_K ~3,6 GB. Añadir entre 0,5 y 2 GB adicionales según longitud de contexto y lote.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para cuantizaciones Q4-Q6 con contexto amplio; A100/H100 no son necesarias para 4B, pero permiten mayor throughput y concurrencia.
+- Cabe en GPU de consumo: sí, desde GPUs de 4-6 GB con cuantizaciones IQ2/Q3; 8 GB es suficiente para Q4_K_M con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp y servidores compatibles con GGUF; vLLM y TGI tienen soporte GGUF parcial o nulo, por lo que para producción de alta concurrencia conviene usar el modelo base en safetensors.
+- Latencia y throughput: no disponibles. Como referencia cualitativa, un 4B en Q4 sobre RTX 4090 suele superar decenas de tokens por segundo, pero no hay medición publicada para este modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento, contexto ni arquitectura suficientes para establecer una comparativa rigurosa con modelos alternativos. A continuacion se recogen unicamente los aspectos verificables frente a la variante estatica del mismo modelo y frente al modelo base.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mradermacher/AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF | ~4B (segun nombre) | no disponible | cc-by-4.0 | GGUF con imatrix | Repositorio analizado; cuantizaciones ponderadas con imatrix |
-| mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF | ~4B (segun nombre) | no disponible | cc-by-4.0 | GGUF estatico | Incluye presuntamente los ficheros mmproj para vision |
-| McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2 | ~4B (segun nombre) | no disponible | no disponible | transformers / safetensors | Modelo base original |
+| AfriqueQwen3.5-4B-Instruct-v2 (este) | 4,2 B | no disponible | CC-BY-4.0 | GGUF (i1 y estático) | Fine-tuning de instrucciones, foco declarado en multilingüismo |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 tokens (según familia Qwen2.5) | Apache-2.0 | safetensors, GGUF | Referencia de la familia; datos de contexto de la familia, no de este repo |
+| Llama-3.2-3B-Instruct | 3,2 B | 128.000 tokens (según familia Llama 3.2) | Llama 3.2 Community License | safetensors, GGUF | Licencia con restricciones de uso comercial para grandes entidades |
+| Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens (según familia Phi-3.5) | MIT | safetensors, GGUF | Buen equilibrio tamaño/calidad en inglés |
 
-No se han identificado en la informacion proporcionada modelos comparables de terceros con datos verificables.
+La comparación es orientativa: no hay benchmarks de este modelo que permitan afirmar superioridad o inferioridad frente a las alternativas. Los datos de contexto de los modelos comparados provienen de sus familias respectivas y no se han verificado en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- La informacion publicada es extremadamente escasa: no hay model card del modelo original, ni datos de entrenamiento, ni evaluaciones.
-- El recuento de parametros reportado en safetensors (897.272) es incompatible con un modelo de 4B y sugiere un error de medicion o un fichero parcial; no debe usarse para estimar requisitos de hardware.
-- El repositorio indica 0 descargas y 0 likes, sin validacion por parte de la comunidad.
-- El tamano del repositorio aparece como 0,0 GB y la tabla de ficheros solo muestra el imatrix, lo que plantea dudas sobre si las cuantizaciones anunciadas estan realmente disponibles.
-- La model card se contradice parcialmente: declara el idioma ingles, pero el nombre del modelo sugiere cobertura de lenguas africanas. No hay evidencia para confirmar ninguna de las dos cosas mas alla de los metadatos.
-- La afirmacion de que es un modelo de vision procede de una nota generica del cuantizador y no incluye confirmacion de que existan ficheros mmproj en el repositorio estatico.
-- Riesgo de alucinacion: no cuantificado por el autor; inherente a cualquier modelo de lenguaje de este tamano, especialmente en cuantizaciones de 2 bits o inferiores.
-- Sesgos: no documentados. La ausencia de una ficha detallada del modelo base impide conocer la composicion del corpus y los sesgos asociados.
-- Licencia cc-by-4.0: permite uso comercial con atribucion, pero conviene verificar que la licencia del modelo base sea compatible, ya que la informacion disponible no especifica la licencia de McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2.
-- Cuantizaciones por debajo de 4 bits (IQ1, IQ2, Q2_K, Q3) degradan de forma notable la coherencia y la fidelidad de las respuestas; no se recomiendan en produccion.
-- Advertencia sobre las fuentes: los resultados de busqueda web asociados a esta consulta no contienen informacion tecnica relevante sobre el modelo y han sido descartados por completo.
+- Sesgos conocidos: no documentados; al ser un fine-tuning sobre datos no especificados, puede heredar sesgos del corpus de entrenamiento y del modelo base.
+- Riesgo de alucinación: presente como en cualquier modelo de 4B; sin benchmarks ni evaluaciones publicadas no puede cuantificarse.
+- Limitaciones de contexto e idioma: la model card solo declara inglés; el contexto máximo no se especifica, lo que impide planificar aplicaciones con documentos largos.
+- Discrepancia sobre visión: la nota "this is a vision model" no se acompaña de ficheros mmproj en este repositorio ni de documentación del codificador visual; no debe asumirse capacidad multimodal sin verificación.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor original (McGill-NLP) y al cuantizador (mradermacher).
+- Caveat de producción: las cuantizaciones IQ1/IQ2 degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior, y validar con el modelo base en safetensors antes de desplegar GGUF.
+- Ausencia de datos de entrenamiento: no se conocen tokens, composición del dataset ni si hubo RLHF/DPO, lo que dificulta evaluar su idoneidad para dominios regulados.
 
 ## Enlaces
 
-- Repositorio Hugging Face (i1-GGUF): https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF
-- Repositorio estatico GGUF: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF
-- Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-Instruct-v2
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF
-- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis sobre tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF
+- Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-Instruct-v1
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/AfriqueQwen3.5-4B-Instruct-v2-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#AfriqueQwen3.5-4B-Instruct-v2-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

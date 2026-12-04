@@ -5,7 +5,7 @@
   "author": "nativ-community",
   "url": "https://huggingface.co/nativ-community/granite-docling-v2-2b-bf16",
   "created_at": "2026-12-03T20:28:39.000Z",
-  "updated_at": "2026-12-03T20:30:18.000Z",
+  "updated_at": "2026-12-03T21:12:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

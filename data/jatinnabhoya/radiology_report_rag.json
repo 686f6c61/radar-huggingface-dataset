@@ -5,13 +5,14 @@
   "author": "jatinnabhoya",
   "url": "https://huggingface.co/jatinnabhoya/Radiology_Report_RAG",
   "created_at": "2026-11-15T21:14:32.000Z",
-  "updated_at": "2026-11-15T21:14:32.000Z",
+  "updated_at": "2026-12-04T04:40:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "license:mit",
     "region:us"
   ],
@@ -20,11 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 1511361929,
+  "storage_human": "1.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

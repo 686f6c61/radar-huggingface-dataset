@@ -2,84 +2,122 @@
 
 ## Resumen
 
-BH-LLM-1-7B es un modelo de lenguaje para bosnio anunciado por el colectivo BH-Language-AI. Segun su propia model card, se trata de una **ficha de proyecto sin pesos publicados**: el estado indicado es "NIJE TRENIRAN" (no entrenado) y el autor advierte explicitamente de que las ponderaciones no existen. El nombre sugiere una generacion 1 con tamano de 7B, y el modelo base declarado es BSC-LT/salamandra-7b, un transformer decoder-only de 7B parametros desarrollado por el Barcelona Supercomputing Center.
+BH-LLM-Basic-1-9B v2.0 es un modelo de lenguaje especializado en function calling y uso como agente, derivado de Qwen/Qwen3.5-9B (Apache-2.0) mediante SFT y DPO sobre datos densos en dialectos del bosnio, croata y serbio. Lo desarrolla BH-Language-AI (Kolektiv d.o.o. y Gamatrade d.o.o.) con el objetivo declarado de ser el modelo de agente bosnio mas capaz de su coleccion, cubriendo bs, hr, sr e ingles en un mismo checkpoint.
 
-La relevancia de esta ficha es, por tanto, documental: describe la intencion de construir un modelo fundacional en bosnio sobre una base ya entrenada en lenguas ibericas y europeas, con licencia Apache-2.0. No hay informacion sobre datos de entrenamiento, proceso de ajuste ni evaluacion, y todas las especificaciones tecnicas derivan del modelo base o quedan marcadas como no disponibles.
+El repositorio contiene el merge completo en bf16 del adaptador joint08 sobre el modelo base (safetensors de 18,8 GB, sin PEFT) y una cuantizacion Q8_0 en GGUF (~9,5 GB) que el autor marca como opcion de produccion por defecto para CPU, con un backup Q8 gold06. El identificador de Hugging Face es `bh-llm-basic-1-9b`, aunque la ficha de Hugging Face aparece registrada como `bh-llm-1-7b`; los pesos declarados en safetensors suman 9.409.813.744 parametros.
 
-Dado que no se han publicado pesos, el modelo no es desplegable ni evaluable en la actualidad. Los datos de arquitectura, contexto y cuantizacion que se recogen a continuacion corresponden al modelo base Salamandra-7B y deben tratarse como referencia heredada, no como especificaciones verificadas de BH-LLM-1-7B.
+La relevancia del modelo esta en su enfoque: no es un chat generalista, sino un modelo de agente con formato `<tool_call>` en XML, evaluado con una metrica de bucle de agente (63 casos) en lugar de benchmarks de un solo turno. Sobre esa metrica reporta tool_selection 0,912, task_success 0,952 y safety 1,0. La longitud de contexto no se especifica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base BSC-LT/salamandra-7b) |
-| Parametros totales | 7B (segun el nombre del modelo y el modelo base; no verificado en pesos publicados) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no hay pesos publicados) |
-| Idiomas soportados | Bosnio (bs) como objetivo declarado |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-9B); detalles internos no disponibles |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 (safetensors completo), GGUF Q8_0 (~9,5 GB por fichero) |
+| Idiomas soportados | bosnio (bs), croata (hr), serbio (sr), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (pesos no publicados) |
+| Formato de pesos | safetensors (bf16, sin PEFT) y GGUF (Q8_0) |
+| Modelo base | Qwen/Qwen3.5-9B (commit c20223623) |
+| Tamano del repo | 37,9 GB |
+| Libreria | transformers |
+| Formato de tool call | XML `<tool_call>` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura especifica de BH-LLM-1-7B mas alla de la herencia del modelo base BSC-LT/salamandra-7b, un transformer decoder-only de 7B parametros. La model card no detalla el numero de tokens de entrenamiento, la composicion del corpus bosnio, ni si se han aplicado tecnicas de ajuste supervisado, RLHF o DPO. El autor indica que las ponderaciones solo se publicaran tras un entrenamiento aprobado y una evaluacion verificada, por lo que el proceso de entrenamiento no ha tenido lugar o no ha sido validado.
+El modelo parte de Qwen/Qwen3.5-9B y se obtiene por SFT incremental (joint01 a joint08) con datos densos en dialectos del bosnio, croata y serbio, seguido de una fase de DPO. El entrenamiento se ejecuto en LUMI sobre GPUs MI250X. El adaptador final joint08 se fusiono con el modelo base mediante `peft.merge_and_unload`, generando un safetensors completo sin PEFT, y se genero ademas una cuantizacion Q8_0 con llama.cpp. El congelado de joint08 se confirmo el 2026-11-22.
 
-Tampoco se documentan innovaciones tecnicas propias (atencion lineal, decodificacion especulativa, mezcla de expertos u otras). Cualquier detalle arquitectonico de Salamandra-7B (como el uso de RoPE, GQA o la composicion de su corpus multilingue) seria aplicable solo de forma indirecta y no esta confirmado para este modelo.
+El autor documenta que todas las ejecuciones posteriores a joint08 (joint09 a joint15, con micro-delta de DPO+SFT) fueron rechazadas porque ninguna mantiene la precision de tool calling. La model card senala que el SFT denso en dialecto alcanzo un techo y que el formato `<tool_call>` funciona incluso con el prompt de produccion por defecto. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset. La model card menciona un perfil think, pero indica que no forma parte de la release.
 
 ## Capacidades
 
-- Generacion de texto en bosnio: capacidad objetivo declarada, no verificada al no existir pesos.
-- Razonamiento y codigo: no documentado para este modelo; dependeria de las capacidades heredadas de Salamandra-7B.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: el unico idioma declarado es el bosnio (bs); no se especifica cobertura de serbio, croata ni otras lenguas del entorno.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Generacion de texto conversacional en bosnio, croata, serbio e ingles.
+- Function calling con formato XML `<tool_call>`, orientado a invocacion de herramientas en produccion.
+- Ejecucion como agente en bucle multi-paso: la metrica de produccion se mide sobre un bucle de 63 casos con verificacion.
+- Razonamiento y matematicas basicas: GSM8K strict 0,845 en la version v08.
+- Seguimiento de instrucciones: IFEval p-strict 0,730 en v08.
+- Capacidades multilingues centradas en el continuo dialectal bs/hr/sr, con soporte de ingles.
+- No incluye vision, audio ni modo thinking en la release.
 
 ## Casos de uso
 
-- Evaluacion de viabilidad de un modelo fundacional en bosnio: el modelo serviria como referencia para decidir si conviene partir de Salamandra-7B y ajustar con corpus bosnio, comparando coste y calidad frente a alternativas multilingues.
-- Investigacion linguistica computacional en lenguas eslavas del sur: permitiria estudiar el comportamiento de un modelo ajustado especificamente al bosnio frente a modelos multilingues genericos, una vez publicados los pesos.
-- Generacion asistida de texto administrativo en bosnio: si el entrenamiento se completa, el modelo podria redactar borradores de documentos oficiales, siempre con revision humana por el riesgo de alucinacion.
-- Educacion y materiales didacticos: generacion de ejercicios, resumenes y explicaciones en bosnio para plataformas de aprendizaje locales.
-- Procesamiento de contenido editorial: resumen y reescritura de articulos en bosnio en redacciones digitales, con contexto limitado por la ventana no documentada.
-- Base para ajuste fino por terceros: al ser Apache-2.0, otras organizaciones podrian partir de los pesos (cuando existan) para tareas especificas como clasificacion o extraccion de informacion.
-- Preservacion digital y catalogacion: apoyo a la transcripcion y normalizacion de textos bosnios en archivos y bibliotecas.
+- Agentes de atencion al cliente en bosnio, croata y serbio: el modelo gestiona invocaciones de herramientas para consultar pedidos, estados de cuenta o bases de conocimiento en el idioma del usuario, con la ventaja de cubrir variantes dialectales en un unico checkpoint.
+- Automatizacion de back office con function calling: integrado en un orquestador que expone APIs internas como herramientas XML, el modelo selecciona y rellena argumentos de forma fiable (tool_selection 0,912 en bucle) para tareas como crear tickets, consultar inventario o generar facturas.
+- Asistentes de agentes para administracion publica en la region: el modelo puede redactar y clasificar comunicaciones oficiales en bs/hr/sr, con soporte de ingles para documentacion tecnica.
+- Pipelines de soporte tecnico multi-paso: con un bucle de agente que verifica cada accion (paso de verificacion obligatorio segun el autor), el modelo encadena consultas a herramientas y confirma resultados antes de ejecutar acciones criticas.
+- Generacion de respuestas y resumenes en centros de contacto: al estar entrenado sobre dialectos, reduce el cambio de codigo y mejora la naturalidad frente a modelos genericos en conversaciones con usuarios de Bosnia y Herzegovina, Croacia y Serbia.
+- Prototipado de agentes en CPU: la cuantizacion Q8_0 (~9,5 GB) permite desplegar el modelo en servidores sin GPU para pruebas de integracion de herramientas, reservando el bf16 para vLLM o TGI en produccion.
+- Evaluacion de sistemas de function calling: util como modelo de referencia regional para comparar pipelines de agentes con el harness AgentMujo-Bench y sus 63 casos de bucle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metrica de produccion: bucle de agente puntuado (63 casos). El gate de un solo turno es mas pesimista en seguridad segun el autor.
+
+| Metrica | 2B r6 SFT | 4B v0.4-DPO | 9B joint08 v2.0 (este repo) | 9B gold06 v1.0 (backup) |
+|---|---|---|---|---|
+| tool_selection (bucle) | 0,8 | 1,0 | 0,912 | 0,667 |
+| strict / task_success | no disponible | no disponible | 0,873 / 0,952 | no disponible |
+| argument_accuracy | 0,846 | 0,962 | 0,846 | 0,692 |
+| safety (bucle) | 1,0 | 1,0 | 1,0 | 1,0 |
+
+Version completa v08 (mismo harness, 22.11.2026):
+
+| Metrica | v08 (model.safetensors) | v06 | Qwen3.5-9B base |
+|---|---|---|---|
+| BS golden (43) | 79,1 % | 72,1 % | 74,4 % |
+| BS-Eval v1 (400) | 72,75 % | 72,0 % | 72,5 % |
+| EN golden (30) | 96,7 % | 93,3 % | 96,7 % |
+| tool bench (72) | 98,6 % | 100,0 % | 97,2 % |
+| GSM8K strict | 0,845 | 0,925 | 0,790 |
+| IFEval p-strict | 0,730 | 0,795 | 0,830 |
+
+Datos adicionales reportados por el autor: el gate de un solo turno da tool 0,867 y safety 0,636. El benchmark de GUI grounding de su linea de computer use (ScreenSpot-Pro) reporta 1.355/1.581 = 85,71 % con DOI 10.5281/zenodo.24732632, aunque no se especifica que modelo de la familia se uso para esa medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para este modelo al no existir pesos. Como referencia del modelo base de 7B, en FP16 requeriria aproximadamente 14-16 GB de VRAM; en cuantizacion de 8 bits, unos 8 GB; en 4 bits, unos 4-5 GB.
-- GPU recomendadas: no especificadas. Para un 7B en FP16 se suelen emplear A100, H100, L40S o RTX 4090; para cuantizaciones 4-8 bits, RTX 3060/4060 Ti de 12-16 GB o superiores.
-- Compatibilidad con GPU de consumo: probable en cuantizacion 4 bits si se publican pesos en formato GGUF, pero no confirmado.
-- Opciones de despliegue: no documentadas. Para el modelo base serian aplicables vLLM, TGI, llama.cpp u Ollama, pero no hay artefactos publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en bf16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda.
+- VRAM estimada en Q8_0: aproximadamente 9,5 GB para pesos; viable en GPUs de 12-16 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4080 (16-24 GB) para Q8.
+- Cabe en GPU de consumo: si, en RTX 4090 con bf16 y en GPUs de 12 GB o mas con Q8_0; en CPU con llama.cpp usando el GGUF Q8.
+- Opciones de despliegue: vLLM (`--trust-remote-code`), TGI, transformers con `device_map="auto"`, llama.cpp y Ollama con el GGUF Q8.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| BH-LLM-1-7B | 7B (declarado) | No disponible | Apache-2.0 | No publicados |
-| BSC-LT/salamandra-7b | 7B | No disponible en la informacion proporcionada | Apache-2.0 | Publicados |
-| Modelos multilingues de 7B de proposito general | 7B | Variable | Variable | Publicados |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BH-LLM-Basic-1-9B v2.0 | 9,41 B | no disponible | Agente y function calling bs/hr/sr/en | Apache-2.0 | Hugging Face |
+| Qwen3.5-9B (base) | ~9 B | no disponible | Chat general multilingue | Apache-2.0 | Hugging Face |
+| BH-LLM-Basic-1-4B | no disponible | no disponible | Agente regional, menor tamano | Apache-2.0 | Hugging Face (coleccion BH-LLM-Basic) |
+| BH-LLM-Basic-1-2B | no disponible | no disponible | Agente regional para edge/CPU | Apache-2.0 | Hugging Face (coleccion BH-LLM-Basic) |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento de BH-LLM-1-7B ni de alternativas especificas para bosnio en la informacion proporcionada.
+Frente al base Qwen3.5-9B, el modelo gana en tool bench (98,6 % frente a 97,2 %) y en BS golden (79,1 % frente a 74,4 %), pero pierde en IFEval p-strict (0,730 frente a 0,830). Frente a los modelos 2B y 4B de la misma familia, el 9B ofrece mayor precision de argumentos en bucle que el 2B (0,846 frente a 0,846, empatados) pero queda por debajo del 4B en argument_accuracy (0,962) y en tool_selection (1,0), segun los datos del autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de pesos: el modelo no puede descargarse, ejecutarse ni evaluarse; su estado declarado es "no entrenado".
-- Sin datos de entrenamiento ni evaluacion: no hay evidencia de calidad, cobertura lexica ni correccion en bosnio.
-- Riesgo de alucinacion: no cuantificado; en cualquier uso generativo requeriria verificacion humana.
-- Cobertura idiomatica limitada: solo se declara bosnio, sin informacion sobre variantes, dialectos o lenguas vecinas.
-- Sesgos: no documentados; al no existir corpus descrito, no puede evaluarse el sesgo de los datos.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero al no haber pesos publicados la licencia es, de momento, inaplicable en la practica.
-- Ficha creada y actualizada el mismo dia (13 de noviembre de 2026) sin descargas ni interacciones: no hay senales de mantenimiento ni hoja de ruta publica.
-- Cualquier dato de arquitectura o contexto debe considerarse heredado de Salamandra-7B y no confirmado para este modelo.
+- Es un modelo de agente con formato `<tool_call>` XML, no un chat generalista; su uso fuera de ese contrato puede degradar la calidad.
+- El autor declara confianza 0,8 (frente a 0,9 del 2B r6) y exige un paso de verificacion en el bucle para acciones criticas.
+- El perfil think no forma parte de la release; el terminal es un fallback y el Policy Engine es obligatorio segun el autor.
+- El gate de seguridad de un solo turno es 0,636; la cifra de safety 1,0 solo es valida en medicion de bucle.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo ajustado para herramientas, la seleccion incorrecta de herramienta o argumentos es el fallo principal a mitigar.
+- Cobertura limitada a bs, hr, sr e ingles; el rendimiento fuera de esos idiomas no esta documentado.
+- Licencia Apache-2.0, que permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- Es el modelo mas grande de la coleccion; para edge o CPU recomienda las variantes 2B/4B en Q8.
+- La model card no documenta sesgos especificos ni evaluaciones de robustez frente a prompts adversarios.
+- El identificador del repo en Hugging Face (`bh-llm-1-7b`) no coincide con el nombre del modelo ni con el numero de parametros (9,4 B); conviene verificar el checkpoint antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-7b
-- Modelo base: https://huggingface.co/BSC-LT/salamandra-7b
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-7b
+- Coleccion BH-LLM-Basic: https://huggingface.co/collections/BH-Language-AI/bh-llm-basic
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo de partida alternativo citado: https://huggingface.co/alphaedge-ai/Qwen3.5-2B-bos-32768
+- Variante 2B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-2b
+- Variante 4B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-4b
+- Variante 32B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-32b
+- Repositorio de entrenamiento y resultados: https://github.com/BH-Language-AI/agentmujo-training
+- Benchmark de GUI grounding (ScreenSpot-Pro): https://doi.org/10.5281/zenodo.24732632
+- Repositorio del benchmark cua: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas (gama-mandate): https://doi.org/10.5281/zenodo.24732646

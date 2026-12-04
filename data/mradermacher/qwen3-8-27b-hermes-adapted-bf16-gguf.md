@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-hermes-adapted-bf16-GGUF es la distribucion en formato GGUF del modelo prithivMLmods/Qwen3.8-27B-hermes-adapted-bf16, publicada por el usuario mradermacher, conocido por producir cuantizaciones estaticas de modelos abiertos. El modelo base es un Qwen de tercera generacion (familia Qwen3.8) de 27.320.697.856 parametros (aproximadamente 27,3 mil millones), afinado con tecnicas de RL (GRPO y async-GRPO) y LoRA sobre datasets orientados a agentes (harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments). La etiqueta "hermes" sugiere un ajuste orientado a seguir formatos conversacionales y de funcionamiento agentico.
+Qwen3.8-27B-hermes-adapted-bf16 es un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) derivado de la familia Qwen3 y adaptado por prithivMLmods mediante un proceso de ajuste orientado a agentes y a la integración con el ecosistema Hermes. La versión aquí documentada es una recuantización estática a formato GGUF realizada por mradermacher, que publica los pesos en múltiples niveles de compresión (desde Q2_K hasta Q8_0) junto con suplementos multimodales mmproj.
 
-El interes de esta publicacion reside en que ofrece el modelo en multiples niveles de cuantizacion GGUF (desde Q2_K hasta Q8_0, ademas de IQ4_XS y los complementos multimodales mmproj en Q8_0 y f16), lo que permite desplegarlo en hardware de consumo y en entornos de inferencia con llama.cpp u Ollama. El repositorio pesa 192,3 GB en total, aunque cada archivo individual ocupa entre 11,3 GB (Q2_K) y 29,1 GB (Q8_0).
+El modelo está pensado para cargas de trabajo agénticas: la model card declara entrenamiento con GRPO y async-GRPO, uso de LoRA, soporte de decodificación especulativa con MTP (multi-token prediction) y adaptadores de harness (hermes, harbor, openenv). Los datasets citados (harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor, ai-and/termgrade-environments) apuntan a un entrenamiento centrado en entornos de evaluación y ejecución de tareas.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial. El modelo esta etiquetado como compatible con text-generation-inference y con capacidades multimodales (los archivos mmproj), aunque la informacion disponible no detalla la arquitectura interna ni la longitud de contexto.
+Su relevancia actual reside en que ofrece un modelo de ~27B con licencia Apache 2.0, publicado en GGUF listo para inferencia local, y con un conjunto de características (MTP, speculative decoding, tool calling implícito en el ajuste agéntico) que lo sitúan en la franja de modelos "medianos" desplegables en hardware de consumo alto o en una única GPU profesional. La información pública disponible, sin embargo, es escasa en cuanto a benchmarks y detalles de arquitectura más allá de las etiquetas de la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Qwen3.8; transformer, segun la libreria transformers) |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3; detalles de capas y atención no disponibles) |
+| Parámetros totales | 27.320.697.856 (~27,3 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
-| Idiomas soportados | en (segun la model card) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; suplementos mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (inglés; según la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en bf16 |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base se publica en bf16 safetensors |
+| Tamaño del repo | 192,3 GB |
+| Modelo base | prithivMLmods/Qwen3.8-27B-hermes-adapted-bf16 |
+| Librería declarada | transformers |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles tecnicos sobre la arquitectura interna del modelo base en la informacion proporcionada. Por la nomenclatura (Qwen3.8, 27B) y la libreria declarada (transformers), se trata de un transformer de la familia Qwen3, pero no se confirma si emplea atencion lineal, decodificacion especulativa nativa u otras innovaciones. Las etiquetas del repositorio incluyen "mtp" y "speculative-decoding", lo que sugiere soporte de decodificacion especulativa en el ecosistema de inferencia, aunque no se especifica como se implementa.
+La model card no detalla la arquitectura interna más allá de la pertenencia a la familia Qwen3 y de las etiquetas `mtp` y `speculative-decoding`, que indican la presencia de multi-token prediction como mecanismo para acelerar la generación mediante decodificación especulativa. El modelo es un transformer denso de ~27,3 B de parámetros (no se declara variante MoE), ajustado a partir de una base Qwen3.8-27B.
 
-El ajuste del modelo base se realizo con GRPO y async-GRPO (variantes de aprendizaje por refuerzo con verificacion de recompensas) combinados con LoRA. Los datasets de entrenamiento estan orientados a agentes y a evaluacion de terminal (scale800-harbor, harness-adapters, termgrade-train-harbor y termgrade-environments), lo que indica un enfasis en tareas de ejecucion de comandos, uso de herramientas y entornos tipo harbor/openenv. No se indica el numero de tokens de entrenamiento ni la composicion exacta del corpus.
+El proceso de adaptación, según las etiquetas disponibles, combinó GRPO y async-GRPO (variantes de aprendizaje por refuerzo con preferencias) con entrenamiento LoRA sobre datasets orientados a agentes y entornos de evaluación (scale800-harbor, harness-adapters, termgrade-train-harbor, termgrade-environments). El resultado es un modelo especializado en seguir instrucciones dentro de harnesses agénticos y en ejecutar tareas de terminal/evaluación, más que un modelo conversacional genérico. No se especifican el número de tokens de entrenamiento, la composición exacta del corpus ni si hubo una fase adicional de DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat (pipeline conversational).
-- Capacidades agenticas: el ajuste sobre datasets de tipo harness y harbor apunta a uso de herramientas, ejecucion de comandos y resolucion de tareas multi-paso.
-- Soporte multimodal: los archivos mmproj (Q8_0 y f16) permiten entrada de imagenes en el ecosistema llama.cpp.
-- Decodificacion especulativa: las etiquetas mtp y speculative-decoding indican compatibilidad con tecnicas de aceleracion de inferencia.
-- Compatibilidad con text-generation-inference y con el ecosistema GGUF (llama.cpp, Ollama, etc.).
-- No se confirma soporte de tool calling estructurado ni de function calling en la informacion disponible.
-- No se confirma modo de razonamiento explicito (thinking mode) ni capacidades de audio.
+- Generación de texto conversacional en inglés.
+- Razonamiento multi-paso orientado a agentes (etiquetas `agents`, `hermes`, `harness-adapter`).
+- Ejecución de tareas en entornos tipo terminal y evaluación (datasets termgrade).
+- Soporte de decodificación especulativa mediante MTP, lo que reduce la latencia en inferencia autoregresiva.
+- Capacidades multimodales: el repo incluye ficheros mmproj (Q8_0 y f16), lo que sugiere soporte de entrada de imagen en la variante multimodal del modelo base.
+- Integración con text-generation-inference y endpoints compatibles (etiqueta `endpoints_compatible`).
+- Tool calling / function calling: no declarado explícitamente en la información disponible, aunque el ajuste agéntico lo hace plausible; no confirmado.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Agentes de automatizacion de terminal: el ajuste sobre termgrade y harness permite usar el modelo para interpretar salidas de shell, proponer comandos y corregir errores en bucles de ejecucion, aprovechando el entrenamiento especifico en entornos de terminal.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (17,1 GB) y Q4_K_S (15,9 GB) permiten ejecutar el modelo en GPUs de 24 GB (RTX 3090/4090) con llama.cpp u Ollama, algo inviable con el bf16 original.
-- Prototipado de asistentes conversacionales en ingles: el formato conversational y la licencia Apache 2.0 facilitan integrar el modelo en productos internos sin restricciones de uso comercial.
-- Evaluacion de pipelines agenticos: al estar afinado sobre harness-adapters y scale800-harbor, sirve como banco de pruebas para comparar estrategias de uso de herramientas frente a modelos base sin ajuste.
-- Tareas multimodales ligeras: con los archivos mmproj, puede procesar imagenes junto a texto en aplicaciones de descripcion o extraccion de informacion, siempre que el frontend (llama.cpp) lo soporte.
-- Inferencia de bajo coste en servidores con una sola GPU: el formato GGUF y la compatibilidad con TGI y llama.cpp permiten servir el modelo en una A100 40 GB o en una RTX 4090 con cuantizaciones Q5/Q6, reduciendo el coste frente al bf16.
+- Automatización de tareas de terminal: el ajuste sobre termgrade-environments permite usar el modelo como agente que interpreta salidas de shell, propone comandos y corrige errores en bucles de ejecución, adecuado para pipelines de operaciones.
+- Evaluación de harnesses agénticos: sirve como modelo de referencia para probar adaptadores Hermes/harbor en entornos controlados, ya que fue entrenado específicamente con esos formatos.
+- Asistente de código en local: con cuantización Q4_K_M (17,1 GB) puede ejecutarse en una RTX 4090 o similar para autocompletado y revisión de código en inglés, sin depender de API externa.
+- Prototipado de agentes con decodificación especulativa: el soporte MTP permite medir ganancias de throughput en servidores vLLM/TGI frente a decodificación estándar, útil para investigación en optimización de inferencia.
+- Despliegue en infraestructura propia con licencia Apache 2.0: equipos que necesitan un modelo de ~27B sin restricciones comerciales pueden servirlo con llama.cpp u Ollama usando los GGUF publicados.
+- Investigación en RLHF/GRPO: al estar ajustado con GRPO y async-GRPO, es un punto de partida para estudiar el efecto de estos algoritmos en tareas de agente y comparar con la base Qwen3 sin adaptar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano del archivo GGUF mas overhead de contexto):
-  - Q2_K: ~11,3 GB
-  - Q3_K_S: ~12,4 GB
-  - Q3_K_M: ~13,8 GB
-  - Q3_K_L: ~15,0 GB
-  - IQ4_XS: ~15,8 GB
-  - Q4_K_S: ~15,9 GB
-  - Q4_K_M: ~17,1 GB
-  - Q5_K_S: ~19,1 GB
-  - Q5_K_M: ~19,7 GB
-  - Q6_K: ~22,5 GB
-  - Q8_0: ~29,1 GB
-  - mmproj Q8_0: ~0,7 GB; mmproj f16: ~1,0 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q6_K y Q8_0; para Q8_0 con contexto largo conviene A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (etiqueta endpoints_compatible), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización GGUF): Q2_K ~11,3 GB; Q3_K_S ~12,4 GB; Q4_K_S ~15,9 GB; Q4_K_M ~17,1 GB; Q5_K_M ~19,7 GB; Q6_K ~22,5 GB; Q8_0 ~29,1 GB. Añadir ~0,7-1,0 GB si se usa el suplemento mmproj multimodal.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 completo (el repo base pesa 192,3 GB, por lo que bf16 requiere múltiples GPU o offload); RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para Q4_K_M.
+- ¿Cabe en GPU de consumo? Sí: Q4_K_M (17,1 GB) y Q5_K_M (19,7 GB) caben en tarjetas de 24 GB; Q8_0 (29,1 GB) requiere 32 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (etiqueta `text-generation-inference`), vLLM (formato GGUF soportado de forma parcial; para bf16 usar transformers/TGI).
+- Latencia y throughput: no disponibles; el uso de MTP y decodificación especulativa debería reducir la latencia frente a decodificación estándar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-hermes-adapted-bf16-GGUF | 27,3 B | no disponible | Apache 2.0 | GGUF | Ajuste agentico con GRPO/LoRA; multimodales via mmproj |
-| Modelo base prithivMLmods/Qwen3.8-27B-hermes-adapted-bf16 | 27,3 B | no disponible | Apache 2.0 | bf16 | Version sin cuantizar; requiere mas VRAM |
-| Cuantizaciones i1 (imatrix) del mismo modelo | 27,3 B | no disponible | Apache 2.0 | GGUF | Publicadas en mradermacher/Qwen3.8-27B-hermes-adapted-bf16-i1-GGUF; calidad superior por tamano |
+| Qwen3.8-27B-hermes-adapted-bf16 (este) | ~27,3 B | no disponible | Apache 2.0 | GGUF, bf16 | Ajuste agéntico con GRPO, MTP |
+| Qwen3-32B (referencia de familia) | ~32 B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base genérico de la misma familia |
+| Gemma 2 27B | ~27 B | 8K | Gemma license | safetensors, GGUF | Comparable en tamaño; licencia más restrictiva |
+| Mistral Small 24B | ~24 B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa europea de tamaño similar |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo para este modelo concreto; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta verificado.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones o documentos largos.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir contenido incorrecto, especialmente en tareas de terminal o ejecucion de comandos, donde un error puede tener consecuencias reales.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las obligaciones de atribucion y las condiciones de los datasets de entrenamiento.
-- Cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente el rendimiento; se recomienda Q4_K_M o superior para produccion.
-- El modelo es una cuantizacion de terceros; no hay garantia de que el proceso de cuantizacion preserve todas las capacidades del original bf16.
-- No se confirma soporte de tool calling estructurado ni de function calling nativo, lo que limita su uso en pipelines agenticos que dependan de esquemas JSON estrictos.
+- Idioma: la model card solo declara inglés (`en`); el rendimiento en castellano no está garantizado ni documentado.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen3, hereda los sesgos del corpus original, no auditados aquí.
+- Alucinación: sin benchmarks publicados, no hay evidencia sobre tasas de alucinación; en tareas agénticas el riesgo se amplifica si el modelo ejecuta comandos incorrectos.
+- Contexto: la longitud de contexto no está disponible, lo que impide planificar despliegues con ventanas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base (prithivMLmods/Qwen3.8-27B-hermes-adapted-bf16) por si impone condiciones adicionales.
+- Producción: la ausencia de benchmarks y de documentación de arquitectura hace recomendable una evaluación propia antes de desplegar en entornos críticos.
+- Multimodalidad: los ficheros mmproj están presentes, pero no se detalla qué modalidades cubren ni su calidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.8-27B-hermes-adapted-bf16-GGUF
 - Modelo base: https://huggingface.co/prithivMLmods/Qwen3.8-27B-hermes-adapted-bf16
-- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Qwen3.8-27B-hermes-adapted-bf16-i1-GGUF
-- Pagina de resumen del autor: https://hf.tst.eu/model#Qwen3.8-27B-hermes-adapted-bf16-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3.8-27B-hermes-adapted-bf16-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Qwen3.8-27B-hermes-adapted-bf16-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

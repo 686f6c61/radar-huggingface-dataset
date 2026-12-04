@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Hips1.0-0.8B-GGUF es la distribucion en formato GGUF del modelo Hips1.0-0.8B, desarrollado originalmente por Rosa-AI y cuantizado por mradermacher. Se trata de un modelo de lenguaje de tipo transformer con 752.393.024 parametros (aproximadamente 0,75 mil millones), disenado para generacion de texto conversacional. La version aqui descrita es una compilacion de cuantizaciones estaticas pensadas para su uso con llama.cpp y herramientas compatibles, lo que permite ejecutar el modelo en hardware modesto.
+Hips1.0-0.8B-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo base topansidiq/Cyclone-1.0-0.8B, publicada por mradermacher. El modelo subyacente es un transformer de aproximadamente 752 millones de parámetros (0,8B) orientado a generación de texto conversacional, etiquetado por su autor con los descriptores "rosa", "rosa-ai", "hips", "industrial", "ot", "halcom" y "hydtech", que sugieren un enfoque hacia dominios industriales y de operaciones tecnológicas. La licencia es propietaria (rosa-ai-proprietary), lo que condiciona fuertemente su uso comercial.
 
-El modelo original esta etiquetado por su autor con terminos como "industrial", "ot", "halcom" y "hydtech", lo que sugiere un enfoque hacia dominios tecnicos o industriales, aunque la model card no detalla la composicion exacta del dataset de entrenamiento. Los idiomas declarados oficialmente son ingles (en) e indonesio (id), aunque la ficha de Hugging Face solo lista "en" en el campo de idiomas.
+La relevancia de esta ficha reside en que el repositorio de mradermacher ofrece el modelo en múltiples niveles de cuantización (desde Q2_K hasta f16) listos para su uso con llama.cpp y ecosistemas compatibles, lo que permite ejecutar un modelo de 0,8B en hardware muy modesto. No obstante, la información pública disponible es escasa: la model card del cuantizador no incluye detalles sobre arquitectura interna, datos de entrenamiento, benchmarks ni longitud de contexto, por lo que muchos apartados de esta ficha se marcan como "no disponible".
 
-La relevancia de esta publicacion radica en su reducido tamano: con menos de mil millones de parametros, es adecuado para despliegues en CPU, dispositivos de borde o GPUs de consumo, y las cuantizaciones disponibles (desde Q2_K de 0,5 GB hasta f16 de 1,6 GB) facilitan su integracion en entornos con recursos limitados. No obstante, la licencia propietaria de Rosa-AI impone restricciones importantes para uso comercial.
+El modelo está etiquetado para inglés (en) en los metadatos de Hugging Face, aunque la model card del autor base declara también indonesio (id). Con 2.346 descargas y 0 likes en el momento de la consulta, se trata de un artefacto de nicho, probablemente de uso interno o experimental dentro del ecosistema "rosa-ai".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante especifica) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (decoder-only, inferido por la librería transformers y el pipeline text-generation; detalles internos no disponibles) |
+| Parámetros totales | 752.393.024 (≈0,75B) |
+| Parámetros activos | no disponible (no es MoE según los metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en, id (segun model card); campo de idiomas de HF lista solo en |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (metadatos HF); la model card base declara en e id |
 | Licencia | rosa-ai-proprietary (other) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Tamaño del repo | 7,5 GB |
+| Modelo base | topansidiq/Cyclone-1.0-0.8B |
+| Cuantizador | mradermacher |
+| Fecha de creación | 2026-11-20 |
+| Última actualización | 2026-11-30 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un transformer de aproximadamente 752 millones de parametros. No se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones. El modelo base (Rosa-AI/Hips1.0-0.8B) esta alojado en Hugging Face con pesos en safetensors, y esta version GGUF es una conversion estatica realizada por mradermacher mediante su pipeline de cuantizacion (quantize_version 2, convert_type hf).
+No se dispone de información detallada sobre la arquitectura interna del modelo base Cyclone-1.0-0.8B en la documentación proporcionada. Por la librería declarada (transformers), el pipeline (text-generation) y el tamaño (752M parámetros), se trata con alta probabilidad de un transformer decoder-only de escala pequeña, adecuado para inferencia en CPU o GPU de gama baja. No se especifican número de capas, dimensión oculta, cabezas de atención ni tipo de positional encoding.
 
-No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. Las etiquetas del modelo ("industrial", "ot", "halcom", "hydtech") apuntan a un posible enfasis en dominios tecnicos, pero no se aporta documentacion que lo confirme.
+Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o matemáticas), ni sobre si se aplicaron fases de RLHF, DPO o SFT. La model card del cuantizador es puramente operativa: indica el modelo base, los tipos de cuantización generados y notas sobre el uso de GGUF, sin información sobre el proceso de entrenamiento. Los tags "industrial", "ot" (probablemente operational technology), "halcom" y "hydtech" sugieren un ajuste orientado a dominios técnicos industriales, pero no se aporta evidencia documental al respecto.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag "conversational").
-- Soporte de conversaciones multi-turno en formato chat, segun la etiqueta "conversational".
-- Capacidades multilingues limitadas a ingles e indonesio segun la model card.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de vision, audio ni modo "thinking".
-- No se documentan capacidades especificas de codigo o matematicas.
+- Generación de texto conversacional (pipeline text-generation, tag "conversational").
+- Soporte multilingüe limitado: inglés declarado en metadatos; indonesio mencionado en la model card base.
+- Ejecución en formato GGUF compatible con llama.cpp y derivados (Ollama, LM Studio, etc.).
+- No hay evidencia documentada de soporte de tool calling o function calling.
+- No hay evidencia documentada de capacidades de agente o razonamiento multi-paso.
+- No hay evidencia documentada de visión, audio ni modo "thinking" (etiquetas think).
+- No hay evidencia documentada de capacidades específicas de código o matemáticas.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en dispositivos de borde: con cuantizaciones de 0,5-0,7 GB, el modelo puede ejecutarse en Raspberry Pi, moviles o portatiles sin GPU dedicada para tareas de chat basico en ingles o indonesio.
-- Prototipado rapido de aplicaciones de chat: al ser compatible con llama.cpp y Ollama, permite iterar sobre prompts y flujos conversacionales sin infraestructura costosa.
-- Clasificacion y etiquetado de texto en ingles: su tamano reducido permite procesar grandes volumenes de documentos en CPU con latencia aceptable para tareas de moderacion o categorizacion simple.
-- Generacion de respuestas en entornos con restricciones de privacidad: al poder ejecutarse localmente, evita enviar datos a APIs externas, util en sectores regulados.
-- Educacion y demos: adecuado para ensenar conceptos de LLM y cuantizacion en cursos o talleres, dado su bajo coste de ejecucion.
-- Filtrado y preprocesado en pipelines de datos: puede usarse como modelo auxiliar para resumir, reformatear o limpiar texto antes de pasarlo a un modelo mayor.
-- Experimentacion con cuantizaciones: la amplia gama de variantes (Q2_K a f16) permite estudiar el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
+- Prototipado rápido en local: al ser un modelo de 0,75B en GGUF, permite validar pipelines de generación de texto en un portátil sin GPU dedicada, usando la cuantización Q4_K_M (≈0,6 GB).
+- Asistentes conversacionales de dominio cerrado: dado el etiquetado industrial (ot, halcom, hydtech), puede emplearse como base para respuestas guiadas en entornos de operaciones tecnológicas, siempre que se valide su calidad con datos propios.
+- Clasificación y etiquetado de texto por lotes: su reducido coste de inferencia permite procesar grandes volúmenes de documentos en CPU para tareas de extracción o resumen simple.
+- Componente de generación en sistemas embebidos o edge: el tamaño de las cuantizaciones Q2_K/Q3_K (≈0,5 GB) hace viable su despliegue en dispositivos con recursos limitados.
+- Experimentación académica con cuantizaciones: útil para estudiar el impacto de Q2_K frente a Q8_0 en un modelo pequeño, comparando perplejidad y calidad de salida.
+- Filtrado previo en pipelines RAG: puede actuar como primer generador de borradores o reformulador de consultas antes de invocar un modelo mayor, reduciendo coste y latencia.
+- Chat de soporte interno con contexto corto: para preguntas frecuentes y guiones cerrados, donde la ventana de contexto reducida no sea un obstáculo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB (Q2_K) a 1,6 GB (f16), mas overhead de contexto y KV cache.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060 o superiores para f16 con contexto amplio.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Cabe en CPU: si, con llama.cpp; el modelo completo en Q4_K_M ocupa unos 0,6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Tambien puede usarse el modelo base con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre ≈0,5 GB (Q2_K/Q3_K_S) y ≈1,6 GB (f16), incluyendo overhead de contexto.
+- GPU recomendadas: cualquier GPU con ≥2 GB de VRAM; RTX 3050, RTX 4060, A100 o H100 funcionan sobradamente, aunque están infrautilizadas para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con memoria compartida.
+- CPU: viable en exclusiva con llama.cpp; el modelo de 0,75B en Q4_K_M ocupa ≈0,6 GB en RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían el modelo base en safetensors.
+- Latencia y throughput: no disponibles; dependerán del hardware y la cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Hips1.0-0.8B-GGUF | 752 M | no disponible | rosa-ai-proprietary | GGUF | Enfoque industrial, en/id |
-| Qwen2.5-0.5B | 494 M | 32 K | Apache 2.0 | safetensors, GGUF | Multilingue amplio, muy extendido |
-| Llama 3.2 1B | 1,24 B | 128 K | Llama 3.2 Community | safetensors, GGUF | Multilingue, ecosistema amplio |
-| Gemma 2 2B | 2,6 B | 8 K | Gemma Terms | safetensors, GGUF | Mayor calidad, licencia restrictiva |
+| Hips1.0-0.8B-GGUF (este) | 752M | no disponible | rosa-ai-proprietary | GGUF | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.2 1B Instruct | 1,24B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de datos de rendimiento comparativo para Hips1.0-0.8B.
+La comparativa se ofrece como referencia de categoría; no se dispone de datos de rendimiento del modelo Hips1.0 que permitan una comparación cuantitativa. Los tres alternativos citados cuentan con benchmarks públicos y licencias permisivas, a diferencia de la licencia propietaria de este modelo.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria (rosa-ai-proprietary): el uso comercial requiere verificar los terminos con Rosa-AI; no es una licencia de codigo abierto.
-- Idiomas limitados: solo ingles e indonesio documentados; no hay soporte declarado de castellano.
-- Riesgo de alucinacion: como todo LLM de este tamano, la fiabilidad factual es limitada y no se han publicado evaluaciones.
-- Ausencia de benchmarks: no hay datos publicados que permitan estimar su calidad frente a alternativas.
-- Contexto desconocido: se desconoce la longitud maxima de contexto, lo que dificulta planificar su uso en tareas de contexto largo.
-- Documentacion escasa: la model card no detalla datos de entrenamiento, sesgos ni evaluaciones de seguridad.
-- Tamano reducido: capacidades de razonamiento, codigo y matematicas previsiblemente limitadas frente a modelos de mayor escala.
-- Cuantizaciones bajas (Q2_K, Q3_K) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- Licencia propietaria (rosa-ai-proprietary): restringe el uso comercial y la redistribución; es imprescindible revisar los términos completos antes de cualquier despliegue en producción.
+- Información técnica muy escasa: no se documentan contexto, datos de entrenamiento ni benchmarks, lo que impide evaluar su calidad de forma rigurosa.
+- Riesgo elevado de alucinación: los modelos de menos de 1B parámetros tienden a generar contenido plausible pero incorrecto, especialmente en dominios técnicos.
+- Ventana de contexto desconocida: no se puede garantizar el manejo de conversaciones largas ni de documentos extensos.
+- Cobertura lingüística limitada: inglés como idioma principal; el castellano no está declarado y su rendimiento sería previsiblemente bajo.
+- Sesgos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de género, raza o dominio; se recomienda auditoría previa.
+- Cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad; para uso serio, emplear Q4_K_M o superior.
+- No hay evidencia de soporte de tool calling ni de comportamiento agéntico; no debe asumirse en integraciones que lo requieran.
+- El repositorio tiene 0 likes y fecha de creación muy reciente; no hay señales de adopción comunitaria ni de mantenimiento continuado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Hips1.0-0.8B-GGUF
-- Modelo base: https://huggingface.co/Rosa-AI/Hips1.0-0.8B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Hips1.0-0.8B-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Hips1.0-0.8B-GGUF
+- Modelo base: https://huggingface.co/topansidiq/Cyclone-1.0-0.8B
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Hips1.0-0.8B-GGUF
+- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

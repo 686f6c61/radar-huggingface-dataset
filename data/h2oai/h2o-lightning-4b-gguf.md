@@ -2,119 +2,104 @@
 
 ## Resumen
 
-H2O Lightning 4B GGUF es la distribucion cuantizada en formato GGUF del modelo H2O-Lightning-4B, desarrollado por H2O.ai. Se trata de un modelo de decision multimodal (image-text-to-text) disenado especificamente para emitir decisiones tipadas con probabilidades asociadas, no para generacion de texto libre. El modelo responde con opciones nombradas (`choice`), valores booleanos (`noul`), niveles ordenados (`score`) y cajas delimitadoras en imagenes (`box`).
+H2O Lightning 4B es un modelo de decisión multimodal desarrollado por H2O.ai, disenado especificamente para responder consultas con decisiones tipadas y calibradas en lugar de generacion de texto libre. El modelo devuelve probabilidades sobre opciones nombradas (`choice`), verdadero/falso (`noul`), niveles ordenados (`score`) y cajas delimitadoras en imagenes (`box`), lo que lo hace adecuado para sistemas que necesitan decisiones estructuradas y confianza cuantificable.
 
-La relevancia del modelo radica en su enfoque: en lugar de producir texto generativo, devuelve decisiones estructuradas y calibradas, lo que lo hace adecuado para sistemas de automatizacion donde se requiere una respuesta categorica con un grado de confianza cuantificado. Segun la model card, el modelo base BF16 lidera el ranking compuesto de ImageJevBench v0.3.0 entre modelos open-weight de su clase (#1 de 46) y ocupa la segunda posicion en las categorias de Intelligence y Capability.
+La version GGUF aqui descrita es una conversion del modelo base H2O-Lightning-4B v2.0 (revision `47a1d726`) para su uso con llama.cpp. Al estar construida sobre llama.cpp, la lectura es unidireccional (causal) y no devuelve estados ocultos, por lo que la lectura bidireccional y la cabeza de calibracion del modelo original no estan disponibles en estos ficheros. Las probabilidades se obtienen mediante temperaturas por tipo de decision ajustadas sobre lecturas causales del fichero BF16.
 
-El repositorio GGUF ofrece seis niveles de cuantizacion, desde BF16 (8,42 GB) hasta IQ3_XXS (1,90 GB), con una degradacion de calidad medida y acotada: el archivo Q8_0 reproduce el 99,6% de las respuestas del BF16 y obtiene una puntuacion en el Decision Index estadisticamente indistinguible de la referencia. Esto permite desplegar el modelo en hardware de consumo con perdida minima de fidelidad en las decisiones.
+Con 4.205.751.296 parametros totales y licencia Apache 2.0, el modelo se posiciona como una alternativa ligera y abierta para tareas de decision estructurada, con resultados destacados en los benchmarks JevBench e ImageJevBench segun la propia model card. Su relevancia actual radica en ofrecer decisiones calibradas y tipadas en un modelo de 4B ejecutable localmente mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5` en la model card; transformer multimodal image-text-to-text) |
-| Parametros totales | 4.205.751.296 (4,2 mil millones) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5 segun tags; lectura causal en llama.cpp |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q5_K_M, Q4_K_M, mixed-IQ3_XXS, IQ3_XXS |
+| Tipos de cuantizacion | BF16, Q8_0 (recomendado), y otras variantes GGUF no detalladas en la informacion disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria llama-cpp); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio GGUF no detalla la arquitectura interna ni el proceso de entrenamiento, remitiendo a la pagina del modelo base (h2oai/h2o-lightning-4b). La etiqueta `qwen3_5` sugiere una base derivada de la familia Qwen, y la pipeline `image-text-to-text` confirma que se trata de un modelo multimodal que procesa imagenes y texto. El dato de parametros totales (4,2 mil millones) procede de los safetensors del modelo base.
+El modelo base es un transformer multimodal de tipo image-text-to-text, etiquetado con `qwen3_5` en los tags, lo que sugiere una base derivada de la familia Qwen3.5. La innovacion principal no reside en la arquitectura generativa sino en la capa de decision: el modelo responde con decisiones tipadas (`choice`, `noul`, `score`, `box`) acompanadas de probabilidades calibradas. En el modelo original existe una lectura bidireccional y una cabeza de calibracion que no estan disponibles en la version GGUF, ya que llama.cpp solo realiza lectura causal y no expone estados ocultos.
 
-La innovacion principal documentada es el mecanismo de decisiones tipadas: el modelo emite respuestas estructuradas con probabilidades en lugar de texto libre. Los cuatro tipos de decision son `choice` (seleccion entre opciones nombradas), `noul` (verdadero/falso), `score` (niveles ordenados) y `box` (caja delimitadora sobre imagen). Para peticiones con imagenes, la model card indica que se usa una temperatura de 1.0 configurada en los metadatos de los archivos nativos. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+Para compensar esa limitacion, los ficheros GGUF incorporan temperaturas por tipo de decision ajustadas sobre lecturas causales del BF16: 0.76 para 2 opciones, 0.91 para 3 a 5 opciones, 1.05 para 6 o mas opciones, 0.97 para yes/no y score, y 0.93 para peticiones con imagenes. La ruta `stock-` (shim) usa ajustes equivalentes recalculados excluyendo la muestra de comparacion de 2.000 filas de la puerta de evaluacion: 0.76 / 0.94 / 0.83 / 0.97 / 1.05 para 2 / 3 / 4 / 5 / 6 o mas opciones, y 0.97 / 0.82 / 0.82 / 0.97 / 1.15 para imagenes, ajustadas sobre lecturas a 1.600 tokens por imagen. La temperatura nunca cambia cual es la opcion mas probable. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset.
 
 ## Capacidades
 
-- Toma de decisiones tipadas con probabilidades calibradas: `choice`, `noul`, `score` y `box`.
-- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto.
-- Localizacion espacial mediante cajas delimitadoras (`box`) en imagenes, evaluada en la pista Box de ImageJevBench.
-- Razonamiento orientado a decision (categoria Intelligence en ImageJevBench).
-- Capacidad de computo (categoria Capability en ImageJevBench), incluyendo la pista de computer-use.
-- Calibracion de probabilidades como capacidad central (etiquetas `calibration` y `typed-decisions`).
-- Compatibilidad con endpoints (`endpoints_compatible`) y uso conversacional.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible de forma explicita; la pista computer-use sugiere uso en entornos de agente.
-- Capacidades multilingues: no disponible.
+- Decisiones tipadas con probabilidades: opciones nombradas (`choice`), verdadero/falso (`noul`), niveles ordenados (`score`) y cajas delimitadoras en imagenes (`box`).
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Calibracion de probabilidades por tipo de decision mediante temperaturas ajustadas.
+- Razonamiento de decision multiopcion con distinto numero de alternativas (de 2 a 6 o mas).
+- Respuesta a preguntas de si/no con probabilidad asociada.
+- Localizacion de objetos en imagenes mediante cajas delimitadoras.
+- Integracion con llama.cpp y endpoints compatibles.
+- Soporte conversacional segun los tags del repositorio.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificacion con confianza cuantificada: usar el tipo `choice` para asignar una categoria entre opciones nombradas y obtener la probabilidad asociada, util en triaje de tickets o enrutado de peticiones donde se necesita umbral de confianza para escalar a revision humana.
-- Verificacion binaria automatizada: emplear `noul` para validar si una imagen o texto cumple una condicion (por ejemplo, si un documento contiene un campo requerido), con probabilidad de verdadero/falso para decidir la accion.
-- Puntuacion ordenada en control de calidad: usar `score` para asignar niveles ordenados (por ejemplo, severidad de un defecto visual o calidad de una imagen) y agregar los resultados en pipelines de inspeccion.
-- Deteccion y localizacion de objetos en imagenes: el tipo `box` devuelve coordenadas de caja delimitadora, adecuado para tareas de recorte, resaltado o anotacion asistida sobre capturas e imagenes.
-- Automatizacion de computer-use: la pista computer-use de ImageJevBench indica su uso para decidir acciones sobre interfaces graficas a partir de capturas de pantalla, integrable en agentes de automatizacion de escritorio.
-- Despliegue en hardware de consumo: con los archivos Q4_K_M (2,71 GB) o IQ3_XXS (1,90 GB) el modelo cabe en GPUs de gama media y mantiene mas del 96% de concordancia con BF16, lo que permite prototipado local de sistemas de decision sin infraestructura dedicada.
-- Servicio de decision de baja latencia: el tamano de 4,2 mil millones de parametros y las cuantizaciones de 2-4 GB permiten servir el modelo con llama.cpp en CPU o GPU modesta para decisiones en linea.
+- Clasificacion con confianza en pipelines de produccion: el modelo devuelve probabilidades sobre opciones nombradas, lo que permite fijar umbrales y derivar casos ambiguos a revision humana en lugar de aceptar una respuesta de texto libre.
+- Moderacion y filtrado de contenido: la formulacion `noul` (verdadero/falso) con probabilidad calibrada encaja en decisiones binarias donde se necesita una puntuacion de confianza, no una explicacion.
+- Puntuacion ordinal en encuestas o evaluaciones: la salida `score` con niveles ordenados permite asignar puntuaciones calibradas a respuestas o items, util para anotacion automatica a escala.
+- Deteccion y localizacion de objetos en imagenes: la salida `box` responde con cajas delimitadoras, adecuada para tareas de inspeccion visual o computer-use donde se necesita localizar un elemento concreto.
+- Enrutamiento de decisiones en agentes: al devolver opciones tipadas con probabilidad, el modelo puede actuar como componente de decision dentro de un agente mayor, eligiendo entre acciones o herramientas sin generar texto libre.
+- Despliegue local en hardware modesto: con cuantizacion Q8_0 (4,48 GB) el modelo cabe en GPU de consumo y puede ejecutarse con llama.cpp u Ollama para decisiones de baja latencia en el borde o en estaciones de trabajo.
+- Evaluacion comparativa de modelos de decision: sus resultados en JevBench e ImageJevBench permiten usarlo como referencia abierta al comparar sistemas de decision propietarios.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base BF16 en ImageJevBench v0.3.0 y JevBench (segun la model card). No se proporcionan valores numericos absolutos para las categorias Composite, Intelligence y Capability, solo posiciones y comparaciones.
+Resultados publicados en la model card para el modelo base (no para los ficheros GGUF, salvo donde se indica). Las cifras de posicion son las declaradas por el autor.
 
-| Benchmark | Posicion | Comparacion |
-|---|---|---|
-| ImageJevBench v0.3.0, Composite (open-weight) | #1 de 46 (#2 de 55 incluyendo API) | Por delante de Drex Max (44,65), Jev 1.13.0 + images (26,43), Clef-Flash (20,41), Liquid d1-3B (4,10) |
-| ImageJevBench v0.3.0, Intelligence (open-weight) | #2 de 46 (#6 de 55) | Por delante de Clef (47,40) y Liquid d1-3B (16,31) |
-| ImageJevBench v0.3.0, Capability (open-weight) | #2 de 46 (#6 de 55) | Por delante de Clef (58,08) y Liquid d1-3B (47,78) |
-| JevBench (2026-10-28), Composite (open-weight) | #2 de 170 (#12 de 201) | Por delante de d1 (Liquid AI, 72,82), Microsoft-Decision-1 (69,08), OpenAI Decisions (62,37), pplx-decider-flash (54,01) |
-| ImageJevBench Box track (PREVIEW) | #1 de 4 (#1 de 5) | Por delante de Jev 1.14.0 (75,71) |
-| ImageJevBench computer-use track, Composite | #1 de 46 (#3 de 55) | Por delante de Liquid d1-3B (66,22) y Clef-Flash (55,29) |
+| Benchmark | Resultado / posicion |
+|---|---|
+| ImageJevBench v0.3.0, Composite (open-weight Jev-class) | #1 de 46 (ahead de Drex Max 44,65; Jev 1.13.0 + images 26,43; Clef-Flash 20,41; Liquid d1-3B 4,10) |
+| ImageJevBench v0.3.0, Intelligence (open-weight) | #2 de 46 |
+| ImageJevBench v0.3.0, Capability (open-weight) | #2 de 46 |
+| JevBench board 2026-10-28, Composite (open-weight) | #2 de 170 (ahead de d1 72,82; Microsoft-Decision-1 69,08; OpenAI Decisions 62,37; pplx-decider-flash 54,01) |
+| ImageJevBench Box track (preview), Box Capability | #1 de 4 (ahead de Jev 1.14.0, 75,71) |
+| ImageJevBench computer-use track, Composite | #1 de 46 |
 
-Calidad por cuantizacion (Decision Index y concordancia con BF16):
-
-| Precision | Tamano | Concordancia con BF16 | Decision Index vs BF16 (IC 95%) | Aciertos / 231 |
-|---|---:|---:|---:|---:|
-| BF16 | 8,42 GB | referencia | referencia (59,98) | 201 |
-| Q8_0 (recomendado) | 4,48 GB | 99,6% | -0,36 (-0,94 a +0,11), dentro del ruido | 202 |
-| Q5_K_M | 3,07 GB | 99,1% | -0,12 (-1,43 a +0,97), dentro del ruido | 205 |
-| Q4_K_M | 2,71 GB | 98,5% | -0,86 (-2,34 a +0,48), dentro del ruido | 201 |
-| mixed-IQ3_XXS | 2,16 GB | 96,9% | +0,34 (-1,55 a +2,02), dentro del ruido | 199 |
-| IQ3_XXS | 1,90 GB | 96,4% | -0,44 (-2,71 a +1,39), dentro del ruido | 201 |
+Para los ficheros GGUF, la model card ofrece una comparacion de fidelidad frente al BF16 (Decision Index y aciertos sobre 231 items), pero los valores completos de la tabla no estan disponibles en la informacion proporcionada; solo se conoce la referencia BF16 (58,97 en muestra nativa; 61,77 en modo launcher; 202/231 correctos) y que Q8_0 mantiene el 99,9% de respuestas identicas al BF16 en llama-server nativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,4 GB en BF16, 4,5 GB en Q8_0, 3,1 GB en Q5_K_M, 2,7 GB en Q4_K_M y 1,9-2,2 GB en las variantes IQ3.
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con al menos 3-9 GB de VRAM libre segun cuantizacion es suficiente.
-- Cabe en GPU de consumo: si, en todas las cuantizaciones; Q4_K_M e IQ3_XXS caben en GPUs de 4 GB o superiores, y BF16 requiere unos 9-10 GB.
-- Opciones de despliegue: llama.cpp (libreria del repositorio), con soporte de etiquetas `-hf` para descarga directa de cada precision; compatible con endpoints.
-- Advertencia de hardware: en GPU NVIDIA Blackwell (compute capability 12.0, como RTX 50 series y RTX PRO 6000) con llama.cpp compilado con CUDA toolkit 13.2.0 o 13.2.1, los archivos IQ3_XXS y mixed-IQ3_XXS producen respuestas casi aleatorias (67 y 81 aciertos de 231 frente a 201 y 199 con CUDA 12.9). Es un fallo del compilador documentado en el issue #28581 de llama.cpp; afecta tambien, segun reportes, a 10.x (B200, GB200, GB300). Los otros cuatro archivos funcionan con normalidad.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 8,42 GB para BF16 y 4,48 GB para Q8_0 (recomendado), segun los tamanos de fichero indicados en la model card.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, una GPU con 8-12 GB de VRAM es suficiente para Q8_0.
+- Cabe en GPU de consumo: si, con cuantizacion Q8_0 en tarjetas de 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante).
+- Opciones de despliegue: llama.cpp (`llama-server`), llama-cpp con soporte `-hf`, y cualquier runtime compatible con GGUF; endpoints compatibles segun tags.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa segun los datos de benchmark de la model card (puntuaciones Composite en JevBench e ImageJevBench):
-
-| Modelo | Desarrollador | Parametros | Contexto | Licencia | Posicion en benchmarks |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| H2O Lightning 4B | H2O.ai | 4,2 B | no disponible | Apache 2.0 | #1 Composite ImageJevBench (open-weight); #2 JevBench |
-| Drex Max | Nace AI | no disponible | no disponible | no disponible | 44,65 en ImageJevBench Composite |
-| Jev 1.13.0 + images | TypeSafe | no disponible | no disponible | no disponible | 26,43 en ImageJevBench Composite |
-| Clef-Flash | Cloudflare | no disponible | no disponible | no disponible | 20,41 en ImageJevBench Composite |
-| Liquid d1-3B | Liquid AI | 3 B (por el nombre) | no disponible | no disponible | 4,10 en ImageJevBench Composite; 72,82 en JevBench |
-| Microsoft-Decision-1 | Microsoft | no disponible | no disponible | no disponible | 69,08 en JevBench |
-| OpenAI Decisions | OpenAI | no disponible | no disponible | propietario (API) | 62,37 en JevBench |
-| pplx-decider-flash | Perplexity | no disponible | no disponible | propietario (API) | 54,01 en JevBench |
+| H2O Lightning 4B (GGUF) | 4,21 B | no disponible | Decision tipada multimodal | Apache 2.0 | Hugging Face, llama.cpp |
+| Liquid d1-3B | no disponible | no disponible | Decision (Jev-class) | no disponible | Referenciado en benchmarks |
+| Microsoft-Decision-1 | no disponible | no disponible | Decision | no disponible | Referenciado en benchmarks |
+| Jev 1.13.0 / 1.14.0 (TypeSafe) | no disponible | no disponible | Decision | no disponible | Referenciado en benchmarks |
+
+Los modelos comparables aparecen unicamente como referencias en los benchmarks de la model card; no se dispone de sus especificaciones tecnicas detalladas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisiones tipadas: no esta disenado para generacion de texto libre ni para tareas generativas generales; su uso fuera del esquema `choice`/`noul`/`score`/`box` puede dar resultados pobres.
-- Idiomas soportados no documentados: no hay informacion sobre cobertura multilingue, por lo que el rendimiento fuera del ingles es incierto.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento con entradas largas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; aqui se manifiesta como decisiones con alta confianza pero incorrectas. La calibracion debe validarse en el dominio de despliegue antes de usar las probabilidades como umbrales automaticos.
-- Sesgos: no documentados en la informacion disponible; al no detallarse el dataset de entrenamiento, no es posible evaluar sesgos de dominio, demograficos o culturales.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no obstante, el modelo base y los pesos derivados deben conservar el aviso de licencia.
-- Fallo conocido en GPU Blackwell con CUDA 13.2.0/13.2.1 para los archivos IQ3_XXS y mixed-IQ3_XXS: evitar esas combinaciones en produccion o compilar con CUDA 12.9.
-- Temperatura fijada a 1.0 para peticiones con imagenes: alterar este valor puede desviar el comportamiento calibrado del modelo.
-- Los benchmarks citados corresponden al modelo BF16, no a cada archivo GGUF; la tabla de cuantizaciones ofrece la degradacion medida por archivo.
+- La version GGUF pierde la lectura bidireccional y la cabeza de calibracion del modelo original; las probabilidades dependen de temperaturas ajustadas sobre lecturas causales, no del mecanismo nativo.
+- Las temperaturas del shim (`stock-`) se recalcularon excluyendo la muestra de comparacion de 2.000 filas; las cifras de comparacion de la model card no miden esas temperaturas.
+- Los resultados de los benchmarks corresponden al modelo base servido como describe su pagina, no a estos ficheros GGUF; para los GGUF solo se ofrece la tabla de fidelidad frente al BF16.
+- La temperatura ajustada no altera el orden de probabilidad, pero puede afectar a la calibracion absoluta en dominios distintos al pool de calibracion.
+- No hay informacion sobre sesgos conocidos, idiomas soportados ni riesgo de alucinacion especifico; al ser un modelo de decision tipada, el riesgo principal es una calibracion incorrecta fuera de distribucion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base y de los componentes derivados.
+- Para produccion, validar la calibracion con datos propios antes de fijar umbrales de decision.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/h2oai/h2o-lightning-4b-gguf
-- Modelo base en Hugging Face: https://huggingface.co/h2oai/h2o-lightning-4b
-- Detalles de ImageJevBench en la model card: https://huggingface.co/h2oai/h2o-lightning-4b#imagejevbench
-- Detalles de JevBench en la model card: https://huggingface.co/h2oai/h2o-lightning-4b#leading-on-benchmarks
-- Pista Box de ImageJevBench: https://huggingface.co/h2oai/h2o-lightning-4b#for-benchmark-maintainers-imagejevbench-box-track
-- Issue de llama.cpp sobre el fallo en Blackwell: https://github.com/ggml-org/llama.cpp/issues/28581
+- Repositorio GGUF: https://huggingface.co/h2oai/h2o-lightning-4b-gguf
+- Modelo base: https://huggingface.co/h2oai/h2o-lightning-4b
+- Detalles de ImageJevBench: https://huggingface.co/h2oai/h2o-lightning-4b#imagejevbench
+- Detalles de JevBench: https://huggingface.co/h2oai/h2o-lightning-4b#leading-on-benchmarks
+- Detalles de la Box track: https://huggingface.co/h2oai/h2o-lightning-4b#for-benchmark-maintainers-imagejevbench-box-track
+- Referencias de imagen y pregunta Box: https://huggingface.co/h2oai/h2o-lightning-4b#image-references-and-the-box-question

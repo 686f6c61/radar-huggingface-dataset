@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "2048lr/Qwen3-1.7B-WXR-GGUF",
+  "slug": "2048lr-qwen3-1-7b-wxr-gguf",
+  "author": "2048lr",
+  "url": "https://huggingface.co/2048lr/Qwen3-1.7B-WXR-GGUF",
+  "created_at": "2026-12-04T08:29:34.000Z",
+  "updated_at": "2026-12-04T09:05:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "role-play",
+    "chat",
+    "sft",
+    "q4_0",
+    "zh",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 5556194848,
+  "storage_human": "5.6 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

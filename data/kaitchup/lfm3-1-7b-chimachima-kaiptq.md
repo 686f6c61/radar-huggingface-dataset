@@ -2,89 +2,114 @@
 
 ## Resumen
 
-LFM3-1.7B-chimachima-kaiPTQ es una cuantización en formato GGUF del modelo base LiquidAI/LFM3-1.7B, publicada por el usuario kaitchup bajo el marco de trabajo kaiPTQ (mixed-precision quantization). El modelo base pertenece a la familia LFM3 de Liquid AI, una arquitectura de tipo transformer con mecanismos de atención lineal diseñada para inferencia eficiente en entornos con recursos limitados. Esta versión concreta aplica una estrategia de cuantización de precisión mixta etiquetada como "chimachima", combinando técnicas de QTIP y YAQA para reducir el peso del modelo manteniendo la calidad de salida.
+LFM3-1.7B-chimachima-kaiPTQ es una coleccion de cinco checkpoints experimentales cuantizados del modelo LiquidAI/LFM3-1.7B, publicados por el usuario kaitchup (The Kaitchup). No se trata de un modelo nuevo entrenado desde cero, sino de un trabajo de compresion post-entrenamiento (PTQ, post-training quantization) que reduce el modelo original de aproximadamente 1,7 mil millones de parametros a ficheros de entre 493 MB y 1,49 GB, manteniendo en lo posible la fidelidad respecto al modelo en BF16.
 
-El interés de esta ficha radica en que ofrece una alternativa de despliegue ligero del LFM3-1.7B, orientada a ejecución local y en CPU/GPU de gama media mediante llama.cpp y herramientas compatibles con GGUF. El repositorio tiene acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es lfm1.0, la licencia propia de Liquid AI para su familia LFM.
+La relevancia de esta publicacion esta en la tecnica: los checkpoints usan el contenedor GGUF pero no son GGUF convencionales. Incorporan matrices en formatos ITQ y QTIP que llama.cpp y otros runtimes GGUF estandar no pueden cargar; solo el checkpoint de 1,5 GB emplea exclusivamente formatos GGML. Para ejecutarlos hace falta el motor propio kaiLLM del autor. Es, por tanto, material de investigacion sobre cuantizacion de precision mixta, no un artefacto listo para produccion con herramientas convencionales.
 
-Cabe señalar que el número de parámetros reportado en los safetensors del repositorio (653.284.309) no coincide con el tamaño nominal de 1.7B del modelo base, lo que sugiere que el recuento corresponde a una representación parcial o a los tensores cuantizados empaquetados, no al total de parámetros del modelo original. Esta discrepancia debe tenerse en cuenta al planificar el despliegue.
+El modelo base, LFM3-1.7B de Liquid AI, es un modelo conversacional de generacion de texto con modo de razonamiento (etiquetas think). Esta ficha describe la version cuantizada, cuyas metricas de calidad se miden como tasa de aceptacion esperada (EAR) frente al BF16, no como benchmarks absolutos de capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención lineal (familia LFM3 de Liquid AI); detalles exactos no disponibles |
-| Parametros totales | 653.284.309 según safetensors del repo (el modelo base nominal es de 1.7B; discrepancia no aclarada) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con precisión mixta (mixed-precision), técnicas QTIP y YAQA según tags del repo |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (acceso restringido, gated) |
-| Formato de pesos | GGUF (safetensors presentes en el repo) |
+| Arquitectura | Transformer (modelo base LFM3 de Liquid AI; detalles internos no disponibles) |
+| Parametros totales | 955.474.250 (segun safetensors del repo); el modelo base se denomina 1.7B |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Precision mixta PTQ con matrices ITQ y QTIP; el checkpoint de 1,5 GB usa solo formatos GGML |
+| Idiomas soportados | no disponible (el set de evaluacion incluye texto web en 8 idiomas) |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | GGUF (contenedor), con matrices ITQ/QTIP no compatibles con llama.cpp |
+| Tamano de ficheros | 0,49 GB / 0,74 GB / 0,97 GB / 1,24 GB / 1,49 GB (GB decimales) |
+| Motor de inferencia | kaiLLM (0.1.0rc6 o superior para los checkpoints de 750 MB y 1 GB v2.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/LFM3-1.7B pertenece a la tercera generación de la familia LFM (Liquid Foundation Models) de Liquid AI. Según la información disponible, se trata de una arquitectura transformer con mecanismos de atención lineal, orientada a reducir el coste computacional de la inferencia frente a la atención cuadrática estándar. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo no se entrena: se cuantiza. El autor parte de LiquidAI/LFM3-1.7B en BF16 y aplica un esquema de precision mixta por capa, asignando a cada matriz un formato de almacenamiento distinto (ITQ, QTIP o GGML segun el checkpoint). Las 133 vectores de normalizacion, convolucion y RoPE se mantienen en F32, igual que en los GGUF oficiales. Los mapas de calor publicados en la model card detallan el formato de cada matriz.
 
-Esta versión concreta no es un reentrenamiento, sino una cuantización post-entrenamiento (PTQ) realizada con el pipeline kaiPTQ de kaitchup. La estrategia de precisión mixta "chimachima" combina asignaciones de bits distintas por capa o por tensor, apoyándose en las técnicas QTIP (quantization with trellis-coded quantization) y YAQA (yet another quantization approach) mencionadas en los tags. El resultado se empaqueta en GGUF para su uso con llama.cpp y runtimes compatibles. No se han publicado detalles sobre la calibración, el tamaño efectivo de bits por peso ni las métricas de degradación introducidas por la cuantización.
+La calibracion es el punto metodologico interesante: las versiones v2.0 de 500 MB, 750 MB y 1 GB se calibraron sobre las propias trazas de razonamiento de LFM3, no solo sobre texto web. Segun el autor, esto eleva el EAR@10 en el conjunto reservado de 87,1% a 90,4% (750 MB) y de 93,4% a 94,4% (1 GB), y reduce la divergencia KL respecto a BF16 un 43% y un 30% respectivamente. El coste es que estos checkpoints "piensan" mas tiempo y dejan mas preguntas sin respuesta dentro del limite de tokens.
+
+La evaluacion se hizo con el motor de kaiLLM sobre una RTX 3060, comparando contra los 100 tokens mas probables del GGUF BF16 oficial de Liquid AI, sobre 184 secuencias reservadas (433k tokens) en 11 dominios con ponderacion equitativa.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es text-generation y el tag "conversational" indica uso orientado a diálogo.
-- Inferencia local: el formato GGUF permite ejecución en CPU y GPU de consumo mediante llama.cpp y derivados.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere integración con infraestructura de despliegue tipo Hugging Face Endpoints o servidores compatibles con la API de inferencia.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está informado).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Razonamiento multi-paso y agentes: no disponible en la información proporcionada.
-- Visión o audio: no disponible; el modelo base es de texto según los tags.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Modo de razonamiento con etiquetas think, activable en la generacion.
+- Razonamiento sobre problemas tipo MMLU-Pro, MATH-500, HumanEval e IFEval (usados en la evaluacion del autor).
+- Generacion de codigo (HumanEval figura entre los conjuntos de evaluacion).
+- Seguimiento de instrucciones (IFEval).
+- Procesamiento de texto multilingue: el conjunto de evaluacion incluye texto web en 8 idiomas, aunque no se especifica la lista ni el nivel de competencia.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el pipeline declarado es solo texto.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo sin GPU dedicada: al estar en GGUF, puede ejecutarse con llama.cpp en CPU con cuantización de precisión mixta, lo que permite prototipar asistentes conversacionales en portátiles convencionales.
-- Prototipado rápido de chatbots: el tamaño reducido (repo de 4,9 GB) y el pipeline de text-generation lo hacen adecuado para iterar sobre prompts y flujos conversacionales antes de migrar a un modelo mayor.
-- Inferencia en el borde (edge): su huella de memoria moderada permite integrarlo en dispositivos con recursos limitados donde un modelo de 7B o superior no cabría, siempre que se valide la calidad tras la cuantización.
-- Evaluación comparativa de técnicas de cuantización: investigadores interesados en kaiPTQ, QTIP y YAQA pueden usar este repo como referencia para medir la degradación de calidad frente al modelo base LiquidAI/LFM3-1.7B.
-- Servicio de generación de texto de bajo coste: con "endpoints_compatible", puede desplegarse tras una API compatible con la inferencia de Hugging Face para tareas de generación simple con baja concurrencia.
-- Filtrado y clasificación de texto ligera: tareas de etiquetado, resumen corto o reescritura donde la latencia y el coste importan más que la calidad máxima, aprovechando el tamaño reducido del modelo.
-- Base para fine-tuning ligero: al ser un GGUF derivado de un modelo abierto con licencia lfm1.0, puede servir como punto de partida para adaptaciones posteriores, sujeto a las condiciones de la licencia.
+- Investigacion en cuantizacion: reproducir y comparar el esquema de precision mixta ITQ/QTIP frente a GGUF convencional, usando los cinco tamanos como curva de compromiso tamano-calidad.
+- Despliegue en hardware muy limitado: el checkpoint de 500 MB (493 MB) permite ejecutar un modelo de ~1,7B en equipos con poca memoria, aceptando una tasa de aceptacion frente a BF16 del 83,2% (EAR@10).
+- Evaluacion de calibracion con trazas de razonamiento: el caso de las v2.0 sirve para estudiar como la calibracion sobre cadenas de pensamiento afecta al comportamiento del modelo cuantizado (piensa mas, responde menos dentro de un limite fijo).
+- Pruebas de robustez de runtimes: util para verificar el comportamiento de kaiLLM frente a llama.cpp, ya que los ficheros ITQ/QTIP no cargan en runtimes GGUF estandar.
+- Prototipado de asistentes conversacionales en local: con temperatura 1.0, top-p 0.95 y top-k 20 y razonamiento activado, segun recomienda el autor, para experimentar con dialogos multi-turno sin depender de la nube.
+- Benchmarking interno de infraestructura: el checkpoint de 1,5 GB, al usar solo formatos GGML, permite comparar la ruta estandar frente a la ruta kaiLLM con el mismo modelo base.
+- Docencia y divulgacion: los mapas de precision por capa y las curvas EAR@10/EAR@100 son material didactico directo sobre cuantizacion post-entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados son de fidelidad frente a BF16 (EAR, Expected Acceptance Rate), no de capacidad absoluta. Conjunto reservado de 184 secuencias (433k tokens) en 11 dominios.
+
+| Checkpoint | Tamano (GB) | EAR@10 (%) |
+|---|---:|---:|
+| chimachima 500 MB v2.0 | 0,4935 | 83,22 |
+| chimachima 750 MB v2.0 | 0,7382 | 90,36 |
+| chimachima 1 GB v2.0 | 0,9693 | 94,39 |
+| chimachima 1.25 GB | 1,2429 | 95,37 |
+| chimachima 1.5 GB | 1,4932 | 97,64 |
+| 500 MB anterior (17 nov) | 0,4935 | 80,26 |
+| 500 MB primera version | 0,4937 | 77,28 |
+| 750 MB anterior (17 nov) | 0,7382 | 87,08 |
+| 750 MB primera version | 0,7383 | 87,41 |
+| 1 GB primera version | 0,9710 | 93,40 |
+
+Prueba complementaria en 60 preguntas de GPQA Diamond con limite de 8.192 tokens (porcentaje de preguntas sin respuesta): 750 MB v2.0, 38% (version anterior 43%); 1 GB v2.0, 45% (version anterior 45%); BF16, 52%. El propio autor advierte que 60 preguntas son insuficientes para separar estos ficheros.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks de capacidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el tamaño del repo es de 4,9 GB, por lo que la inferencia en GPU requerirá al menos ese orden de memoria, dependiendo de la variante GGUF concreta y del contexto.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs de consumo con 8 GB o más de VRAM, aunque no se confirma.
-- GPU de consumo: probablemente sí en tarjetas con 8 GB o más (RTX 3060, RTX 4060, RTX 4070), sujeto a validación.
-- Opciones de despliegue: llama.cpp y runtimes compatibles con GGUF; el tag "endpoints_compatible" sugiere también servidores de inferencia tipo Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre ~0,5 GB y ~1,5 GB solo para los pesos, mas overhead de KV cache y activaciones; el total depende del contexto configurado (no disponible).
+- GPU recomendadas: no se especifican; el autor valido los checkpoints en una RTX 3060.
+- Cabe en GPU de consumo: si, en todas las tarjetas con al menos 2-3 GB de VRAM libre, dado el tamano de los ficheros.
+- Despliegue: exclusivamente con kaiLLM (instalacion desde la rama main del repositorio; los checkpoints de 750 MB y 1 GB v2.0 requieren 0.1.0rc6 o superior). No compatible con llama.cpp, Ollama, vLLM ni TGI para los ficheros con ITQ/QTIP; el checkpoint de 1,5 GB usa solo formatos GGML, pero la model card no confirma compatibilidad con llama.cpp.
+- Latencia y throughput: no disponibles. El autor menciona que las v2.0 "piensan mas tiempo" que las versiones anteriores, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-chimachima-kaiPTQ | 1.7B nominal (653M según safetensors del repo) | no disponible | GGUF | lfm1.0 (gated) | Acceso restringido |
-| LiquidAI/LFM3-1.7B (base) | 1.7B | no disponible | safetensors | lfm1.0 | Público en Hugging Face |
-| Alternativas de ~1-2B en GGUF | no disponible | no disponible | GGUF | variable | variable |
+| LFM3-1.7B-chimachima-kaiPTQ (1,5 GB) | 955M (safetensors) | no disponible | EAR@10 97,64% vs BF16 | lfm1.0 | HF, solo kaiLLM |
+| LFM3-1.7B-chimachima-kaiPTQ (500 MB) | 955M | no disponible | EAR@10 83,22% vs BF16 | lfm1.0 | HF, solo kaiLLM |
+| LiquidAI/LFM3-1.7B (BF16) | ~1,7B (denominacion) | no disponible | referencia | lfm1.0 | HF, runtimes estandar |
+| Otros GGUF del mismo modelo base | no disponible | no disponible | no disponible | lfm1.0 | HF, llama.cpp |
 
-No se dispone de datos de rendimiento comparativo entre esta cuantización y el modelo base ni con otras alternativas de la misma categoría.
+La comparativa con alternativas de otros fabricantes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia lfm1.0: es una licencia propia de Liquid AI con posibles restricciones para uso comercial; debe revisarse antes de cualquier despliegue en producción.
-- Degradación por cuantización: al ser una cuantización de precisión mixta, puede presentar pérdida de calidad frente al modelo base; no se han publicado métricas que cuantifiquen esa degradación.
-- Discrepancia de parámetros: el recuento de safetensors (653M) no coincide con el tamaño nominal de 1.7B, lo que introduce incertidumbre sobre la configuración exacta empaquetada.
-- Idiomas no documentados: no se especifica qué lenguas soporta, por lo que el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño; no se han publicado evaluaciones de fidelidad.
-- Sesgos: no se dispone de información sobre sesgos conocidos ni sobre el proceso de alineación del modelo base.
-- Sin benchmarks: la ausencia de resultados publicados impide validar su rendimiento frente a alternativas antes de adoptarlo.
-- Contexto desconocido: se desconoce la longitud máxima de contexto, lo que limita la planificación de casos de uso con documentos largos.
+- Compatibilidad restringida: los ficheros con matrices ITQ y QTIP no cargan en llama.cpp ni en otros runtimes GGUF; dependen de kaiLLM, un motor joven (version 0.1.0rc6) mantenido por el propio autor.
+- Caracter experimental: el autor los describe explicitamente como "five experimental kaiPTQ checkpoints" y pide probarlos antes de fiarse de sus numeros.
+- Mayor tasa de no respuesta: las v2.0 calibradas con trazas de razonamiento piensan mas y dejan mas preguntas sin contestar dentro de un limite fijo de tokens (38% y 45% en GPQA Diamond frente al 52% de BF16, en una muestra de solo 60 preguntas).
+- Perdida de fidelidad medible: incluso el mejor checkpoint queda en 97,64% de EAR@10 frente a BF16; el de 500 MB baja al 83,22%, con degradacion esperable en tareas sensibles.
+- Evaluacion limitada: los resultados de capacidad se apoyan en conjuntos usados para calibracion o en muestras pequenas; no hay benchmarks estandar publicados.
+- Idiomas: no se declara lista de idiomas soportados ni nivel de competencia.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base.
+- Licencia lfm1.0: conviene revisar el fichero LICENSE antes de cualquier uso comercial, ya que la model card no detalla las restricciones.
+- Fechas de publicacion: el repositorio figura creado el 13 de noviembre de 2026 y actualizado el 25 de noviembre de 2026.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kaitchup/LFM3-1.7B-chimachima-kaiPTQ
+- Modelo en Hugging Face: https://huggingface.co/kaitchup/LFM3-1.7B-chimachima-kaiPTQ
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Página de Liquid AI (familia LFM): no disponible en la información proporcionada
-- Paper o blog de kaiPTQ: no disponible en la información proporcionada
-- Repositorio de llama.cpp: no disponible en la información proporcionada
+- Motor kaiLLM: https://github.com/the-kaitchup/kaiLLM
+- Newsletter del autor: https://kaitchup.substack.com/subscribe
+- Apoyo al autor: https://buymeacoffee.com/kaitchup
+- Papers citados en los tags (arXiv): 2605.00649, 2604.18556, 2505.22988, 2406.11235 (titulos no disponibles en la informacion proporcionada)

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "osman-yahya/mustachio-app",
+  "slug": "osman-yahya-mustachio-app",
+  "author": "osman-yahya",
+  "url": "https://huggingface.co/osman-yahya/mustachio-app",
+  "created_at": "2026-12-04T08:20:14.000Z",
+  "updated_at": "2026-12-04T08:20:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "litert-lm",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "litert-lm",
+    "litert",
+    "gemma",
+    "tool-calling",
+    "on-device",
+    "tr",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:finetune:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2371600320,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "osman-yahya/mustachio-e2b · Hugging Face",
+      "url": "https://huggingface.co/osman-yahya/mustachio-e2b",
+      "snippet": "Text-only Gemma 4 E2B fine-tuned (LoRA) to call the 15 tools of the feast app in Gemma 4's native tool-call format. It handles …Read more"
+    },
+    {
+      "title": "osman-yahya (OSMAN YAHYA AKINCI) – Models - Hugging Face",
+      "url": "https://huggingface.co/osman-yahya/models",
+      "snippet": "osman-yahya's models1 Sort: Recently updated osman-yahya/mustachio-e2b Updated1 day ago• 10"
+    },
+    {
+      "title": "Mustachio (@mustachio.ai) • Instagram photos and videos",
+      "url": "https://www.instagram.com/mustachio.ai/",
+      "snippet": "0 Followers, 5 Following, 5 Posts - Mustachio (@mustachio.ai) on Instagram: \"I explain extremely obvious things with extreme …Read more"
+    },
+    {
+      "title": "GitHub - ActiveCampaign/mustachio: Lightweight, powerful, flavorful ...",
+      "url": "https://github.com/activecampaign/mustachio",
+      "snippet": "We think the model inference feature is compelling, because it allows for error detection, and faster debugging iterations when …Read more"
+    }
+  ]
+}

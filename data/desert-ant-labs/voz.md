@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Voz es un sistema de reconocimiento automático del habla (ASR) desarrollado por Desert Ant Labs, diseñado para ejecutarse íntegramente en el dispositivo (*on-device*) sin enviar audio a servidores externos. El modelo transcribe voz en 25 idiomas europeos y proporciona marcas de tiempo a nivel de palabra con una resolución de 80 ms, lo que lo hace adecuado para tareas de subtitulado, indexación y análisis de audio en tiempo real. Su propuesta diferencial es el rendimiento: en plataformas Apple, ejecutándose sobre el Neural Engine mediante Core ML, procesa 10 minutos de audio en aproximadamente un segundo.
+Voz es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Desert Ant Labs, disenado para transcripcion en dispositivo con marcas de tiempo a nivel de palabra en 25 idiomas. Su propuesta principal es la privacidad y la eficiencia: el audio nunca abandona el dispositivo del usuario, y en plataformas Apple se ejecuta integramente en el Neural Engine, transcribiendo 10 minutos de audio en aproximadamente un segundo. El modelo se distribuye en formatos LiteRT, TFLite y ONNX, con soporte para Core ML en Apple y ONNX Runtime en el resto de plataformas.
 
-El modelo se distribuye en múltiples formatos de despliegue —LiteRT/TFLite para Android, Core ML para iOS/macOS/tvOS/visionOS, ONNX Runtime con DirectML para Windows y WebAssembly con ONNX Runtime para navegador y Node—, lo que permite integrarlo en prácticamente cualquier plataforma con un SDK unificado disponible en Swift, Kotlin y JavaScript. El repositorio en Hugging Face ocupa 4,4 GB e incluye los pesos en versión v0.5.0.
+La relevancia actual de Voz reside en su enfoque "on-device first": cubre iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node, con SDKs en Swift, Kotlin y JavaScript. Esto lo posiciona como una alternativa practica a servicios de transcripcion en la nube para aplicaciones que requieren privacidad, baja latencia o funcionamiento sin conectividad. El repositorio ocupa 4,4 GB y la version de pesos publicada es la v0.5.0.
 
-La relevancia actual de Voz radica en su enfoque de privacidad por diseño: al no requerir conectividad ni transferencia de datos, encaja en escenarios regulados (sanidad, legal, educación) donde el cumplimiento del RGPD y las políticas de retención de datos son críticos. Su licencia *source-available* personalizada, no obstante, impone condiciones que deben revisarse antes de un uso comercial.
+No se dispone de informacion publica sobre el numero de parametros, la arquitectura interna detallada ni los datos de entrenamiento en la model card proporcionada, por lo que esos datos se indican como no disponibles a lo largo de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR con encoder y decoder; se ejecuta vía Core ML, LiteRT y ONNX Runtime) |
+| Arquitectura | no disponible (pipeline ASR con encoder y decoder; ejecucion via Core ML, LiteRT y ONNX Runtime) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (procesa audio en fragmentos; lectura por partes en JavaScript) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (procesa audio por fragmentos; lectura en streaming de archivos largos) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en LiteRT/TFLite y ONNX) |
 | Idiomas soportados | 25: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk |
 | Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | Core ML, LiteRT/TFLite, ONNX, WebAssembly |
+| Formato de pesos | LiteRT, TFLite, ONNX, Core ML |
 | Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
 | Resolucion de timestamps | 80 ms a nivel de palabra |
+| Version de pesos | v0.5.0 |
 | Tamano del repositorio | 4,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (número de capas, dimensión de embeddings, tipo de encoder/decoder ni estrategia de atención). Lo que sí se documenta es la canalización de despliegue: el modelo se compila a Core ML para su ejecución en el Neural Engine de Apple, a LiteRT/TFLite para Android (con aceleración XNNPACK en CPU o GPU si se incluye la librería aceleradora), a ONNX Runtime con DirectML para Windows y a WebAssembly sobre ONNX Runtime para navegador y Node. En navegador, el encoder se ejecuta en WebGPU y, cuando el navegador soporta WebNN (como Chromium en Mac), el decoder se ejecuta en el Neural Engine.
+La model card no detalla la arquitectura interna del modelo (tipo de encoder/decoder, numero de capas, dimensiones ocultas ni mecanismo de atencion). Lo que si se describe es el pipeline de despliegue: en plataformas Apple el modelo se ejecuta en el Neural Engine mediante Core ML; en Android a traves de LiteRT con XNNPACK en CPU o GPU cuando se incluye la libreria aceleradora; en Windows mediante ONNX Runtime y DirectML sobre GPU; y en navegador y Node mediante ONNX Runtime, con WebAssembly y WebGPU para el encoder, y WebNN para el decoder cuando el navegador lo soporta.
 
-No se han publicado en la información proporcionada datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se especifica la innovación arquitectónica concreta más allá de la optimización para inferencia en dispositivo. La SDK soporta un mecanismo de vocabulario personalizado (*vocabulary*) que sesga la decodificación hacia nombres propios y jerga específica sin añadir palabras no pronunciadas, lo que sugiere un componente de rescoring o biasing léxico en el pipeline de decodificación.
+El modelo produce transcripciones con marcas de tiempo a nivel de palabra con resolucion de 80 ms, y admite un mecanismo de vocabulario personalizado que sesga la ortografia de nombres y terminos tecnicos sin anadir palabras que no se hayan pronunciado. No se proporcionan datos sobre volumen de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste supervisado.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 25 idiomas europeos, con salida de texto plano y marcas de tiempo a nivel de palabra (resolución de 80 ms).
-- Generación de timestamps por palabra, adecuados para subtitulado, alineación forzada y búsqueda dentro de audio.
-- Procesamiento por fragmentos en JavaScript: una grabación de cinco horas consume la misma memoria que una de cinco minutos.
-- Vocabulario personalizado para sesgar la transcripción hacia nombres propios, marcas o jerga (disponible en Swift y Kotlin; no en JavaScript).
-- Ejecución en modo *live* mediante `LiveConfiguration`, con el mismo vocabulario personalizado.
-- Soporte multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- Aceleración por hardware: Neural Engine (Apple), GPU vía DirectML (Windows), WebGPU y WebNN (navegador), XNNPACK/GPU (Android).
-- No incluye detección automática de idioma; el autor recomienda usar el modelo complementario Ear para identificar el idioma antes de transcribir.
-- No se documentan capacidades de visión, audio generation, tool calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en ASR.
+- Transcripcion de voz a texto en 25 idiomas europeos, con marcas de tiempo a nivel de palabra (resolucion de 80 ms).
+- Ejecucion completamente en dispositivo, sin envio de audio a servidores externos.
+- Soporte de vocabulario personalizado para nombres propios y jerga, con sesgo de ortografia sin insercion de palabras no pronunciadas (no disponible en JavaScript).
+- Procesamiento en streaming de archivos largos: la lectura por fragmentos permite transcribir grabaciones de cinco horas con el mismo consumo de memoria que una de cinco minutos.
+- Aceleracion por hardware: Neural Engine en Apple, XNNPACK/GPU en Android, DirectML en Windows, WebGPU y WebNN en navegador.
+- API unificada en Swift, Kotlin y JavaScript, con SDKs que gestionan la descarga y el almacenamiento del modelo en el dispositivo.
+- No incluye deteccion automatica de idioma; el autor recomienda usar su modelo Ear para identificar el idioma antes de transcribir.
 
 ## Casos de uso
 
-- **Subtitulado automático de vídeo**: el modelo genera timestamps por palabra con resolución de 80 ms, lo que permite construir ficheros SRT/VTT con alineación precisa. Al ejecutarse en dispositivo, el material audiovisual no sale del equipo del editor.
-- **Transcripción de reuniones confidenciales**: en entornos legales, sanitarios o de recursos humanos, Voz procesa el audio localmente sin transferencia a la nube. El vocabulario personalizado permite incluir nombres de participantes y términos técnicos de la organización.
-- **Dictado y notas de voz en aplicaciones móviles**: integrable vía SDK de Swift (iOS/macOS) o Kotlin (Android), con descarga anticipada del modelo durante el onboarding para evitar esperas en la primera transcripción.
-- **Indexación y búsqueda de archivos de audio**: los timestamps por palabra permiten construir índices de búsqueda sobre grabaciones largas (podcasts, archivos de reuniones, entrevistas) y saltar al instante exacto donde se pronuncia un término.
-- **Accesibilidad en tiempo real**: subtitulado en directo de conversaciones o clases mediante el modo *live* del SDK, con latencia reducida en plataformas Apple gracias al Neural Engine.
-- **Procesamiento por lotes en servidor sin GPU dedicada**: en Node con `onnxruntime-node`, el modelo transcribe en CPU con la misma API y timestamps, útil para pipelines de ingestión de audio en backend.
-- **Aplicaciones web de transcripción sin backend**: en navegador, el modelo corre sobre WebAssembly con WebGPU/WebNN, de modo que una herramienta de transcripción puede funcionar íntegramente en el cliente sin servidor de inferencia.
-- **Cumplimiento normativo y privacidad**: organizaciones sujetas al RGPD o a políticas internas de retención de datos pueden desplegar transcripción sin que el audio abandone el dispositivo del usuario final.
+- Transcripcion de reuniones en aplicaciones moviles: el modelo procesa audio multi-turno con marcas de tiempo por palabra, lo que permite generar actas con atribucion temporal y mantener el audio en el dispositivo por motivos de privacidad.
+- Subtitulado de video en el navegador: mediante WebGPU y WebAssembly, la transcripcion se ejecuta en el cliente con marcas de tiempo de 80 ms, adecuadas para generar subtitulos sincronizados sin subir el video a un servidor.
+- Notas de voz en macOS e iOS: la ejecucion en el Neural Engine permite transcribir 10 minutos de audio en aproximadamente un segundo, lo que hace viable la transcripcion instantanea al dictar.
+- Aplicaciones de accesibilidad: transcripcion en tiempo real de conversaciones o contenido audiovisual en Android, Linux y Windows, con soporte de vocabulario personalizado para nombres de personas.
+- Procesamiento por lotes en servidores Node: la version JavaScript con ONNX Runtime en CPU permite transcribir archivos en backend sin dependencias nativas, util para pipelines de ingestion de audio.
+- Herramientas de periodismo y entrevistas: el procesamiento por fragmentos permite transcribir grabaciones de varias horas con memoria constante, y el vocabulario personalizado mejora la precision de nombres y terminos especificos del tema.
+- Integracion en apps de videollamadas o grabacion: el SDK de Kotlin y Swift permite descargar el modelo durante el onboarding y reutilizar la instancia del reconocedor para evitar latencias de carga.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Velocidad de transcripción (Apple Neural Engine) | 10 minutos de audio en ~1 segundo | Core ML, Neural Engine |
-| Velocidad en Chromium (M5) | 125x tiempo real | WebAssembly + WebGPU/WebNN |
-| Velocidad en Chromium (M1) | 38x tiempo real | WebAssembly + WebGPU/WebNN |
-| Velocidad en Safari | 35x tiempo real | WebAssembly |
-| Word error rate (navegador) | Equivalente a la build de Core ML | Según el autor |
-| Tiempo de carga inicial (Apple) | 10-30 s tras la descarga | Preparación de Core ML para Neural Engine |
-| Tiempo de carga posterior (Apple) | 0,2 s | Modelo ya preparado |
+| Metrica | Valor |
+|---|---|
+| Velocidad en Apple Neural Engine | 10 minutos de audio en aproximadamente 1 segundo |
+| Factor de tiempo real (Chromium, M5) | 125x |
+| Factor de tiempo real (Chromium, M1) | 38x |
+| Factor de tiempo real (Safari) | 35x |
+| Tiempo de carga inicial tras descarga (Apple) | 10-30 s (preparacion Core ML para Neural Engine) |
+| Tiempo de carga posterior (Apple) | 0,2 s |
+| Word error rate | Coincide con la build de Core ML en la version de navegador (sin cifra publicada) |
 
-No se han publicado resultados de benchmarks estándar (WER por idioma, MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son los factores de tiempo real citados por el autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: no disponible. El repositorio ocupa 4,4 GB, pero no se especifica el consumo en memoria de inferencia ni el tamaño de los pesos por plataforma.
-- **GPU recomendadas**: no se listan modelos concretos. En Apple se usa el Neural Engine (A-series y M-series); en Windows, GPU compatible con DirectML; en navegador, WebGPU (y WebNN en Chromium sobre Mac).
-- **Consumer GPU**: el modelo está diseñado para ejecutarse en dispositivos de consumo (iPhone, iPad, Mac, Android), pero no se detallan los modelos mínimos compatibles.
-- **Opciones de despliegue**: SDK propio de Desert Ant Labs para Swift, Kotlin y JavaScript; Core ML en Apple; LiteRT/TFLite en Android; ONNX Runtime con DirectML en Windows; ONNX Runtime Web (WebAssembly) en navegador; `onnxruntime-node` en Node.
-- **Latencia y throughput**: en Apple, 10 minutos de audio en ~1 segundo (Neural Engine). En navegador, 125x tiempo real en M5, 38x en M1 y 35x en Safari. En Android, el autor advierte que los factores de tiempo real son muy inferiores a los del Neural Engine.
-- **Almacenamiento**: 4,4 GB de repositorio; el SDK descarga el modelo en el primer uso y lo conserva en el dispositivo.
+- VRAM y memoria: no se especifican requisitos minimos de memoria; el repositorio de pesos ocupa 4,4 GB, aunque el SDK descarga solo lo necesario para cada plataforma.
+- Apple: ejecucion en Neural Engine (iPhone, iPad, Mac, Apple TV, Vision Pro); no requiere GPU dedicada.
+- Android: LiteRT con XNNPACK en CPU o GPU si se incluye la libreria aceleradora; el autor advierte factores de tiempo real muy inferiores a los del Neural Engine.
+- Windows: ONNX Runtime con DirectML sobre GPU.
+- Navegador: WebGPU para el encoder y WebNN para el decoder cuando esta disponible (por ejemplo, Chromium en Mac); en su defecto, ejecucion en WebAssembly.
+- Node: ONNX Runtime en CPU; requiere instalar `onnxruntime-node` manualmente.
+- Despliegue: SDKs oficiales de Desert Ant Labs (Swift, Kotlin, JavaScript); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 125x tiempo real en M5 con Chromium, 38x en M1, 35x en Safari; en Android el rendimiento es considerablemente menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Timestamps por palabra | Ejecución on-device | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Voz (Desert Ant Labs) | ASR especializado | 25 | Sí (80 ms) | Sí (Core ML, LiteRT, ONNX, WASM) | Source-available |
-| Whisper (OpenAI) | ASR transformer | ~99 | Sí (a nivel de segmento/palabra con herramientas externas) | Parcial (whisper.cpp, ONNX) | MIT |
-| Parakeet (NVIDIA) | ASR CTC/conformer | Principalmente inglés | Sí | Parcial (TensorRT, ONNX) | No disponible en la información |
-| Moonshine (Useful Sensors) | ASR | Inglés | No documentado | Sí | MIT |
+| Voz (Desert Ant Labs) | no disponible | no disponible | 25 | source-available | On-device (Core ML, LiteRT, ONNX) |
+| Whisper (OpenAI) | 39M-1,55B | 30 s por ventana | ~99 | MIT | On-device y servidor (varias implementaciones) |
+| Parakeet (NVIDIA) | ~0,6B | no disponible | principalemente ingles | CC-BY-4.0 | GPU NVIDIA |
+| Moonshine (Useful Sensors) | 27M-61M | variable | ingles | MIT | On-device |
 
-No se dispone de datos de benchmarks comparativos directos (WER por idioma) en la información proporcionada, por lo que la comparación se limita a características estructurales. Whisper ofrece mayor cobertura de idiomas pero requiere adaptadores para ejecución on-device eficiente; Voz está optimizado específicamente para inferencia local con timestamps por palabra nativos.
+La comparativa se basa en caracteristicas generales de modelos ASR conocidos; no se dispone de datos de rendimiento comparativo publicados para Voz en la informacion proporcionada. Voz destaca por su cobertura de 25 idiomas con marcas de tiempo por palabra y su despliegue multi-plataforma, mientras que Whisper ofrece una licencia permisiva (MIT) y mayor numero de idiomas, y Parakeet y Moonshine estan mas orientados a ingles y a hardware especifico.
 
 ## Limitaciones y advertencias
 
-- **Sin detección automática de idioma**: el modelo no identifica el idioma del audio; es necesario conocerlo de antemano o usar un modelo auxiliar (Ear, del mismo autor). Si el idioma no está entre los 25 soportados, la transcripción fallará o será incorrecta.
-- **Licencia restrictiva**: la licencia `desert-ant-labs-source-available` no es open source. Es imprescindible revisar los términos en https://license.desertant.com/ antes de cualquier uso comercial, redistribución o integración en productos.
-- **Riesgo de alucinación**: no se documenta explícitamente, pero los sistemas ASR pueden generar texto plausible en segmentos con ruido, silencios o audio ininteligible. El autor afirma que el vocabulario personalizado "nunca añade palabras que no se pronunciaron", pero no se aportan métricas de tasa de inserción.
-- **Cobertura limitada a 25 idiomas europeos**: no incluye árabe, chino, japonés, coreano, hindi ni lenguas africanas, lo que restringe su uso en mercados globales.
-- **Rendimiento dependiente de plataforma**: en Android los factores de tiempo real son "muy inferiores" a los del Neural Engine, según el propio autor. En Windows depende de DirectML y en navegador de WebGPU/WebNN, cuya disponibilidad varía según el navegador y el hardware.
-- **Carga inicial lenta en Apple**: la primera carga tras la descarga tarda 10-30 s mientras Core ML prepara el modelo para el Neural Engine; debe gestionarse durante el onboarding.
-- **Vocabulario personalizado no disponible en JavaScript**: la funcionalidad de sesgo léxico no está implementada en la versión web.
-- **Sesgos**: no se documentan sesgos conocidos por idioma, acento o género en la información disponible. Al estar entrenado presumiblemente con datos europeos, puede tener peor rendimiento en acentos no estándar o variedades dialectales.
-- **Sin datos de entrenamiento públicos**: no se especifica la composición del dataset, lo que dificulta evaluar sesgos y riesgos de contaminación.
+- La licencia es source-available (desert-ant-labs-source-available), no open source; es necesario revisar los terminos en https://license.desertant.com/ antes de uso comercial.
+- No incluye deteccion automatica de idioma; es necesario identificar el idioma previamente con otro modelo (Ear) o conocerlo de antemano.
+- El rendimiento en Android es notablemente inferior al de Apple Neural Engine, segun advierte el propio autor.
+- La carga inicial en Apple tras la descarga tarda entre 10 y 30 segundos mientras Core ML prepara el modelo; conviene hacerla durante el onboarding.
+- El vocabulario personalizado no esta disponible en JavaScript, y listas genericas o demasiado largas pueden empeorar las transcripciones.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni datos de entrenamiento, lo que limita la evaluacion de riesgos.
+- El modelo esta orientado a 25 idiomas europeos; no cubre otras familias linguisticas.
+- No se publican cifras de word error rate por idioma, solo la afirmacion de que la version de navegador iguala a la de Core ML.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/voz
-- Licencia: https://license.desertant.com/
-- Repositorio del SDK (desert-ant-core): https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación del modelo (fuente de la model card): https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/voz.md
-- Documentación de Ear (detección de idioma): https://desertant.com/docs/ear/
 - Pesos v0.5.0: https://huggingface.co/desert-ant-labs/voz/tree/v0.5.0
+- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Licencia: https://license.desertant.com/
+- Documentacion de Ear (deteccion de idioma): https://desertant.com/docs/ear/
 - Paquete npm: https://www.npmjs.com/package/@desert-ant-labs/voz
-- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript

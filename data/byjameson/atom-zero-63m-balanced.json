@@ -5,7 +5,7 @@
   "author": "byjameson",
   "url": "https://huggingface.co/byjameson/atom-zero-63m-balanced",
   "created_at": "2026-11-26T10:56:37.000Z",
-  "updated_at": "2026-12-02T16:00:54.000Z",
+  "updated_at": "2026-12-03T21:02:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

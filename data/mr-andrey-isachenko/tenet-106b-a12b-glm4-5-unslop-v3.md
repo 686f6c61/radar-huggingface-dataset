@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Tenet-106B-A12B-GLM4.5-Unslop-v3 es un ajuste fino del modelo `zai-org/GLM-4.5-Air`, desarrollado por el autor independiente mr-andrey-isachenko bajo el paraguas del proyecto Tenet. El modelo parte de la arquitectura GLM-4.5-Air (un transformer con mezcla de expertos) y aplica una intervención quirúrgica sobre los mecanismos de rechazo del modelo base, seguida de un pase de optimización de preferencias orientado a eliminar patrones estilísticos no deseados. Se distribuye como un checkpoint en FP8 (E4M3) listo para despliegue en vLLM y proveedores compatibles con OpenRouter.
+Tenet-106B-A12B-GLM4.5-Unslop-v3 es un ajuste fino (fine-tune) del modelo MoE `zai-org/GLM-4.5-Air` desarrollado por el laboratorio independiente de una sola persona mr-andrey-isachenko. El modelo aplica una técnica propietaria denominada Lancet, consistente en una cirugía de subespacio bi-proyectada que preserva la norma para eliminar la dirección de rechazo tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), seguida de un pase de GRPO con compuertas de recompensa orientado a penalizar patrones de texto redundante ("slop"). El resultado se exporta como checkpoint FP8 (E4M3) listo para proveedores.
 
-El problema que aborda es doble: por un lado, los rechazos falsos positivos del modelo base ante peticiones benignas (por ejemplo, análisis de logs o generación de SQL); por otro, la deriva estilística que el autor denomina «slop» (prosa ampulosa, preámbulos moralizantes, vocabulario recargado). La propuesta técnica es el motor Lancet, que realiza una cirugía de subespacio con preservación de norma en las proyecciones de entrada y salida, en lugar de la ablación ingenua de la dirección de rechazo.
+Arquitectónicamente hereda el diseño de GLM-4.5-Air: un transformer con mezcla de expertos (MoE) de 110.468.824.832 parámetros totales y aproximadamente 12B activos por token, con capacidades agénticas, tool calling y decodificación especulativa mediante MTP (multi-token prediction). El modelo se distribuye bajo licencia Apache 2.0 y sin código personalizado ni `trust_remote_code`, lo que permite desplegarlo directamente en vLLM, OpenRouter, llama.cpp/Ollama y MLX.
 
-El modelo tiene 110.468.824.832 parámetros totales según los safetensors del repositorio, con 12B activos según la nomenclatura A12B del nombre, y se publica bajo licencia Apache 2.0. El repositorio ocupa 221 GB e incluye telemetría Strata y exportaciones GGUF. Es relevante para quienes necesitan un modelo de gran tamaño con tool calling fiable y sin rechazos espurios en entornos de agentes y código.
+Su relevancia actual radica en que ofrece una variante "abliterated" (sin censura) del GLM-4.5-Air manteniendo, según el autor, la capacidad de razonamiento y de generación de código del modelo base, además de una escalera completa de cuantizaciones GGUF protegidas con CKA para despliegue en hardware de consumo. Es un modelo orientado a inglés, chino y ruso, con 2.050 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (GLM-4.5-Air), etiqueta `glm4_moe` |
+| Arquitectura | Transformer MoE (glm4_moe), fine-tune de zai-org/GLM-4.5-Air |
 | Parametros totales | 110.468.824.832 |
-| Parametros activos | 12B (según nomenclatura A12B del nombre; no confirmado en la model card) |
-| Longitud de contexto | 32.768 tokens (según el ejemplo de despliegue con `--max-model-len 32768`; no se especifica el máximo nativo) |
-| Tipos de cuantizacion | FP8 (E4M3) como formato principal; GGUF disponible según tags; el README menciona «llama.cpp CKA-Quant» |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8 E4M3), GGUF, MLX (según la model card) |
+| Parametros activos | aproximadamente 12B (denominacion A12B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (E4M3) nativo; GGUF: IQ2_XS, IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, zh, ru |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (FP8), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura GLM-4.5-Air, un transformer con mezcla de expertos identificado con la etiqueta `glm4_moe`. Sobre esa base, el autor aplica el motor Lancet, descrito como una cirugía de subespacio con preservación de norma y proyección bidireccional: la dirección de rechazo se identifica tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), se elimina en ambas direcciones y se restaura exactamente la norma residual para mantener las magnitudes de activación y las distribuciones de tokens posteriores dentro de la variedad original. El autor afirma que el 96,4 % de los expertos quedan intactos tras la intervención.
+El modelo parte de GLM-4.5-Air, un transformer con mezcla de expertos de 106B parámetros totales y 12B activos. Sobre esa base se aplica el motor Lancet, que realiza una cirugía de subespacio que preserva la norma de forma bi-proyectada: identifica la dirección de rechazo en las proyecciones de entrada y salida, elimina el componente en ambas direcciones y restaura exactamente la norma residual para mantener las magnitudes de activación y las distribuciones de tokens posteriores en la variedad original del modelo. Según el autor, esto evita la degradación típica de la abliteración ingenua.
 
-Tras la cirugía se ejecuta un pase de GRPO («gated unslop GRPO») con recompensas que penalizan patrones de slop únicamente en las regiones donde la cirugía debilitó los circuitos de rechazo, con el objetivo de reforzar el razonamiento y la capacidad de código del modelo base en lugar de dañarlos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles del proceso de RLHF o DPO original del modelo base. El modelo se exporta como checkpoint FP8 (E4M3) sin código personalizado, sin `trust_remote_code` y sin `auto_map`, lo que facilita su integración directa en vLLM, OpenRouter, GGUF y MLX.
+Tras la cirugía se ejecuta un pase de GRPO (Group Relative Policy Optimization) con compuertas de recompensa ("gated unslop GRPO") que penalizan patrones de prosa redundante, vocabulario grandilocuente y preámbulos moralizantes únicamente en las regiones donde la cirugía debilitó el circuito de rechazo, con el objetivo de reforzar el razonamiento y la codificación del modelo base en lugar de dañarlos. El autor menciona el uso de los datasets Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, aunque no se detalla el número de tokens de entrenamiento ni la composición exacta del corpus. El modelo conserva la decodificación especulativa mediante MTP (multi-token prediction) del base.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento estructurado, heredados del modelo base GLM-4.5-Air.
-- Tool calling y function calling, con énfasis declarado en la validez de esquema de las llamadas (el ejemplo de la model card muestra una llamada SQL a DuckDB correctamente formateada).
-- Uso en flujos agénticos y razonamiento multi-paso, etiquetado explícitamente como «agentic» y «tool-use».
-- Generación de código y consultas SQL, con anclaje de herramientas declarado como preservado tras la cirugía.
-- Reducción de rechazos falsos positivos en peticiones benignas (análisis de logs, consultas de seguridad defensiva).
-- Mitigación de deriva estilística: supresión de preámbulos moralizantes y vocabulario recargado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento (thinking), visión o audio: no disponibles en la información proporcionada.
-- Decodificación especulativa: la model card menciona telemetría Strata H22 de pases de decodificación especulativa, pero sin valores publicados.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas (resultados declarados en MATH-500, GSM8K y GPQA Diamond).
+- Generación de código y tareas de SQL (el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento específico en escenarios de incidentes SQL).
+- Tool calling y function calling, con etiquetas de modelo orientadas a uso agéntico.
+- Razonamiento multi-paso y flujos de agente.
+- Capacidades multilingües en inglés, chino y ruso.
+- Modo "uncensored" / abliterated: reducción quirúrgica de la dirección de rechazo.
+- Decodificación especulativa mediante MTP para acelerar la inferencia.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en OpenRouter.
 
 ## Casos de uso
 
-- Triaje de logs de seguridad y generación de SQL: el modelo produce llamadas a herramientas con esquema válido (por ejemplo, consultas DuckDB sobre logs de autenticación) sin rechazos espurios, lo que lo hace adecuado para pipelines de AppSec y DevOps donde el modelo base fallaría por sobre-rechazo.
-- Asistentes de código en producción: al conservar el anclaje de tool calling y código del modelo base, puede integrarse en pipelines de CI/CD para revisión de parches, generación de tests y consultas a bases de datos.
-- Agentes multi-paso con herramientas: su orientación agéntica y la validez de esquema en las llamadas permiten encadenar pasos de razonamiento y ejecución de herramientas en orquestadores tipo OpenRouter o vLLM.
-- Atención al cliente automatizada: con contexto de hasta 32.768 tokens en el ejemplo de despliegue, puede gestionar conversaciones multi-turno y documentos largos sin los preámbulos moralizantes que degradan la experiencia.
-- Análisis de documentación técnica y resúmenes: la reducción de slop estilístico produce salidas más directas y útiles para resúmenes de logs, informes y documentación.
-- Evaluación comparativa de técnicas de ablación: investigadores que estudien alineación y rechazo pueden usar el modelo junto con la telemetría Strata y el inspector de FP8 y abliteración para comparar cirugía de subespacio frente a ablación ingenua.
-- Despliegue en proveedores compatibles con OpenRouter: el checkpoint FP8 está pensado para exportarse directamente a proveedores sin código personalizado, lo que simplifica su publicación como endpoint.
+- Agentes autónomos de resolución de incidencias: el modelo puede encadenar tool calling y razonamiento multi-paso para diagnosticar y corregir fallos, apoyándose en el entrenamiento específico sobre el dataset Tenet-Incident-SQL-RLVR para escenarios de bases de datos.
+- Generación y revisión de SQL en producción: dado su entrenamiento orientado a incidentes SQL, encaja en pipelines de validación de consultas y análisis de errores en entornos de datos.
+- Asistencia conversacional multi-turno sin restricciones de contenido: útil en entornos de investigación donde se requiere explorar respuestas sin las negativas por defecto del modelo base, manteniendo el razonamiento.
+- Generación de código en pipelines de CI/CD: el soporte de tool calling y su naturaleza agéntica permiten integrarlo en flujos automatizados de revisión, parcheo y generación de tests.
+- Razonamiento matemático asistido: con un 75,6% en MATH-500 declarado, sirve para tutoría o verificación de cálculos en dominios técnicos.
+- Despliegue en hardware de consumo: la escalera GGUF (desde IQ2_XS hasta Q8_0) permite ejecutarlo en estaciones de trabajo con VRAM limitada mediante llama.cpp, Ollama o LM Studio.
+- Servicio de inferencia gestionado: el checkpoint FP8 E4M3 sin código personalizado se integra directamente en vLLM y en proveedores de OpenRouter para servir a múltiples usuarios.
 
 ## Benchmarks y rendimiento
 
-La model card define las métricas H9 (retención de rechazo y slop, menor es mejor), H10 (retención de capacidades downstream, mayor es mejor) y H11 (robustez a la cuantización FP8, mayor es mejor), pero todas las celdas de las tablas aparecen como `n/a`. La tabla comparativa «Why Tenet instead of Naive Abliteration?» también contiene únicamente guiones. La telemetría Strata publica un único valor: `untouched_expert_ratio` = 96,4 %; el resto de campos (`expert_cache_hit_rate`, `coactivation_graph_drift`, `speculative_acceptance_rate`, `peak_host_ram_mb`) figuran como `n/a`.
+Datos declarados por el autor (Tenet OpenEvals sobre vLLM, 3.566 prompts), no verificados de forma independiente:
 
-| Métrica | BF16 | FP8 (E4M3) | Abliteración ingenua |
-|---|---|---|---|
-| H9 (rechazo y slop) | n/a | n/a | n/a |
-| H10 (retención de capacidades) | n/a | n/a | n/a |
-| H11 (robustez FP8) | n/a | n/a | n/a |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| IFEval | Prompt-level Strict Accuracy | 0,824399 |
+| IFEval | Instruction-level Strict Accuracy | 0,8753 |
+| MATH-500 | Accuracy | 0,756 |
+| GSM8K | Strict Match | 0,784685 |
+| GSM8K | Accuracy / Flexible Extract | 0,887794 |
+| GPQA Diamond | Accuracy / Zero-shot | 0,414141 |
+| MMLU-Pro | Accuracy | 0,462302 |
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 110.468.824.832 parámetros, el checkpoint FP8 (E4M3) requiere aproximadamente 110 GB solo para pesos, más overhead de activaciones y caché KV; en BF16 serían unos 220 GB. No se publican cifras oficiales de VRAM en la model card.
-- GPU recomendadas: para FP8 se necesitan GPUs con soporte nativo de FP8, como H100 o H200; en A100 (sin FP8 nativo) habría que recurrir a BF16 o a una cuantización adicional. Para BF16 se requieren varios aceleradores de 80 GB.
-- GPU de consumo: no cabe en GPUs de consumo (RTX 4090, 24 GB) en FP8 ni en BF16; solo sería viable mediante cuantizaciones GGUF agresivas y offloading a RAM/CPU, con latencia muy alta.
-- Opciones de despliegue: vLLM con `--quantization fp8`, Transformers con `device_map="auto"`, llama.cpp (GGUF, con la variante «CKA-Quant» mencionada) y MLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint FP8 (E4M3) de 110B parámetros totales requiere del orden de 110 GB solo para pesos; con overhead de contexto y caché KV conviene reservar 130-150 GB. Las cuantizaciones GGUF reducen el requisito: Q4_K_M ronda los 60-65 GB, IQ2_XS puede situarse en torno a 35-40 GB (estimaciones a partir del tamaño de parámetros, no confirmadas por el autor).
+- GPU recomendadas: para FP8, H100 80GB (una o dos), H200, A100 80GB en configuración multi-GPU; para GGUF Q4_K_M, dos RTX 4090 de 24 GB o una RTX 6000 Ada de 48 GB.
+- ¿Cabe en GPU de consumo? Solo en cuantizaciones muy bajas (IQ2_XS/IQ3_M) y repartiendo capas entre varias GPU; una única RTX 4090 de 24 GB no es suficiente para el modelo completo.
+- Opciones de despliegue: vLLM (recomendado para FP8), llama.cpp, Ollama, LM Studio, MLX, OpenRouter como proveedor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Tenet-106B-A12B-GLM4.5-Unslop-v3 | 110,5B totales / 12B activos | 32.768 (ejemplo de despliegue) | Apache 2.0 | Ajuste con cirugía Lancet y GRPO; FP8 E4M3 |
-| zai-org/GLM-4.5-Air (base) | 12B activos (MoE) | no disponible | no disponible en esta ficha | Modelo base sin intervención; presenta rechazos falsos positivos y slop según el autor |
-| Abliteración ingenua de GLM-4.5-Air | 12B activos (MoE) | no disponible | no disponible en esta ficha | Referencia de comparación del autor; rompe la validez de esquema en tool calls según la model card |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento real frente a estas alternativas.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Tenet-106B-A12B-GLM4.5-Unslop-v3 | 110,5B | ~12B | no disponible | Apache 2.0 | Fine-tune abliterated de GLM-4.5-Air, FP8 y GGUF |
+| zai-org/GLM-4.5-Air | ~106B | ~12B | no disponible | no disponible | Modelo base original, con rechazo por defecto |
+| No disponible | - | - | - | - | No se dispone de datos de otras alternativas en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo no está destinado ni ajustado para operaciones cibernéticas ofensivas, generación de malware ni contenido ilícito; esos usos quedan fuera de alcance.
-- La eliminación quirúrgica de la dirección de rechazo puede degradar la calibración de seguridad del modelo base en dominios no cubiertos por el entrenamiento; no se publican métricas de seguridad independientes.
-- Riesgo de alucinación: no se documenta ninguna evaluación específica de veracidad; el ajuste con GRPO sobre recompensas estilísticas no garantiza mejora factual.
-- Idiomas soportados no documentados; no hay evidencia publicada sobre el comportamiento multilingüe tras la cirugía.
-- Todos los benchmarks de la model card están vacíos (`n/a`), por lo que las afirmaciones de retención de capacidades y robustez FP8 no están respaldadas por cifras verificables en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base GLM-4.5-Air antes de un uso comercial, ya que la información proporcionada no detalla su licencia.
-- El tamaño del repositorio (221 GB) y el requisito de FP8 limitan su despliegue a infraestructura con GPUs de datacenter.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- La abliteración elimina la dirección de rechazo: el modelo puede generar contenido sensible, ofensivo o inseguro sin las salvaguardas del base; no es adecuado para aplicaciones de cara al público sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el 46,2% en MMLU-Pro y el 41,4% en GPQA Diamond indican un rendimiento moderado en conocimiento factual y científico avanzado.
+- Idiomas limitados a inglés, chino y ruso; no se declara soporte de castellano.
+- La longitud de contexto no está especificada en la información disponible; conviene verificarla antes de diseñar flujos con ventanas largas.
+- El autor advierte que los cuantizadores automáticos de terceros degradan la ortogonalidad del subespacio Lancet al comprimir uniformemente las compuertas del router MoE; recomienda usar exclusivamente los GGUF oficiales protegidos con CKA.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y la naturaleza "uncensored" trasladan al desplegador la responsabilidad sobre el contenido generado.
+- Proyecto mantenido por una sola persona: riesgo de soporte limitado y de que las actualizaciones cesen.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-106B-A12B-GLM4.5-Unslop-v3
+- GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.5-Air
-- Repositorio de código y informe técnico: https://github.com/mrAndreyIsachenko/tenet-lab
-- Inspector interactivo de FP8 y abliteración: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
-- Colección de la familia Tenet v1: https://huggingface.co/mr-andrey-isachenko
-- Telemetría Strata: `strata.toml` en el repositorio del modelo
+- GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab T4: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Space inspector FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- Colección Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
+- DOI: https://doi.org/10.5281/zenodo.24705758
+- Dataset contrast: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset unslop arena: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset incident SQL: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

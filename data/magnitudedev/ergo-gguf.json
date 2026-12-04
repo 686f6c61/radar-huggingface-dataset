@@ -5,7 +5,7 @@
   "author": "magnitudedev",
   "url": "https://huggingface.co/magnitudedev/Ergo-GGUF",
   "created_at": "2026-12-02T02:44:43.000Z",
-  "updated_at": "2026-12-02T05:14:11.000Z",
+  "updated_at": "2026-12-04T03:23:01.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

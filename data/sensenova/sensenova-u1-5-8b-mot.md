@@ -2,101 +2,95 @@
 
 ## Resumen
 
-SenseNova-U1.5-8B-MoT es un checkpoint multimodal nativo desarrollado por SenseNova (OpenSenseNova) orientado a generación y edición de imágenes de alta fidelidad, con capacidad any-to-any. Se construye sobre la arquitectura NEO-unify y se distribuye con licencia Apache 2.0, lo que lo hace atractivo para integración en producto y experimentación académica sin fricciones legales. El modelo se publica en Hugging Face con 3.755 descargas y 282 likes en el momento de la consulta.
+SenseNova-U1.5-8B-MoT es un modelo multimodal nativo unificado desarrollado por SenseTime (SenseNova) bajo la arquitectura NEO-unify. Se trata de la version 1.5 de la familia U1, orientada a generacion y edicion de imagen de alta calidad, con capacidad any-to-any (entrada y salida en multiples modalidades, incluyendo texto e imagen). El checkpoint pesa 17.532.854.464 parametros reales segun los safetensors publicados, pese a la denominacion "8B" del identificador, que probablemente hace referencia a los parametros activos o al tronco del modelo.
 
-El nombre comercial indica "8B", pero el recuento real de parámetros en los safetensors es de 17.532.854.464 (aproximadamente 17,5 mil millones), un dato relevante a la hora de planificar VRAM y despliegue. El repositorio ocupa 85,3 GB, lo que sugiere pesos en alta precisión y posiblemente componentes adicionales (tokenizadores visuales, decodificadores, etc.).
+El modelo resuelve el problema de la creacion visual unificada: generacion de imagen desde texto, edicion de imagen con instrucciones, generacion nativa en 4K, renderizado de texto e infografias, y control visual preciso mediante cajas delimitadoras y marcadores. Es relevante porque integra en un unico checkpoint tareas que tradicionalmente requieren modelos separados (difusion para generacion, modelos de edicion para inpainting, LLM para seguimiento de instrucciones), con licencia Apache 2.0 y pesos abiertos.
 
-La propuesta de valor se centra en seis mejoras visibles respecto a la versión anterior: calidad de generación, renderizado de texto en chino e inglés, generación nativa 4K, edición de imagen más fiable, seguimiento de instrucciones complejas y control visual preciso mediante bounding boxes y referencias múltiples. Existe una variante derivada, SenseNova-U1.5-8B-MoT-TailSteer, que mejora la estabilidad en edición multi-turno.
+La version 1.5 mejora sobre la U1 original en calidad de composicion y color, legibilidad de texto chino e ingles, eficiencia en generacion 4K nativa, preservacion de identidad en edicion, seguimiento de instrucciones complejas y control regional. Existe una variante TailSteer que mejora la estabilidad en edicion multi-turno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | NEO-unify (multimodal nativa unificada) |
-| Parametros totales | 17.532.854.464 (aprox. 17,5 B) |
+| Parametros totales | 17.532.854.464 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | any-to-any |
-| Tamano del repositorio | 85,3 GB |
-| Requiere codigo personalizado | si (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en NEO-unify, una arquitectura multimodal nativa unificada que integra procesamiento de texto e imagen en un mismo espacio de representación. La model card menciona explícitamente la mejora de las capas de patchify, lo que indica que la tokenización visual se realiza mediante parches y que estas capas han sido reforzadas en esta versión. No se detalla en la información disponible si se trata de un transformer denso, un MoE o una arquitectura híbrida; el sufijo "MoT" del nombre podría sugerir Mixture-of-Transformers, pero no se confirma en la documentación proporcionada.
+El modelo se construye sobre la arquitectura NEO-unify, descrita en el blog oficial de SenseNova. Se trata de un diseno multimodal nativo en el que las modalidades de texto e imagen comparten representacion interna, en lugar de acoplar un LLM con un modulo de difusion externo. La model card menciona mejoras especificas en las capas de patchify, la calidad y distribucion de los datos, la formulacion de tareas, la mejora de prompts y el pipeline de post-entrenamiento respecto a la version U1.
 
-En cuanto al entrenamiento, la model card cita mejoras en calidad y distribución de datos, formulación de tareas, mejora de prompts y pipeline de post-entrenamiento, sin especificar el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible a partir de los datos suministrados.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que el post-entrenamiento fue reforzado, pero sin detallar el metodo. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. La etiqueta "MoT" del identificador sugiere Mixture of Transformers, aunque no se confirma en el texto disponible.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) con soporte de resoluciones nativas hasta 4K (el ejemplo de la model card usa 2048x2048).
-- Edición de imágenes: edición local, edición de texto, edición multi-referencia, inserción y reemplazo de objetos.
-- Preservación de identidad del sujeto y del contenido no editado en tareas de edición.
-- Renderizado de texto en chino e inglés dentro de imágenes, orientado a pósters, infografías y materiales de marca.
-- Seguimiento de instrucciones complejas con múltiples restricciones simultáneas (recuento de objetos, relaciones espaciales, layouts, estilos).
-- Control visual preciso mediante bounding boxes, marcadores visuales y referencias de una o varias imágenes.
-- Capacidad any-to-any declarada en el pipeline, lo que implica entrada y salida en múltiples modalidades.
-- Extracción de características (tag feature-extraction).
-- Soporte de conversación multimodal (tag neo_chat).
-- Idiomas: inglés y chino.
+- Generacion de imagen desde texto con mejor composicion, armonia cromatica, renderizado de materiales, iluminacion natural y detalle local.
+- Generacion nativa en 4K con estructura global coherente y mayor eficiencia.
+- Edicion de imagen con instrucciones: edicion local, edicion de texto, edicion multi-referencia, insercion y reemplazo de objetos, con preservacion de identidad del sujeto y del contenido no editado.
+- Renderizado de texto en chino e ingles con jerarquia de informacion clara en posters, infografias y activos de marca.
+- Seguimiento de instrucciones complejas: conteo de objetos, relaciones espaciales, layouts, estilos y multiples restricciones en una sola peticion.
+- Control visual preciso mediante cajas delimitadoras, marcadores visuales y referencias de una o varias imagenes.
+- Capacidad any-to-any: entrada y salida combinando texto e imagen.
+- Soporte multilingue limitado a ingles y chino.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de material de marketing: creación de pósters, banners e infografías con texto legible en chino e inglés, aprovechando la mejora específica en renderizado tipográfico y jerarquía visual.
-- Edición de producto en e-commerce: sustitución de fondos, cambio de color de prendas o inserción de objetos preservando la identidad del modelo y la iluminación original, gracias a la capacidad de edición local con preservación de contenido no editado.
-- Composición multi-referencia: combinación de objetos de varias imágenes de referencia sin reconstruir la escena completa, útil en catálogos y diseño de interiores.
-- Generación nativa en 4K: producción de assets de alta resolución para impresión o pantallas de gran formato con estructura global coherente y eficiencia mejorada.
-- Control creativo por regiones: uso de bounding boxes y marcadores visuales para dirigir la composición en flujos de diseño asistido, donde el diseñador define zonas y el modelo rellena el contenido.
-- Edición iterativa conversacional: flujos de refinamiento sucesivo sobre una misma imagen; para escenarios de muchas iteraciones se recomienda evaluar la variante TailSteer, diseñada para estabilidad multi-turno.
-- Automatización de pipelines creativos: integración vía `transformers` con código personalizado en entornos Python 3.11, PyTorch 2.8 y CUDA 12.8 para generación por lotes.
+- Generacion de activos de marca: el modelo produce posters, infografias y piezas con texto legible en chino e ingles y jerarquia visual clara, adecuado para equipos de diseno que necesitan variaciones rapidas con control de layout.
+- Edicion de producto en e-commerce: permite reemplazar fondos, insertar objetos y modificar materiales preservando la identidad del producto gracias a su capacidad de edicion multi-referencia y local.
+- Creacion de material editorial en 4K: la generacion nativa en alta resolucion con estructura global coherente sirve para portadas, ilustraciones y material impreso sin reescalado posterior.
+- Flujos creativos multi-turno: la variante TailSteer esta disenada para sesiones de edicion encadenadas (hasta diez turnos documentados) manteniendo la coherencia de la escena, util en preproduccion audiovisual y conceptualizacion.
+- Control regional preciso: el uso de cajas delimitadoras y marcadores visuales permite indicar exactamente donde debe aparecer cada objeto, util en maquetacion automatizada y generacion de escenas con restricciones espaciales.
+- Prototipado de interfaces y mockups: la generacion de texto legible y la capacidad de seguir layouts permite crear mockups de UI, wireframes visuales y presentaciones con contenido textual integrado.
+- Generacion de material didactico e infografias: la mejora en renderizado de texto y jerarquia de informacion facilita la produccion de material explicativo bilingue ingles-chino.
 
 ## Benchmarks y rendimiento
 
-La model card incluye gráficas de benchmarks (radial y combinada) alojadas como imágenes en el repositorio de GitHub, pero no se proporcionan los valores numéricos en el texto disponible. Por tanto, no se han publicado resultados de benchmarks en formato tabular en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye la etiqueta eval-results y referencias a dos papers (arXiv:2605.12500 y arXiv:2609.11929), pero no se proporcionan tablas con metricas numericas (MMLU, HumanEval, GSM8K, FID, CLIPScore, etc.) en el material accesible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un checkpoint de ~17,5 B parámetros en FP16 requiere del orden de 35 GB solo para pesos, más overhead de activaciones y del pipeline multimodal; en BF16/FP16 no cabe en GPUs de consumo de 24 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, un despliegue en FP16 requiere GPUs de 40-80 GB (A100 40/80 GB, H100). El ejemplo oficial usa `--device_map auto`, lo que permite reparto entre varias GPUs.
-- Cabe en consumer GPU: no en FP16 con el conjunto completo de pesos; requeriría cuantización, cuya disponibilidad no se documenta.
-- Opciones de despliegue: la referencia oficial es el repositorio GitHub de SenseNova-U1 con `uv`, Python 3.11, PyTorch 2.8 y CUDA 12.8, más FlashAttention opcional. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 17.532.854.464 parametros en precision completa (fp16/bf16) se requieren aproximadamente 35 GB solo para pesos, mas memoria para activaciones y buffers de imagen; en cuantizacion de 8 bits rondaria 18-20 GB y en 4 bits unos 10-12 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: A100 80 GB o H100 para inferencia en precision completa y generacion 4K; A100 40 GB o L40S para fp16 con lote pequeno.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) con cuantizacion de 8 o 4 bits, aunque no hay confirmacion oficial ni recetas publicadas.
+- Opciones de despliegue: la libreria indicada es transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al tratarse de un modelo multimodal con codigo personalizado (custom_code) es probable que requiera el repositorio oficial.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Modalidad | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseNova-U1.5-8B-MoT | ~17,5 B (segun safetensors) | no disponible | Apache 2.0 | any-to-any (texto/imagen) | Hugging Face, ModelScope, GitHub |
-| SenseNova-U1.5-8B-MoT-TailSteer | no disponible | no disponible | no disponible | edicion multi-turno mejorada | Hugging Face |
+| SenseNova-U1.5-8B-MoT | 17.532.854.464 | no disponible | Apache 2.0 | any-to-any (texto + imagen) | Hugging Face, ModelScope |
+| SenseNova-U1.5-8B-MoT-TailSteer | no disponible | no disponible | Apache 2.0 (presumible) | any-to-any, edicion multi-turno mejorada | Hugging Face |
 | Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de otros autores en los datos proporcionados; la comparativa se limita a la variante TailSteer del mismo autor.
+No se dispone en la informacion proporcionada de datos suficientes sobre modelos comparables de la misma categoria (multimodal unificado any-to-any con generacion y edicion de imagen) para establecer una comparativa con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Sesgos: no se documentan sesgos conocidos, pero al ser un modelo generativo de imágenes entrenado con datos no especificados, puede reproducir sesgos de representación y estereotipos.
-- Alucinación visual: como modelo generativo, puede producir contenido incoherente, texto mal renderizado o artefactos, especialmente en resoluciones altas o instrucciones muy complejas.
-- Contexto: la longitud de contexto no está publicada, lo que dificulta planificar conversaciones largas o edición multi-turno; para ello se sugiere la variante TailSteer.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las dependencias del repositorio (código personalizado, FlashAttention) y las licencias de los datasets de entrenamiento, no detalladas.
-- Producción: requiere código personalizado (`custom_code`) y una pila concreta (Python 3.11, PyTorch 2.8, CUDA 12.8); no hay soporte documentado en motores de inferencia estándar como vLLM u Ollama.
-- Tamaño real: el nombre comercial "8B" no coincide con los ~17,5 B parámetros reales, lo que puede llevar a subestimar los requisitos de hardware.
+- Idiomas limitados a ingles y chino; no se documenta soporte de castellano ni de otras lenguas, lo que puede degradar el renderizado de texto en espanol.
+- Riesgo de alucinacion visual: en generacion de infografias y texto denso pueden aparecer caracteres mal formados o datos inventados, especialmente fuera de los idiomas soportados.
+- Deriva en edicion multi-turno: la model card de la variante TailSteer documenta que el modelo base acumula artefactos tras varios turnos de edicion (por ejemplo, grano sobre rostros y paredes en el turno 10), lo que desaconseja cadenas largas sin la variante mejorada.
+- Sesgos conocidos: no se documentan en la informacion disponible; cabe esperar los sesgos presentes en los datos de entrenamiento, no detallados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se especifican terminos adicionales sobre los datos de entrenamiento ni sobre las imagenes generadas.
+- Requiere codigo personalizado (custom_code) y no se documentan recetas para motores de inferencia estandar, lo que complica el despliegue en produccion.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por lo que no debe asumirse su uso como LLM generalista.
+- El tamano real de pesos (17.500 millones de parametros) contradice la denominacion "8B" del identificador; conviene verificar el consumo de memoria antes de planificar el despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT
+- Modelo en Hugging Face: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT
 - Variante TailSteer: https://huggingface.co/sensenova/SenseNova-U1.5-8B-MoT-TailSteer
 - Repositorio GitHub: https://github.com/OpenSenseNova/SenseNova-U1
-- Rama U1.5 del repositorio: https://github.com/OpenSenseNova/SenseNova-U1/tree/refs/heads/feat/u1.5
 - Blog de arquitectura NEO-unify: https://huggingface.co/blog/sensenova/neo-unify
-- Coleccion U1.5 en Hugging Face: https://huggingface.co/collections/sensenova/sensenova-u15
-- ModelScope: https://modelscope.cn/models/SenseNova/SenseNova-U1.5-8B-MoT
+- Coleccion SenseNova-U1.5 en Hugging Face: https://huggingface.co/collections/sensenova/sensenova-u15
+- Modelo en ModelScope: https://modelscope.cn/models/SenseNova/SenseNova-U1.5-8B-MoT
 - Demo: https://unify.light-ai.top/
-- Guia de instalacion: https://github.com/OpenSenseNova/SenseNova-U1/blob/refs/heads/feat/u1.5/docs/installation.md
-- Ejemplos de inferencia: https://github.com/OpenSenseNova/SenseNova-U1/blob/refs/heads/feat/u1.5/examples/README.md
-- Paper 1 (arXiv 2605.12500): https://arxiv.org/abs/2605.12500
-- Paper 2 (arXiv 2609.11929): https://arxiv.org/abs/2609.11929
+- Paper 1: arXiv:2605.12500
+- Paper 2: arXiv:2609.11929
+- Licencia en el repositorio: https://github.com/OpenSenseNova/SenseNova-U1/blob/refs/heads/feat/u1.5/LICENSE

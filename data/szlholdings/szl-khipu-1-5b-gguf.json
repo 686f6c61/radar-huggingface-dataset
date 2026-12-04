@@ -5,8 +5,8 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
   "created_at": "2026-07-15T01:19:11.000Z",
-  "updated_at": "2026-12-02T11:24:48.000Z",
-  "license": "other",
+  "updated_at": "2026-12-03T19:22:40.000Z",
+  "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": "llama.cpp",
@@ -14,8 +14,16 @@
     "en"
   ],
   "tags": [
+    "llama.cpp",
     "gguf",
-    "license:other",
+    "research",
+    "proposal-only",
+    "retrieval",
+    "text-generation",
+    "en",
+    "base_model:SZLHOLDINGS/SZL-Khipu-1.5B",
+    "base_model:quantized:SZLHOLDINGS/SZL-Khipu-1.5B",
+    "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
     "conversational"

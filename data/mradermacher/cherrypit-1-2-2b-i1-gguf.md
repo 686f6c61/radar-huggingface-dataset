@@ -2,50 +2,51 @@
 
 ## Resumen
 
-CherryPit-1.2-2B-i1-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo CherryPit-1.2-2B, generada por el usuario mradermacher mediante cuantizacion con imatrix (importance matrix). El modelo base procede del repositorio DRUPEs/CherryPit-1.2-2B y, por el contexto de versiones anteriores de la misma familia, parece estar construido sobre la arquitectura MiniCPM, orientada a dispositivos de borde y a modelos de lenguaje pequenos.
+CherryPit-1.2-2B-i1-GGUF es la version cuantizada en formato GGUF del modelo CherryPit-1.2-2B, publicado por el usuario mradermacher. El modelo original, desarrollado por DRUPEs, es un modelo de lenguaje pequeno de aproximadamente 2.500 millones de parametros (2.516.756.480 exactos segun los pesos en safetensors) orientado a tareas de codigo, desarrollo web, matematicas, razonamiento y tool calling, con enfasis en su uso en dispositivos locales (on-device). Esta ficha se centra en la version cuantizada que facilita su despliegue en hardware de consumo.
 
-Este repositorio no contiene un modelo nuevo ni pesos originales: es un artefacto de distribucion que empaqueta el modelo en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K, incluyendo variantes Q2_K, Q3_K, Q4_K, Q5_K, IQ2, IQ3 e IQ4) para su uso con llama.cpp y herramientas compatibles. Su relevancia es practica: permite ejecutar un modelo conversacional de aproximadamente 2B parametros en hardware de consumo con huellas de memoria muy reducidas.
+El repositorio ofrece un conjunto amplio de cuantizaciones con tecnicas de imatrix (importancia matricial) y static quants, abarcando desde IQ1_S hasta Q6_K, con tamanos que van de 0,8 GB a 2,2 GB. Esto permite ejecutar el modelo en equipos con recursos limitados, desde portatiles hasta GPUs de consumo, manteniendo un equilibrio razonable entre calidad y velocidad. La licencia Apache 2.0 facilita su uso comercial sin restricciones significativas.
 
-La informacion publicada es escasa. El repositorio no expone model card propia, pipeline, licencia ni idiomas declarados, y el tamano del repo aparece como 0.0 GB, lo que sugiere que los pesos no estan efectivamente alojados o que los metadatos no se han actualizado. Cualquier dato sobre entrenamiento, benchmarks o capacidades debe contrastarse con el modelo base original.
+La relevancia actual de este modelo radica en la tendencia hacia modelos pequenos especializados que pueden ejecutarse localmente sin depender de servicios en la nube, ofreciendo privacidad, baja latencia y coste cero por inferencia. Su orientacion a codigo y tool calling lo posiciona como candidato para asistentes de desarrollo integrados en el editor o pipelines automatizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso tipo MiniCPM, segun la familia del modelo base) |
-| Parametros totales | ~2B segun el nombre del modelo; el campo de parametros del repo (1.552.110) no es coherente con esa cifra y se considera no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en este repo (la version 1.1 del mismo autor declara Apache-2.0; no confirmado para 1.2) |
-| Formato de pesos | GGUF (cuantizado, con imatrix / weighted quants) |
+| Arquitectura | Transformer (basado en MiniCPM, segun tags; detalles exactos no disponibles) |
+| Parametros totales | 2.516.756.480 (~2,5 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. Por el nombre y por la trazabilidad de la familia (CherryPit-1.1-2B-GGUF, etiquetado como MiniCPM, small-language-model y on-device), es razonable situarlo en la estirpe de modelos densos de ~2B parametros optimizados para inferencia en dispositivo, pero no hay confirmacion en la informacion disponible sobre numero de capas, dimension oculta, tipo de atencion ni estrategia de tokenizacion.
+La informacion disponible no detalla la arquitectura interna del modelo original mas alla de los tags que lo asocian a MiniCPM y a un proceso de merge (fusion de modelos). Se trata, por tanto, de un transformer de aproximadamente 2,5 mil millones de parametros, probablemente derivado de la familia MiniCPM, aunque no se especifican el numero de capas, dimensiones ocultas ni mecanismos de atencion concretos.
 
-Respecto al entrenamiento, no se han publicado datos sobre volumen de tokens, composicion del dataset ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. Lo unico documentado en este repositorio es el proceso de cuantizacion: el autor indica el uso de cuantizaciones ponderadas con imatrix (`weighted/imatrix quants`) y metadatos de conversion (`convert_type: hf`, `output_tensor_quantised: 1`, `quantize_version: 2`), lo que implica una conversion desde pesos Hugging Face a GGUF y una calibracion de la matriz de importancia para mejorar la fidelidad de los niveles bajos de bits.
+Respecto al entrenamiento, no se han publicado en la informacion proporcionada datos sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Los tags indican especializacion en codigo, desarrollo web, matematicas, razonamiento y tool calling, lo que sugiere un ajuste fino orientado a estas capacidades, pero se carece de detalles verificables. El proceso de cuantizacion realizado por mradermacher emplea imatrix (matriz de importancia) para mejorar la calidad de las cuantizaciones de baja precision, y ofrece tambien static quants en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el proposito declarado de la familia (modelo pequeno de chat).
-- Razonamiento basico y matematicas, segun las etiquetas de la version 1.1 de la familia; no verificado para 1.2.
-- Generacion de codigo, igualmente inferido de las etiquetas de la familia, no confirmado en este repo.
-- Tool calling / function calling: la version 1.1 de la familia lo declara en sus etiquetas; no confirmado para 1.2.
-- Ejecucion en dispositivo (on-device) gracias a las cuantizaciones de baja huella.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto y razonamiento general, con enfasis en tareas de codigo y desarrollo web.
+- Resolucion de problemas matematicos y razonamiento paso a paso.
+- Soporte de tool calling / function calling, segun los tags del modelo.
+- Capacidades de agente y razonamiento multi-paso (segun tags, sin detalles adicionales).
+- Especializacion en codigo y programacion web.
+- Orientado a ejecucion en dispositivo (on-device) por su tamano reducido.
+- Idiomas: ingles (unico idioma declarado en la model card).
+- No se dispone de informacion sobre modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil: con cuantizaciones Q4_K_M o IQ4_XS, un modelo de ~2B cabe en 2-3 GB de RAM/VRAM, lo que permite desplegar un chatbot privado sin conexion en equipos de gama media.
-- Clasificacion y extraccion de informacion en pipelines de datos: usar el modelo para etiquetar, resumir o extraer campos de documentos en lotes, ejecutandolo con llama.cpp sobre CPU y evitando costes de API.
-- Prototipado rapido de agentes: si se confirma el soporte de tool calling heredado de la familia, sirve para validar flujos de function calling en local antes de migrar a modelos mayores.
-- Generacion de codigo asistida en entornos con recursos limitados: util para autocompletado o explicacion de fragmentos en IDE, siempre que se valide la calidad real del modelo base.
-- Educacion e investigacion: banco de pruebas para estudiar el impacto de la cuantizacion con imatrix en tareas de razonamiento, comparando IQ2/IQ3 frente a Q4/Q5 sobre el mismo modelo.
-- Despliegue en dispositivos de borde: integracion en aplicaciones de escritorio o moviles mediante llama.cpp u Ollama, donde el espacio de almacenamiento y la memoria son la restriccion principal.
-- Filtrado y moderacion de texto a gran escala: un modelo pequeno y cuantizado puede procesar volumenes altos de texto con baja latencia si la tarea es acotada.
+- Asistente de codigo en el editor: el modelo puede generar y completar fragmentos de codigo en ingles con una latencia baja al ejecutarse localmente en una GPU de consumo, lo que permite integracion en plugins de IDE sin enviar codigo a la nube.
+- Automatizacion de tareas de desarrollo web: generacion de HTML, CSS y JavaScript para prototipos rapidos, aprovechando su especializacion en web-development y su bajo requisito de hardware.
+- Tool calling en agentes locales: integracion en pipelines de automatizacion donde el modelo decide que funcion invocar (APIs, scripts) gracias a su soporte de function calling, ejecutandose en el mismo equipo que el orquestador.
+- Resolucion de problemas matematicos en entornos educativos: el modelo puede explicar pasos intermedios y resolver ejercicios, desplegado en portatiles sin conexion a internet.
+- Prototipado rapido en entornos con recursos limitados: gracias a las cuantizaciones de 0,8-1,7 GB, puede ejecutarse en Raspberry Pi o mini-PCs para tareas de generacion de texto y codigo en local.
+- Filtrado y clasificacion de codigo en CI/CD: uso del modelo para revisar fragmentos de codigo o generar sugerencias en pipelines automatizados, con coste de inferencia nulo al ser local.
+- Educacion y experimentacion: investigacion sobre modelos pequenos y tecnicas de cuantizacion, comparando la calidad entre distintos niveles de cuantizacion (IQ vs Q) en tareas de codigo.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 0,8-1,2 GB para IQ1/IQ2, 1,3-1,7 GB para Q3/IQ3, 1,8-2,4 GB para Q4/IQ4, 2,5-3,2 GB para Q5 y 3,5-4,2 GB para Q6_K, incluyendo overhead de contexto (estimaciones por tamano, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM (GTX 1660, RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien resulta viable en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas, y en CPU con 4-8 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; vLLM y TGI no son la via natural para estos ficheros cuantizados.
-- Latencia y throughput: no disponibles; dependeran del nivel de cuantizacion y del hardware.
+- VRAM estimada para inferencia: entre 1,0 GB (IQ2) y 2,5 GB (Q6_K) aproximadamente, considerando el tamano del archivo mas overhead de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor velocidad y contextos largos.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna (GTX 1650 4GB en adelante) e incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints_compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un modelo de 2,5B, se espera un throughput alto en GPU de consumo, pero no se aportan cifras verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CherryPit-1.2-2B-i1-GGUF (este) | ~2B (segun nombre) | no disponible | no disponible | GGUF (24 niveles) | Hugging Face |
-| CherryPit-1.1-2B-GGUF | ~2B | no disponible | Apache-2.0 | GGUF | Hugging Face |
-| CherryPit-1.2-2B-GGUF | ~3B (segun busqueda) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct (referencia de categoria) | 1,5B | 32K | Apache-2.0 | safetensors, GGUF | Amplia |
+| CherryPit-1.2-2B (este) | ~2,5B | No disponible | Apache 2.0 | GGUF / safetensors | Especializado en codigo, web, math, tool calling |
+| Qwen2.5-Coder-1.5B | 1,5B | 32K (tipico) | Apache 2.0 | GGUF / safetensors | Enfocado a codigo, muy popular |
+| MiniCPM-2B | ~2,4B | No disponible | Apache 2.0 (segun version) | GGUF / safetensors | Base probable del modelo; uso general |
+| Phi-2 | 2,7B | 2K | MIT | GGUF / safetensors | Razonamiento y codigo, sin tool calling nativo |
 
-La comparativa con modelos de otras familias no puede completarse con datos de rendimiento porque no hay benchmarks publicados para este modelo. Las alternativas de la misma familia (1.1 y 1.2 sin imatrix) presentan practicamente las mismas caracteristicas, diferenciandose por la licencia declarada y el esquema de cuantizacion.
+Nota: los datos de contexto y rendimiento de los modelos comparados pueden variar segun la version; se indican de forma orientativa y no se han verificado en la informacion proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin model card, sin licencia declarada y sin idiomas especificados: no se puede asumir uso comercial sin verificar la licencia del modelo base.
-- El campo de parametros del repo (1.552.110) es inconsistente con el nombre del modelo (~2B); no debe usarse como referencia tecnica.
-- El tamano del repo figura como 0.0 GB, lo que puede indicar que los ficheros no estan disponibles o que los metadatos estan desactualizados.
-- Las cuantizaciones IQ1 e IQ2 degradan de forma notable la calidad en modelos pequenos; para produccion conviene Q4_K_M o superior.
-- Riesgo de alucinacion elevado por el tamano reducido del modelo, especialmente en tareas de conocimiento factual y razonamiento multi-paso.
-- Capacidades de tool calling, codigo y matematicas inferidas de la familia, no verificadas en esta version.
-- Sin datos de sesgos, contexto maximo ni evaluaciones de seguridad.
-- No apto como sustituto de modelos mayores en tareas que exijan precision alta sin una evaluacion previa.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al ser un modelo entrenado principalmente en ingles puede presentar sesgos culturales y linguisticos.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar codigo o hechos incorrectos, especialmente en cuantizaciones muy bajas (IQ1, IQ2) donde la calidad se degrada notablemente.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles; no se especifica la longitud de contexto, lo que impide garantizar conversaciones multi-turno largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original (DRUPEs/CherryPit-1.2-2B) por si hubiera condiciones adicionales no reflejadas.
+- Caveat para produccion: las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) pueden producir resultados poco fiables; para produccion se recomienda Q4_K_M o superior. Ademas, la falta de benchmarks publicados impide evaluar su rendimiento real frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/CherryPit-1.2-2B-i1-GGUF
-- Modelo base: https://huggingface.co/DRUPEs/CherryPit-1.2-2B
-- Version sin imatrix: https://huggingface.co/mradermacher/CherryPit-1.2-2B-GGUF
-- Version anterior de la familia: https://huggingface.co/mradermacher/CherryPit-1.1-2B-GGUF
+- Repositorio Hugging Face (esta version): https://huggingface.co/mradermacher/CherryPit-1.2-2B-i1-GGUF
+- Modelo base original: https://huggingface.co/DRUPEs/CherryPit-1.2-2B
+- Static quants: https://huggingface.co/mradermacher/CherryPit-1.2-2B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#CherryPit-1.2-2B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Reflexiones sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

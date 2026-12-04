@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Soma-1X Lite es un modelo de lenguaje y visión (vision-language model, VLM) de 2.213.241.664 parámetros desarrollado por Amini (AminiTech) para el análisis y la extracción estructurada de documentos. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-2B, por lo que hereda la arquitectura Qwen3.5 y la familia de pesos `Qwen3_5ForConditionalGeneration`, con pipeline `image-text-to-text`. Su función principal es transformar imágenes de documentos en representaciones legibles por máquina que preservan el contenido textual, los elementos semánticos, la información espacial (bounding boxes) y el orden de lectura.
+Soma-1X Lite es un modelo de visión-lenguaje de 2.213 millones de parámetros desarrollado por Amini (amini.ai) y especializado en inteligencia documental. Convierte imágenes de documentos en representaciones estructuradas y legibles por máquina, preservando el contenido textual, los elementos semánticos, la información espacial (bounding boxes) y el orden de lectura. Está construido sobre el modelo base Qwen/Qwen3.5-2B y emplea la arquitectura qwen3_5 con pipeline image-text-to-text.
 
-El modelo destaca por combinar un tamaño reducido (2B parámetros, 4,5 GB de repositorio) con resultados competitivos en tareas de parsing documental: 84,7 en olmOCR-Bench y 84,37 en OmniParse-Bench, que ascienden a 86,53 con inferencia multipaso. Además, incorpora transcripción multilingüe con un error medio de carácter del 2,90 % en diez lenguas africanas evaluadas, y se distribuye con licencia Apache 2.0, lo que facilita su despliegue en infraestructura privada.
+El modelo resuelve el problema del parsing documental de extremo a extremo: extrae tablas en HTML, expresiones matemáticas en LaTeX, etiqueta elementos como encabezados, firmas, sellos o diagramas, y devuelve cada bloque con su caja delimitadora normalizada en una rejilla 0-1000 sobre la imagen. Su propuesta diferencial es combinar un rendimiento competitivo en benchmarks públicos (84,7 en olmOCR-Bench y 84,37 en OmniParse-Bench) con transcripción multilingüe de calidad, incluyendo diez lenguas africanas con un error medio de carácter del 2,90%.
 
-Es relevante ahora porque ofrece una alternativa de pesos abiertos y tamaño contenido para digitalización documental, OCR estructurado y análisis de maquetación, con soporte declarado para trece idiomas (incluyendo varias lenguas africanas poco cubiertas por otros modelos) y capacidad de ejecutarse mediante transformers o vLLM con una API compatible con OpenAI.
+Es relevante ahora por tres motivos: se distribuye con pesos abiertos bajo licencia Apache 2.0, ofrece builds GGUF para llama.cpp y Ollama que permiten ejecución en una sola GPU o incluso en CPU, y puede servirse mediante una API compatible con OpenAI a través de vLLM, lo que facilita su integración en infraestructura privada sin dependencia de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen3.5 (`Qwen3_5ForConditionalGeneration`), vision-language |
+| Arquitectura | Transformer vision-lenguaje (qwen3_5, `Qwen3_5ForConditionalGeneration`) |
 | Parametros totales | 2.213.241.664 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configurado con `--max-model-len 32768` en vLLM); no se especifica contexto nativo distinto |
-| Tipos de cuantizacion | no disponible (la model card solo muestra inferencia en `bfloat16`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; existen builds GGUF para llama.cpp/Ollama |
 | Idiomas soportados | en, fr, es, sw, yo, ha, wo, ln, xh, af, rw, ny, sg |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (transformers); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-Soma-1X Lite es un ajuste fino del modelo Qwen/Qwen3.5-2B, un transformer multimodal de la familia Qwen3.5 orientado a entrada imagen-texto y salida de texto. El modelo procesa imágenes de documentos (páginas renderizadas, típicamente con borde largo de 1792 píxeles) junto con un prompt de sistema y de usuario predefinidos, y genera una secuencia estructurada de bloques `<block>` con etiqueta semántica, coordenadas de bounding box y contenido. La salida admite tablas en HTML y expresiones matemáticas en LaTeX, y las cajas se expresan como `x0 y0 x1 y1` sobre una rejilla de 0 a 1000 relativa a la imagen de la página.
+Soma-1X Lite es un modelo vision-lenguaje construido sobre Qwen/Qwen3.5-2B como modelo base. La arquitectura corresponde a la clase `Qwen3_5ForConditionalGeneration` de la librería transformers, con un procesador multimodal (`AutoProcessor`) que combina imagen y texto. El modelo procesa imágenes de documento renderizadas (por ejemplo, páginas PDF rasterizadas con PyMuPDF a una resolución de borde largo de 1792 píxeles) y genera una secuencia estructurada de bloques `<block>` en orden de lectura, cada uno con una etiqueta semántica y coordenadas `x0 y0 x1 y1` sobre una rejilla normalizada 0-1000.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se documenta que el modelo fue entrenado con un system prompt y un user prompt específicos (disponibles como `system_prompt.txt` y `user_prompt.txt` en el repositorio), y que la inferencia recomendada desactiva el modo thinking (`enable_thinking=False`). Entre las capacidades técnicas destacadas están la extracción conjunta de contenido, elementos semánticos, bounding boxes y orden de lectura, la transcripción multilingüe y la inferencia multipaso, que eleva la puntuación en OmniParse-Bench de 84,37 a 86,53.
+El entrenamiento está orientado a tareas de document intelligence: parsing de documentos, OCR, análisis de layout, reconocimiento de tablas, transcripción de escritura manuscrita y transcripción multilingüe. La model card menciona un prompt de sistema y un prompt de usuario específicos con los que fue entrenado (`system_prompt.txt` y `user_prompt.txt`), y el modelo soporta el modo thinking de la familia Qwen3.5, que en los ejemplos de inferencia se desactiva con `enable_thinking=False`. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+
+Una innovación destacable es el harness de inferencia multi-paso: reprocesa selectivamente regiones difíciles del documento para elevar la puntuación en OmniParse-Bench de 84,37 a 86,53. El modelo emite etiquetas semánticas ricas (`text`, `heading`, `caption`, `footnote`, `page_header`, `page_footer`, `annotation`, `image`, `chart`, `diagram`, `map`, `stamp`, `signature`, `table`, `equation`) y puede generar hasta 16.384 tokens nuevos por página.
 
 ## Capacidades
 
-- Parsing estructurado de documentos: genera un bloque por elemento de página con etiqueta semántica (`text`, `heading`, `caption`, `footnote`, `page_header`, `page_footer`, `annotation`, `image`, `chart`, `diagram`, `map`, `stamp`, `signature`, `table`, `equation`), coordenadas y contenido.
-- Reconocimiento de tablas en HTML y de expresiones matemáticas en LaTeX.
-- Análisis de maquetación (layout analysis) y preservación del orden de lectura.
-- OCR y transcripción de texto impreso y manuscrito (tag `handwriting`).
-- Transcripción multilingüe en trece idiomas, con evaluación específica en diez lenguas africanas.
-- Procesamiento de documentos PDF mediante renderizado de páginas a imagen con PyMuPDF.
-- Conversacional: soporta plantilla de chat con roles system/user y modo thinking desactivable.
-- Despliegue con API compatible con OpenAI a través de vLLM.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-step: no disponible en la información proporcionada (la inferencia multipaso se menciona solo como técnica de mejora de puntuación).
+- Parsing documental estructurado: extracción conjunta de contenido, elementos semánticos, bounding boxes y orden de lectura en una sola pasada.
+- Reconocimiento de tablas con salida en HTML.
+- Reconocimiento de expresiones matemáticas con salida en LaTeX.
+- Análisis de layout con quince etiquetas semánticas de bloque (encabezados, pies de página, notas, firmas, sellos, gráficos, mapas, diagramas, etc.).
+- OCR y transcripción multilingüe, incluyendo diez lenguas africanas evaluadas (sw, yo, ha, wo, ln, xh, af, rw, ny, sg) además de inglés, francés y español.
+- Reconocimiento de escritura manuscrita.
+- Conversación multimodal multi-turno mediante plantilla de chat.
+- Modo thinking configurable (desactivado por defecto en los ejemplos de parsing).
+- Servido como API compatible con OpenAI a través de vLLM.
+- Ejecución local en GPU o CPU mediante builds GGUF para llama.cpp y Ollama.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos administrativos: el modelo convierte páginas escaneadas en bloques estructurados con texto, tablas y firmas, lo que permite indexar y buscar contenido en repositorios históricos o gubernamentales sin transcripción manual.
-- Extracción de tablas financieras y formularios: al generar tablas en HTML y bounding boxes, se puede alimentar un pipeline ETL que valide y cargue datos de facturas, estados mensuales o registros contables en bases de datos relacionales.
-- OCR de documentos manuscritos: la etiqueta `handwriting` y el bajo error de carácter en lenguas africanas lo hacen adecuado para digitalizar registros civiles, actas o formularios rellenados a mano en contextos multilingües.
-- Procesamiento de PDF en producción: renderizando páginas con PyMuPDF a 1792 píxeles de borde largo y sirviendo el modelo con vLLM, se puede construir un servicio de parsing documental con API compatible con OpenAI y despliegue en infraestructura privada.
-- Análisis de maquetación para accesibilidad: la detección de encabezados, notas al pie, leyendas y orden de lectura permite generar versiones accesibles o reflow de documentos preservando la jerarquía semántica.
-- Extracción de contenido científico y técnico: la conversión de ecuaciones a LaTeX y de tablas a HTML facilita la ingestión de artículos y manuales en sistemas de búsqueda o bases de conocimiento.
-- Procesamiento multilingüe en África subsahariana: con soporte para sw, yo, ha, wo, ln, xh, af, rw, ny y sg, puede emplearse en la digitalización de documentación local donde otros modelos carecen de cobertura lingüística.
+- Digitalización de archivos administrativos y formularios: el modelo convierte imágenes de documentos como fichas de estado mensual en bloques estructurados con etiquetas y coordenadas, preservando el orden de lectura para su posterior indexación o carga en bases de datos.
+- Extracción de tablas financieras o contables: genera HTML de tablas directamente desde la imagen, lo que permite integrar los datos en hojas de cálculo o pipelines ETL sin post-procesado manual de layout.
+- Procesamiento de PDF por lotes: combinado con PyMuPDF para rasterizar páginas a 1792 píxeles de borde largo, se puede desplegar en vLLM y procesar colecciones completas de documentos con una ventana de 32.768 tokens por página.
+- Digitalización de documentación multilingüe en África subsahariana: su error medio de carácter del 2,90% en diez lenguas africanas lo hace adecuado para proyectos de preservación documental y administración pública en regiones donde otros modelos tienen cobertura limitada.
+- Reconocimiento de manuscritos y firmas: las etiquetas `signature`, `stamp` y `annotation` permiten detectar y aislar elementos manuscritos o sellos en documentos escaneados, útil en verificación documental y archivo histórico.
+- Extracción de fórmulas científicas y técnicas: la salida en LaTeX de ecuaciones facilita la conversión de artículos y apuntes escaneados a formatos editables o bases de conocimiento científico.
+- Despliegue en infraestructura privada: al ser Apache 2.0 y ejecutable en una sola GPU o CPU con GGUF, encaja en entornos con requisitos de soberanía de datos donde no se permite enviar documentos a APIs externas.
+- Asistente conversacional sobre documentos: gracias a su plantilla de chat multimodal y contexto de 32.768 tokens, puede responder preguntas multi-turno sobre el contenido de una o varias páginas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| olmOCR-Bench | 84,7 |
-| OmniParse-Bench | 84,37 |
-| OmniParse-Bench (inferencia multipaso) | 86,53 |
-| Error medio de carácter (10 lenguas africanas) | 2,90 % |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| olmOCR-Bench | 84,7 | Evaluación reportada por el autor |
+| OmniParse-Bench (OPB) | 84,37 | Inferencia de una pasada |
+| OmniParse-Bench (OPB) | 86,53 | Con harness de inferencia multi-paso |
+| Error medio de carácter (10 lenguas africanas) | 2,90% | Transcripción multilingüe |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos para MMLU, HumanEval, GSM8K u otros benchmarks de propósito general.
+No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K u otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en `bfloat16`, los 2.213.241.664 parámetros ocupan aproximadamente 4,4 GB de pesos, por lo que se recomienda al menos 8 GB de VRAM para margen de activaciones y caché KV; el repositorio completo ocupa 4,5 GB.
-- GPU recomendadas: A100, H100 o GPUs con al menos 8-16 GB de VRAM para servir con vLLM; una RTX 4090 (24 GB) es suficiente para inferencia en bfloat16 con contexto amplio.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en bfloat16; con cuantización no documentada no se puede confirmar requisitos menores.
-- Opciones de despliegue: Hugging Face Transformers (`Qwen3_5ForConditionalGeneration`, `AutoProcessor`), vLLM con API compatible con OpenAI (`vllm serve`, `--max-model-len 32768`, `--gpu-memory-utilization 0.90`). No se documentan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 4,5 GB solo para pesos (2,21 mil millones de parámetros a 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda reservar entre 6 y 10 GB según la longitud de contexto y el tamaño de imagen.
+- GPU recomendadas: A100 o H100 para servir con vLLM en producción con contexto completo de 32.768 tokens; RTX 4090 o GPUs con 16-24 GB para inferencia en bfloat16 con margen holgado.
+- Cabe en GPU de consumo: sí, con 8-12 GB de VRAM en cuantizaciones GGUF; en bfloat16 completo es ajustado en GPUs de 8 GB pero viable en 12 GB o más.
+- Ejecución en CPU: posible mediante los builds GGUF para llama.cpp y Ollama, con latencia mayor.
+- Opciones de despliegue: transformers (con `device_map="auto"`), vLLM con API compatible con OpenAI (`vllm serve`), llama.cpp y Ollama mediante GGUF.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables de la misma categoría (VLM de 2B para parsing documental) que permitan una comparación rigurosa de parámetros, contexto, benchmarks y licencia. Los únicos datos disponibles son los benchmarks propios del modelo (olmOCR-Bench 84,7; OmniParse-Bench 84,37) sin resultados de referencia de alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Soma-1X-lite | 2,21B | 32.768 | Parsing documental y OCR multilingüe | Apache 2.0 | Hugging Face, GGUF, vLLM |
+| Qwen/Qwen3.5-2B (modelo base) | ~2B | no disponible | Vision-lenguaje general | no disponible | Hugging Face |
+| Otros modelos de document parsing | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye datos de benchmarks ni especificaciones de modelos competidores directos en parsing documental, por lo que no es posible establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al ser un finetune de Qwen3.5-2B, puede heredar sesgos del modelo base.
-- Riesgo de alucinación: no cuantificado en la model card; en tareas de OCR y parsing, la generación de contenido no presente en la imagen es un riesgo inherente que debe validarse en producción.
-- Limitaciones de contexto o idioma: el contexto configurado es de 32.768 tokens; el soporte multilingüe se declara para trece idiomas, sin datos de rendimiento para el resto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia del modelo base Qwen/Qwen3.5-2B.
-- Caveats para producción: el modelo requiere los prompts específicos de entrenamiento (`system_prompt.txt` y `user_prompt.txt`); desviarse de ellos puede degradar la calidad. La inferencia recomendada usa `enable_thinking=False` y `do_sample=False`. Las coordenadas de las cajas usan una rejilla 0-1000 relativa a la imagen, por lo que el preprocesado (renderizado a 1792 píxeles de borde largo) debe ser consistente.
-- No se documentan tipos de cuantización soportados ni latencias, lo que limita la planificación de despliegues con restricciones estrictas de recursos.
+- No se han publicado en la información disponible datos sobre sesgos conocidos del modelo; al derivar de Qwen3.5-2B y entrenarse con datos multilingües, puede heredar sesgos del modelo base y del corpus de documentos utilizado.
+- Riesgo de alucinación inherente a los modelos generativos: en tareas de OCR y parsing puede generar texto o estructuras que no aparecen en la imagen, especialmente en documentos degradados, manuscritos difíciles o tablas complejas.
+- La cobertura lingüística declarada es de trece idiomas; para lenguas fuera de esa lista el rendimiento no está garantizado ni documentado.
+- La ventana de contexto de 32.768 tokens limita el número de páginas o la resolución de imagen procesables en una sola petición; documentos muy densos pueden requerir segmentación.
+- El harness multi-paso que eleva OmniParse-Bench a 86,53 implica reprocesar regiones y, por tanto, mayor coste computacional y latencia que la inferencia de una pasada.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las condiciones del modelo base Qwen3.5-2B por si imponen restricciones adicionales.
+- El modelo está especializado en documentos; su uso como modelo de propósito general fuera de tareas de visión documental no está validado en la información disponible.
+- Para producción se recomienda fijar `enable_thinking=False` y usar los prompts de sistema y usuario exactos del repositorio, ya que el modelo fue entrenado con ellos y desviarse puede degradar la salida estructurada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AminiTech/Soma-1X-lite
+- Modelo en Hugging Face: https://huggingface.co/AminiTech/Soma-1X-lite
+- Builds GGUF: https://huggingface.co/AminiTech/Soma-1X-lite-GGUF
 - Sitio del desarrollador: https://amini.ai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Prompts de referencia en el repositorio: `system_prompt.txt` y `user_prompt.txt` (https://huggingface.co/AminiTech/Soma-1X-lite/blob/main/system_prompt.txt, https://huggingface.co/AminiTech/Soma-1X-lite/blob/main/user_prompt.txt)
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos adicionales.

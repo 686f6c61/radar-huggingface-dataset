@@ -2,87 +2,82 @@
 
 ## Resumen
 
-ting-9b-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base ting-9b, publicada por el usuario mradermacher. No se trata de un modelo original, sino de una redistribucion optimizada para inferencia local: el autor ha aplicado cuantizacion con pesos ponderados y matrices de importancia (imatrix) sobre los pesos originales de birgermoell/ting-9b, generando un amplio abanico de variantes que van desde IQ1_S hasta Q6_K.
+Ting-9b-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo Ting-9b, publicada por el usuario mradermacher. El modelo original, desarrollado por birgermoell, es un transformer denso de 9.094.607.872 parámetros (aproximadamente 9,1 mil millones) orientado a razonamiento, uso de herramientas (tool use) y function calling, con etiquetas que lo identifican como parte del ecosistema OpenEuroLLM y con un enfoque especial en sueco. Esta versión GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El modelo subyacente cuenta con 9.094.607.872 parametros (aproximadamente 9,1 mil millones), lo que lo situa en la categoria de modelos de tamano medio, adecuados para despliegue en GPU de consumo con cuantizaciones agresivas o en estaciones de trabajo con VRAM moderada. La informacion disponible no detalla la arquitectura interna del modelo original, los datos de entrenamiento ni los idiomas soportados.
+La relevancia de esta ficha radica en que las cuantizaciones GGUF son la vía práctica para desplegar modelos de 9B en GPUs de consumo y en CPU, algo crítico para desarrolladores que quieren evaluar el modelo sin infraestructura de datacenter. El repositorio incluye cuantizaciones con imatrix (importancia matrix) generadas por mradermacher, lo que mejora la calidad respecto a cuantizaciones estáticas equivalentes en tamaño.
 
-La relevancia de esta publicacion radica en su utilidad practica: al ofrecer mas de veinte variantes de cuantizacion, permite a desarrolladores e investigadores elegir el equilibrio entre calidad y consumo de recursos segun su hardware. El tag "conversational" sugiere un uso orientado a dialogos, y la etiqueta "endpoints_compatible" indica compatibilidad con infraestructuras de despliegue estandar.
+No se dispone de información detallada sobre la arquitectura interna, los datos de entrenamiento ni los benchmarks del modelo base en la información proporcionada; esta ficha se limita a los datos verificables del repositorio y de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.094.607.872 (aprox. 9,1 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); pesos originales en safetensors segun metadatos |
+| Arquitectura | Transformer denso (detalles no disponibles) |
+| Parametros totales | 9.094.607.872 (~9,1B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (con imatrix) |
+| Idiomas soportados | sv, en, de, fr, es, it, pt, nl, da, fi, pl, cs, el, uk, ro |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ting-9b en los datos proporcionados. El repositorio es una conversion a GGUF del modelo original alojado en birgermoell/ting-9b, realizada con la herramienta de cuantizacion de llama.cpp (se infiere por el formato de los tags de metadatos: `quantize_version: 2`, `convert_type: hf`, `output_tensor_quantised: 1`).
+La información disponible no detalla la arquitectura interna del modelo base Ting-9b más allá de su naturaleza transformer densa con 9.094.607.872 parámetros. Las etiquetas de la model card indican que el modelo está orientado a razonamiento, tool use y function calling, y que forma parte del proyecto OpenEuroLLM, una iniciativa europea de modelos de lenguaje abiertos. El modelo base es birgermoell/ting-9b y esta versión es una cuantización del mismo, no un modelo entrenado de nuevo.
 
-Las cuantizaciones se han generado con pesos ponderados e imatrix, una tecnica que calcula matrices de importancia a partir de un corpus de calibracion para preservar mejor la calidad en las capas mas sensibles. El tag `nicoboss` en los metadatos sugiere el uso de un conjunto de calibracion asociado a ese identificador. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card del cuantizador no incluye información sobre innovaciones técnicas como decodificación especulativa o atención lineal. Las cuantizaciones se generaron con imatrix, un método que calcula la importancia de cada tensor para preservar mejor la calidad en tamaños reducidos.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el estandar de Hugging Face.
-- Inferencia local mediante llama.cpp y derivados (Ollama, LM Studio, etc.), gracias al formato GGUF.
-- Amplitud de cuantizaciones: permite ejecucion desde entornos con muy poca VRAM (IQ1_S, IQ2_XXS) hasta configuraciones de mayor fidelidad (Q6_K).
-- No se dispone de informacion sobre soporte de tool calling, agentes, vision, audio, modo thinking ni capacidades multilingues especificas.
+- Generación de texto conversacional en 15 idiomas europeos (sueco, inglés, alemán, francés, español, italiano, portugués, neerlandés, danés, finés, polaco, checo, griego, ucraniano y rumano).
+- Razonamiento (etiqueta "reasoning" en la model card).
+- Uso de herramientas y function calling (etiquetas "tool-use" y "function-calling").
+- Capacidad de agentes y razonamiento multi-paso, derivada de las etiquetas de tool use.
+- Enfoque especial en sueco (etiqueta "swedish" y "openeurollm").
+- Modo de investigación/preview (etiqueta "research-preview"), lo que sugiere que no es una versión final de producción.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: con las variantes Q4_K_M o Q5_K_M, el modelo puede gestionar dialogos en una GPU de consumo, permitiendo iterar sobre prompts y flujos sin coste de API.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2_XXS e IQ1_S permiten ejecutar un modelo de 9 B en GPUs de 6-8 GB o incluso en CPU con llama.cpp, a costa de cierta perdida de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de veinte variantes del mismo modelo, lo que facilita estudios empiricos sobre el impacto de la cuantizacion en la calidad de salida.
-- Servicio de inferencia self-hosted: mediante llama.cpp server o compatibles con endpoints, se puede exponer el modelo como API interna para aplicaciones de chat.
-- Filtrado y resumen de texto en pipelines offline: al no requerir conexion externa, es adecuado para procesar documentacion sensible en entornos aislados.
-- Educacion e investigacion: util como banco de pruebas para estudiar tecnicas de cuantizacion con imatrix frente a cuantizacion estandar en modelos de ~9 B.
+- Asistencia conversacional en sueco: el modelo está etiquetado específicamente para sueco y forma parte de OpenEuroLLM, por lo que es adecuado para atención al cliente y chatbots en ese idioma, con la ventaja de que las cuantizaciones Q4_K_M (5,8 GB) caben en GPUs de consumo.
+- Function calling en pipelines de automatización: la etiqueta "function-calling" indica que el modelo puede invocar herramientas, lo que permite integrarlo en flujos de trabajo que consultan APIs o bases de datos, ejecutando la inferencia localmente con llama.cpp.
+- Razonamiento multi-paso en entornos con recursos limitados: al ser un modelo de 9B cuantizado a IQ4_XS (5,3 GB), se puede desplegar en una RTX 3060 de 12 GB o incluso en CPU con 8-16 GB de RAM, lo que lo hace viable para prototipos de agentes en local.
+- Procesamiento multilingüe europeo: con 15 idiomas soportados, se puede usar para traducción, resumen o clasificación de documentos en entornos multilingües europeos, especialmente en combinación con el resto de modelos de OpenEuroLLM.
+- Evaluación e investigación de modelos abiertos: al ser una cuantización con licencia Apache 2.0, investigadores pueden reproducir experimentos y comparar la degradación de calidad entre cuantizaciones (de IQ1_S a Q6_K) sin restricciones de licencia.
+- Despliegue en edge o en servidores sin GPU: las cuantizaciones de menor tamaño (IQ2_XXS, 3,0 GB; IQ3_XXS, 4,0 GB) permiten ejecutar el modelo en dispositivos con poca memoria, útil para demos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (aproximada, segun cuantizacion y overhead de contexto):
-  - IQ1_S / IQ2_XXS / IQ2_XS: en torno a 3-4 GB.
-  - Q3_K_M / IQ3_XS / IQ3_S: en torno a 4-5 GB.
-  - Q4_K_M / IQ4_XS: en torno a 5,5-6,5 GB.
-  - Q5_K_M / Q5_K_S: en torno a 6,5-7,5 GB.
-  - Q6_K: en torno a 7,5-8,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones medias y altas; A100 o H100 para servir varias instancias o contextos largos.
-- Cabe en GPU de consumo: si, desde tarjetas de 8 GB (con cuantizaciones Q3/IQ3) hasta 12-16 GB (Q5/Q6). Las variantes IQ1/IQ2 permiten incluso GPUs de 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con la API de OpenAI a traves de llama.cpp server. vLLM y TGI no soportan GGUF de forma nativa generalizada, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles; dependen de la GPU, la cuantizacion y la longitud de contexto.
+- VRAM estimada para inferencia (según tamaño de cuantización): desde ~2,7 GB (IQ1_S) hasta ~7,6 GB (Q6_K) solo para los pesos; hay que añadir memoria para el contexto KV, que depende de la longitud de contexto no disponible.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para las cuantizaciones mayores; A100/H100 no son necesarias para un modelo de 9B.
+- Cabe en GPU de consumo: sí, las cuantizaciones Q4_K_M (5,8 GB) e IQ4_XS (5,3 GB) caben en GPUs de 8 GB o más; las de Q6_K (7,6 GB) requieren 10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio incluye archivos multi-parte que requieren concatenación según las instrucciones de TheBloke referenciadas en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| ting-9b-i1-GGUF (este) | 9,1 B | no disponible | GGUF (multiples quants) | no disponible | Cuantizaciones imatrix de ting-9b |
-| ting-9b (original) | 9,1 B | no disponible | safetensors | no disponible | Modelo base sin cuantizar |
-| Gemma 2 9B (referencia de tamano) | 9,2 B | 8.192 tokens | safetensors, GGUF | Gemma Terms | Modelo de Google, ampliamente cuantizado en GGUF |
-| Mistral 7B (referencia de tamano) | 7,2 B | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Alternativa consolidada de tamano similar |
-
-La comparacion con Gemma 2 9B y Mistral 7B se ofrece solo como referencia de categoria por tamano; no se dispone de datos de rendimiento de ting-9b que permitan una comparacion cuantitativa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede indicar que, por tamaño (9B) y licencia Apache 2.0, es comparable en categoría a otros modelos abiertos de ~7-9B, pero no hay datos de rendimiento para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre la licencia del modelo base ni de la cuantizacion, por lo que el uso comercial queda en incertidumbre hasta verificar la licencia de birgermoell/ting-9b.
-- Al ser una cuantizacion, las variantes de baja precision (IQ1, IQ2) pueden degradar notablemente la coherencia, el razonamiento y la fidelidad factual respecto al modelo original.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- Se desconoce la longitud de contexto soportada, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
-- No se han confirmado los idiomas soportados; el uso en castellano no esta verificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria de la calidad de las conversiones.
-- La fecha de creacion indicada (2026-11-26) es futura respecto a la mayoria de referencias actuales; conviene verificar la integridad y procedencia de los artefactos antes de usarlos en produccion.
+- La model card etiqueta el modelo como "research-preview", lo que indica que no está pensado para producción sin validación adicional.
+- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_XXS) degradan la calidad de forma notable; la propia model card las describe como "for the desperate" o "mostly desperate".
+- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones de contexto del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo de investigación, conviene verificar la licencia y condiciones del modelo base birgermoell/ting-9b antes de desplegarlo en producción.
+- El repositorio tiene 110 GB de tamaño total, lo que requiere descargar solo los archivos de la cuantización deseada, no el repositorio completo.
+- La información sobre idiomas proviene de las etiquetas de la model card; no se ha verificado el rendimiento real por idioma.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ting-9b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ting-9b-i1-GGUF
 - Modelo base: https://huggingface.co/birgermoell/ting-9b
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/ting-9b-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#ting-9b-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jarkkos/tampere-model",
+  "slug": "jarkkos-tampere-model",
+  "author": "jarkkos",
+  "url": "https://huggingface.co/jarkkos/tampere-model",
+  "created_at": "2026-12-04T11:15:48.000Z",
+  "updated_at": "2026-12-04T11:36:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fi"
+  ],
+  "tags": [
+    "safetensors",
+    "bloom",
+    "finnish",
+    "dialect",
+    "tampere",
+    "text-generation",
+    "fi",
+    "base_model:TurkuNLP/gpt3-finnish-small",
+    "base_model:finetune:TurkuNLP/gpt3-finnish-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 185720832,
+  "parameters_human": "185.7M",
+  "storage_bytes": 1485806337,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "TurkuNLP/gpt3-finnish-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

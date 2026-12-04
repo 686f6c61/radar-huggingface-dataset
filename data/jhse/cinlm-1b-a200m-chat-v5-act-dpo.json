@@ -5,7 +5,7 @@
   "author": "jhse",
   "url": "https://huggingface.co/jhse/CinLM-1B-A200M-Chat-V5-ACT-DPO",
   "created_at": "2026-12-03T16:30:50.000Z",
-  "updated_at": "2026-12-03T16:33:42.000Z",
+  "updated_at": "2026-12-03T20:00:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,6 +28,7 @@
     "en",
     "dataset:Polygl0t/gigaverbo-v2",
     "dataset:Polygl0t/gigaverbo-v2-synth",
+    "dataset:Polygl0t/gigaverbo-v2-sft",
     "dataset:HuggingFaceFW/fineweb-edu",
     "license:apache-2.0",
     "region:us"

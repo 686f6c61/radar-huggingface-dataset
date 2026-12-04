@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2-7B-sft-ultrachat-peers-pool-GGUF",
+  "slug": "mradermacher-qwen2-7b-sft-ultrachat-peers-pool-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2-7B-sft-ultrachat-peers-pool-GGUF",
+  "created_at": "2025-03-20T10:22:49.000Z",
+  "updated_at": "2026-12-04T07:15:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "trl",
+    "dpo",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146868096,
+  "storage_human": "68.1 GB",
+  "context_length": 131072,
+  "base_model": "AmberYifan/Qwen2-7B-sft-ultrachat-peers-pool",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

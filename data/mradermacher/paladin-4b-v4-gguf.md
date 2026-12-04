@@ -2,53 +2,49 @@
 
 ## Resumen
 
-Paladin-4b-v4-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Paladin-4b-v4, publicado originalmente por el usuario KeremTT en Hugging Face. El repositorio lo mantiene mradermacher, conocido por generar y distribuir versiones cuantizadas de modelos open source para su uso con llama.cpp y herramientas compatibles con GGUF.
+paladin-4b-v4 es un modelo de lenguaje de aproximadamente 4.022 millones de parametros (4B) orientado al ambito educativo y al turco, construido sobre la arquitectura Qwen3 y publicado por KeremTT. La version aqui descrita es una cuantizacion GGUF realizada por mradermacher, que distribuye el modelo en multiples formatos de precision para facilitar su ejecucion en hardware de consumo. El modelo original esta disponible en formato transformers y esta etiquetado como un LoRA fusionado (lora-merged), lo que indica que parte de una base Qwen3 sobre la que se ha aplicado un ajuste fino supervisado.
 
-El modelo base es un transformer de aproximadamente 4.000 millones de parametros (el nombre "4b" asi lo indica), aunque la model card no aporta detalles sobre arquitectura interna, datos de entrenamiento ni proceso de alineacion. La contribucion de este repositorio es exclusivamente la conversion y cuantizacion: ofrece el modelo en once variantes de precision (desde x-f16 hasta Q2_K, pasando por Q4_K_M, Q5_K_M, Q6_K, Q8_0 e IQ4_XS) para facilitar su despliegue en hardware con recursos limitados.
+La relevancia de esta ficha reside en que permite desplegar un modelo de 4B especializado en turco e ingles en entornos con recursos limitados, gracias a las cuantizaciones que van desde 1,8 GB (Q2_K) hasta 8,2 GB (f16). El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial, y su tamano compacto lo hace apto para inferencia en GPU de consumo e incluso en CPU.
 
-Es relevante ahora porque permite ejecutar un modelo de 4B en GPUs de consumo y en CPU mediante llama.cpp, Ollama o motores compatibles con GGUF. No obstante, la ausencia de documentacion tecnica sobre el modelo base limita seriamente la evaluacion de sus capacidades reales, por lo que debe tratarse con cautela en entornos de produccion.
+Al tratarse de una cuantizacion estatica de un modelo base poco documentado, no se dispone de informacion detallada sobre el dataset de entrenamiento, la longitud de contexto efectiva ni los resultados de benchmarks. Esta ficha refleja fielmente esa ausencia de datos, marcando como "no disponible" todo aquello que no consta en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~4B parametros; presumiblemente transformer) |
-| Parametros totales | ~4.000 millones (inferido del nombre, no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de Qwen3, segun tags del modelo) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | turco (tr) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors (modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Paladin-4b-v4. El nombre sugiere un transformer denso de aproximadamente 4.000 millones de parametros, pero la model card del repositorio cuantizado no incluye detalles sobre tipo de atencion, capas, dimensiones ocultas ni vocabulario.
+El modelo base KeremTT/paladin-4b-v4 se presenta como un LoRA fusionado sobre una arquitectura Qwen3, segun los tags de la model card. Esto implica que se toma un modelo Qwen3 preentrenado y se le aplica un ajuste fino mediante LoRA, cuyos pesos se fusionan posteriormente en el modelo final. La orientacion declarada es educativa y bilingue turco-ingles. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. La unica informacion tecnica disponible en la model card son metadatos del proceso de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf), que indican que la conversion se realizo desde pesos en formato Hugging Face a GGUF con cuantizacion de tensores de salida.
+La version distribuida por mradermacher es una cuantizacion estatica (quantize_version 2, output_tensor_quantised 1) generada con herramientas de conversion HF a GGUF. No se han generado cuantizaciones ponderadas ni con imatrix para este modelo, segun indica el propio autor de la cuantizacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de ~4B, aunque sin confirmacion documental.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-
-No se ha publicado informacion que permita confirmar ninguna capacidad especifica del modelo base.
+- Generacion de texto conversacional en turco e ingles, segun los tags del modelo (conversational, turkish, education).
+- Orientacion educativa: el tag "education" sugiere un ajuste orientado a tareas de aprendizaje y explicacion, aunque no se detallan las capacidades concretas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a turco e ingles segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local en hardware de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs con 4-6 GB de VRAM o en CPU, lo que permite experimentar con un LLM de 4B sin infraestructura dedicada.
-- Pruebas de integracion con llama.cpp y Ollama: el formato GGUF estandar facilita validar pipelines de inferencia local antes de comprometerse con modelos mayores.
-- Evaluacion comparativa interna: util como baseline de 4B en experimentos de calidad frente a otros modelos del mismo tamano, siempre que se validen sus capacidades de forma empirica.
-- Generacion de texto offline en entornos sin conectividad: al ser un modelo local en GGUF, puede desplegarse en dispositivos aislados para tareas de redaccion o resumen, previa validacion de calidad.
-- Fine-tuning o destilacion como base experimental: un modelo de 4B es manejable para experimentos de ajuste con LoRA en una sola GPU, aunque la falta de licencia clara es un riesgo.
-- Educacion y divulgacion: sirve para demostrar el flujo completo de cuantizacion y despliegue de un LLM en local con herramientas open source.
-
-En todos los casos, la ausencia de documentacion sobre el modelo base obliga a una validacion empirica previa antes de cualquier uso real.
+- Asistencia educativa en turco: el modelo puede emplearse para responder preguntas y explicar conceptos en turco, aprovechando su ajuste orientado al ambito educativo y su tamano compacto para despliegue en entornos escolares con hardware modesto.
+- Tutoria bilingue turco-ingles: al soportar ambos idiomas, puede usarse en plataformas de aprendizaje de idiomas para generar ejercicios, corregir textos o mantener conversaciones de practica.
+- Chatbot de atencion al cliente en turco: su tamano de 4B permite ejecutarlo en una unica GPU de consumo o en CPU con cuantizacion Q4_K_M (2,6 GB), lo que lo hace viable para servicios de soporte con presupuesto limitado.
+- Prototipado rapido en local: gracias a las cuantizaciones GGUF y su integracion con llama.cpp u Ollama, sirve para experimentar con un modelo turco sin necesidad de infraestructura en la nube.
+- Generacion de contenido educativo: redaccion de resumenes, preguntas de examen o material didactico en turco, dado el enfoque declarado del modelo.
+- Despliegue en dispositivos con poca VRAM: la cuantizacion Q2_K (1,8 GB) permite ejecutar el modelo en GPUs con 2-4 GB de VRAM o en sistemas embebidos, aunque con perdida de calidad.
+- Filtrado y clasificacion de texto en turco: su conocimiento del idioma lo hace util para tareas de preprocesamiento y clasificacion en pipelines de datos turcos.
 
 ## Benchmarks y rendimiento
 
@@ -56,46 +52,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~4B parametros):
-  - x-f16: ~8 GB.
-  - Q8_0: ~4,5 GB.
-  - Q6_K: ~3,5 GB.
-  - Q5_K_M: ~3 GB.
-  - Q4_K_M: ~2,5 GB.
-  - Q3_K_M: ~2 GB.
-  - Q2_K: ~1,5 GB.
-  - IQ4_XS: ~2,2 GB.
-  - Estas cifras son estimaciones orientativas basadas en el tamano tipico de un modelo de 4B; no estan confirmadas en la model card.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para las variantes de mayor precision; A100 o H100 solo si se necesita servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU con 6 GB o mas puede ejecutar las cuantizaciones Q4_K_M o inferiores; las variantes Q2_K y Q3_K_M pueden correr incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~1,8 GB
+  - Q3_K_S: ~2,0 GB
+  - Q3_K_M: ~2,2 GB
+  - Q3_K_L: ~2,3 GB
+  - IQ4_XS: ~2,4 GB
+  - Q4_K_S: ~2,5 GB
+  - Q4_K_M: ~2,6 GB
+  - Q5_K_S: ~2,9 GB
+  - Q5_K_M: ~3,0 GB
+  - Q6_K: ~3,4 GB
+  - Q8_0: ~4,4 GB
+  - f16: ~8,2 GB
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o A100 para formatos superiores. El modelo cabe holgadamente en GPUs de consumo.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 6 GB o mas para Q4_K_M, y en GPUs de 2-4 GB con Q2_K o Q3.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base original usa transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Paladin-4b-v4-GGUF | ~4B (inferido) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Llama 3.2-3B-Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | safetensors, GGUF | Hugging Face, Ollama |
+| paladin-4b-v4 (esta ficha) | ~4B | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en turco e ingles, orientacion educativa |
+| Qwen3 4B (base) | ~4B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base sobre el que se construye; capacidades generales |
+| Otros modelos turcos de ~4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-La comparativa se ofrece como referencia de categoria (modelos de ~3-4B). Paladin-4b-v4 carece de datos publicos de contexto, licencia y rendimiento, lo que impide una comparacion tecnica rigurosa frente a estas alternativas, que si documentan sus especificaciones y benchmarks.
+No se dispone de informacion suficiente para una comparativa cuantitativa con benchmarks frente a alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el modelo base: no se conocen arquitectura, datos de entrenamiento ni proceso de alineacion.
-- Licencia no especificada: no puede confirmarse el uso comercial; debe contactarse con el autor original (KeremTT) antes de cualquier despliegue productivo.
-- Idiomas soportados desconocidos: no hay garantia de calidad en castellano ni en otros idiomas.
-- Longitud de contexto desconocida: no puede planificarse su uso en tareas de contexto largo.
-- Riesgo de alucinacion: sin datos de alineacion ni benchmarks, el riesgo es indeterminado y probablemente alto en un modelo de 4B sin validacion.
-- Sesgos: no evaluados ni documentados.
-- Repositorio sin descargas ni likes en el momento de la consulta: senal de escasa validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; se recomienda Q4_K_M o superior para cualquier uso serio.
-- No apto para produccion sin una evaluacion previa exhaustiva y una clarificacion de la licencia.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de Qwen3 y de un ajuste fino no especificado, pueden heredarse sesgos del corpus de entrenamiento.
+- Riesgo de alucinacion: inherente a los modelos de 4B; no se han publicado evaluaciones que lo cuantifiquen.
+- Limitaciones de contexto o idioma: el modelo esta orientado a turco e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas. La longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3 y del ajuste LoRA original.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K_M presentan perdida de calidad segun el propio autor; se recomienda Q4_K_M o superior para uso en produccion. No existen cuantizaciones imatrix para este modelo, lo que puede afectar la calidad en formatos pequenos.
+- El modelo base esta poco documentado, lo que dificulta evaluar su idoneidad para tareas criticas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/paladin-4b-v4-GGUF
 - Modelo base: https://huggingface.co/KeremTT/paladin-4b-v4
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#paladin-4b-v4-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/dinov3",
   "created_at": "2026-10-28T15:55:32.000Z",
-  "updated_at": "2026-11-15T21:20:27.000Z",
+  "updated_at": "2026-12-02T14:08:39.000Z",
   "license": "dinov3-license",
   "license_family": "unknown",
   "pipeline_tag": "image-feature-extraction",

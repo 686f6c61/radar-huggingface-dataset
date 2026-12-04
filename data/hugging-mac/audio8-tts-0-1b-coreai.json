@@ -12,14 +12,14 @@
   "library": null,
   "languages": [],
   "tags": [
-    "safetensors",
     "coreai",
+    "safetensors",
     "audio8",
     "text-to-speech",
     "apple-silicon",
     "hugging-mac",
     "base_model:Edge0/Audio8-TTS-Preview-0.1b",
-    "base_model:finetune:Edge0/Audio8-TTS-Preview-0.1b",
+    "base_model:quantized:Edge0/Audio8-TTS-Preview-0.1b",
     "license:other",
     "region:us"
   ],

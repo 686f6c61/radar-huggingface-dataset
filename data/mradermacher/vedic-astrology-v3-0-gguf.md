@@ -2,109 +2,95 @@
 
 ## Resumen
 
-Vedic-Astrology-v3.0-GGUF es un repositorio de cuantizaciones en formato GGUF publicado por el usuario mradermacher a partir del modelo base YOUTUBE5678/Vedic-Astrology-v3.0. No se trata de un modelo entrenado por mradermacher, sino de una conversión a GGUF del modelo original, pensada para ejecución en local mediante llama.cpp y herramientas compatibles. El modelo base parece orientado a conversación sobre astrología védica, a juzgar por su nombre, aunque la model card del repositorio cuantizado no aporta ninguna descripción funcional.
+Vedic-Astrology-v3.0 es un modelo de lenguaje de aproximadamente 3.086 millones de parametros (3,08 mil millones) afinado para conversacion en ingles, presuntamente orientado a tematica de astrologia vedica. El modelo original fue publicado por el usuario GodX777 en Hugging Face; la ficha que nos ocupa es la cuantizacion GGUF realizada por mradermacher, un conocido generador de cuantizaciones estaticas para la comunidad de inferencia local.
 
-El modelo cuenta con 3.085.938.688 parámetros (aproximadamente 3,09 mil millones), lo que lo sitúa en la gama de modelos pequenos y manejables en hardware de consumo. El repositorio ocupa 27,9 GB en total, pero esto se debe a la suma de todos los archivos de cuantización incluidos; cada archivo individual pesa entre 1,4 GB (Q2_K) y 6,3 GB (f16). El idioma declarado es únicamente inglés.
+La relevancia de esta publicacion es practica: ofrece el modelo en formatos GGUF de entre 1,4 GB (Q2_K) y 6,3 GB (f16), lo que permite ejecutarlo en hardware de consumo con llama.cpp u Ollama. Al tratarse de una cuantizacion, no aporta informacion nueva sobre arquitectura, entrenamiento o datos; la model card se limita a listar los ficheros generados y a remitir a la model card del modelo base.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un fine-tune especializado en un dominio muy nicho (astrología védica) y cuantizado para despliegue local, lo que permite ejecutarlo en GPUs de gama de entrada o incluso en CPU. No se dispone de información sobre la arquitectura exacta, la longitud de contexto, el dataset de entrenamiento ni la licencia del modelo original.
+La informacion tecnica disponible es escasa: no se detallan arquitectura, longitud de contexto, licencia ni composicion del dataset de entrenamiento. Cualquier evaluacion rigurosa del modelo deberia remitirse al repositorio base GodX777/Vedic-Astrology-v3.0, cuya documentacion no forma parte de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se deduce transformer por el uso de transformers y GGUF, sin confirmar) |
-| Parametros totales | 3.085.938.688 (aprox. 3,09B) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | no disponible (modelo base: GodX777/Vedic-Astrology-v3.0; presumiblemente transformer decoder-only, sin confirmar) |
+| Parametros totales | 3.085.938.688 (3,08 mil millones) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en safetensors |
+| Tamano del repositorio | 27,9 GB |
+| Cuantizador | mradermacher |
+| Fecha de creacion | 2026-10-06 |
+| Ultima actualizacion | 2026-12-01 |
+| Descargas | 1590 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo original YOUTUBE5678/Vedic-Astrology-v3.0. El repositorio cuantizado no incluye config.json, ni detalles de atencion, ni numero de capas, ni dimensiones del modelo. Lo unico deducible es que se trata de un modelo de la libreria transformers convertido a GGUF, lo que en la practica implica casi siempre una arquitectura transformer decoder-only, pero esto no esta confirmado por el autor.
+No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El recuento de parametros (3,08 mil millones) y la etiqueta `transformers` sugieren un transformer decoder-only de escala pequena, pero no se confirma si emplea atencion completa, atencion lineal, arquitectura hibrida SSM o alguna variante MoE. Tampoco consta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT.
 
-Tampoco hay datos sobre el entrenamiento: se desconoce el numero de tokens utilizados, la composicion del dataset, si hubo fases de ajuste fino supervisado, RLHF o DPO, y si el modelo base subyacente fue entrenado desde cero o es un fine-tune de otro modelo. El repositorio de mradermacher unicamente documenta el proceso de cuantizacion (version 2 de quantize_version, output_tensor_quantised a 1, convert_type hf) y advierte de que no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion. No se describe ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, SSM, etc.).
+La unica innovacion tecnica documentada en esta ficha es la propia cuantizacion: mradermacher ha generado cuantizaciones estaticas (no ponderadas ni con imatrix) en doce variantes, desde Q2_K hasta f16. La model card indica explicitamente que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" aparece en el repositorio, lo que indica un uso previsto de dialogo multi-turno.
-- Dominio especializado: el nombre del modelo sugiere que esta ajustado para responder sobre astrologia vedica, aunque no hay documentacion que confirme el alcance real.
-- Idiomas: unicamente ingles declarado; no hay evidencia de capacidades multilingues.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Razonamiento, codigo y matematicas: no disponibles; sin benchmarks ni declaraciones del autor.
+- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
+- Especializacion tematica presunta en astrologia vedica, derivada del nombre del modelo base; no se documentan capacidades concretas adicionales.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun la etiqueta `language: en`.
+- No consta soporte de vision, audio ni modo thinking.
+- Compatible con endpoints de inferencia (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente conversacional de astrologia vedica en local: dado el tamano de 3,09B y las cuantizaciones Q4_K_S y Q4_K_M (1,9-2,0 GB), puede desplegarse en un portatil con GPU integrada o una GPU de gama de entrada para responder consultas sobre cartas astrales en ingles, sin conexion a internet.
-- Prototipado rapido de chatbots de nicho: al ser un fine-tune pequeno, sirve como banco de pruebas para evaluar si un modelo de 3B es suficiente para un dominio concreto antes de invertir en modelos mayores.
-- Generacion de contenido editorial: redaccion de textos divulgativos o descriptivos sobre astrologia vedica en ingles, con revision humana posterior.
-- Despliegue en dispositivos con recursos limitados: con la cuantizacion Q2_K (1,4 GB) puede ejecutarse en CPU mediante llama.cpp en equipos sin GPU dedicada, util para demos offline.
-- Base para nuevos ajustes finos: al disponer de pesos GGUF y del modelo base publico en Hugging Face, un desarrollador puede partir de el para un fine-tune adicional en otro dominio relacionado (por ejemplo, astrologia occidental o numerologia).
-- Educacion y experimentacion: uso en cursos o talleres sobre cuantizacion GGUF, ya que el repositorio incluye hasta doce variantes de cuantizacion con tamanos y notas de calidad, lo que permite estudiar el compromiso entre tamano y fidelidad.
-- Investigacion sobre sesgos en dominios esotericos: analizar como un modelo pequeno especializado reproduce o amplifica creencias y afirmaciones pseudocientificas al ser consultado sobre astrologia.
+- Consultas conversacionales sobre astrologia vedica: el modelo puede mantener dialogos multi-turno en ingles sobre terminologia, cartas astrales y conceptos vedicos, aunque no se ha verificado la calidad ni la exactitud de las respuestas.
+- Prototipado de chatbots tematicos: por su tamano reducido (3,08 mil millones de parametros) y sus cuantizaciones de 1,4 a 3,4 GB, es adecuado para probar rapidamente asistentes especializados en entornos de desarrollo sin infraestructura dedicada.
+- Inferencia local en portatiles: las variantes Q4_K_S y Q4_K_M (1,9 y 2,0 GB) permiten ejecutar el modelo en CPU con llama.cpp u Ollama, util para demos offline.
+- Experimentacion educativa: sirve como ejemplo de pipeline de cuantizacion GGUF y de despliegue de modelos pequenos en hardware de consumo.
+- Generacion de contenido divulgativo en ingles: puede redactar textos introductorios sobre astrologia vedica, siempre con revision humana por el riesgo de alucinacion en un dominio sin base cientifica.
+- Base para fine-tuning posterior: al ser un modelo pequeno, puede servir como punto de partida para ajustes especificos en dominios esotericos o culturales, aunque la licencia no disponible impide confirmar si el uso comercial esta permitido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio cuantizado ni los metadatos de Hugging Face incluyen puntuaciones de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion. El autor unicamente menciona un grafico externo de ikawrakow sobre perplejidad relativa entre tipos de cuantizacion, sin valores concretos asociados a este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin cache KV):
-  - Q2_K: 1,4 GB
-  - Q3_K_S: 1,6 GB
-  - Q3_K_M: 1,7 GB
-  - Q3_K_L: 1,8 GB
-  - IQ4_XS: 1,9 GB
-  - Q4_K_S: 1,9 GB
-  - Q4_K_M: 2,0 GB
-  - Q5_K_S: 2,3 GB
-  - Q5_K_M: 2,3 GB
-  - Q6_K: 2,6 GB
-  - Q8_0: 3,4 GB
-  - f16: 6,3 GB
-- A estas cifras hay que sumar el consumo de la cache KV, que depende de la longitud de contexto y del numero de capas; dado que se desconoce la arquitectura, no puede calcularse con precision.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para las cuantizaciones Q4 y Q5 (RTX 3050, RTX 4060, GTX 1660, RTX 2060, etc.). Para Q8_0 se recomiendan 6 GB o mas. La version f16 requiere al menos 8 GB.
-- Si cabe en GPU de consumo: si, es uno de los puntos fuertes del modelo. Las cuantizaciones Q4_K_S y Q4_K_M (marcadas como "fast, recommended") caben comodamente en GPUs de 4 GB.
-- Tambien puede ejecutarse unicamente en CPU con llama.cpp, especialmente con Q2_K y Q3, aunque la latencia sera mayor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, llama-cpp-python, text-generation-webui y cualquier runtime compatible con GGUF. El soporte de vLLM para GGUF es experimental. TGI no soporta GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 1,4 GB (Q2_K), 2,0 GB (Q4_K_M), 3,4 GB (Q8_0) y 6,3 GB (f16), mas el overhead del contexto y del runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad. En entornos profesionales, A100 o H100 no aportan ventaja significativa por el reducido tamano del modelo.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM; tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo que permitan una comparacion cuantitativa fiable. La siguiente tabla compara unicamente parametros y contexto declarados publicamente por los autores de cada modelo, no resultados de evaluacion. Los datos del modelo objeto de la ficha son los unicos extraidos del repositorio; los de las alternativas son especificaciones publicas de sus respectivos autores y pueden variar segun la version.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Vedic-Astrology-v3.0 (esta ficha) | 3,08 B | no disponible | no disponible | GGUF, safetensors | Afinado tematico en astrologia vedica, solo ingles |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion sobre alternativas equivalentes en la documentacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vedic-Astrology-v3.0 (GGUF) | 3,09B | no disponible | no disponible | Hugging Face (mradermacher) |
-| Qwen2.5-3B-Instruct | aprox. 3,09B | 32.768 tokens | Apache 2.0 | Hugging Face |
-| Llama-3.2-3B-Instruct | aprox. 3,21B | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
-| Phi-3.5-mini-instruct | aprox. 3,8B | 128.000 tokens | MIT | Hugging Face |
-
-Nota: el recuento exacto de parametros de Vedic-Astrology-v3.0 (3.085.938.688) coincide con el de la familia Qwen2.5-3B, lo que podria indicar que el modelo base deriva de ella, pero esto no esta confirmado por el autor y debe tratarse como una mera observacion.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card del modelo original accesible en esta informacion, ni detalles sobre entrenamiento, arquitectura o datos utilizados.
-- Licencia no especificada: al no declararse licencia, no puede asumirse permiso para uso comercial. Es imprescindible contactar con el autor original (YOUTUBE5678) antes de cualquier despliegue en produccion.
-- Riesgo elevado de alucinacion: un modelo de 3B ajustado a un dominio esoterico tiene alta probabilidad de generar afirmaciones inventadas con apariencia de rigor. No debe usarse para asesoramiento real de ningun tipo.
-- Idioma: solo ingles declarado. No hay garantia de un rendimiento correcto en castellano ni en otros idiomas.
-- Contexto desconocido: al ignorarse la longitud de contexto, no puede planificarse el uso en conversaciones largas ni en tareas de resumen de documentos extensos.
-- Popularidad nula: 0 descargas y 0 "likes" en el momento de los datos. No existe validacion por parte de la comunidad, lo que incrementa el riesgo de fallos no documentados.
-- Fecha de publicacion inusual: los metadatos indican creacion en octubre de 2026, posterior a la fecha habitual de referencia; conviene verificar la vigencia real del repositorio antes de confiar en el.
-- Cuantizaciones de baja calidad: Q2_K y Q3_K_M degradan notablemente la fidelidad; el propio autor etiqueta Q3_K_M como "lower quality" y Q6_K como "very good quality". Para uso serio, se recomienda Q4_K_M o superior.
-- Sin cuantizaciones ponderadas/imatrix: el autor indica que no estan disponibles, por lo que la perdida de calidad respecto al modelo original puede ser mayor de lo habitual en las cuantizaciones pequenas.
+- La licencia no esta disponible, lo que impide confirmar si se permite el uso comercial; debe consultarse el repositorio base antes de cualquier despliegue en produccion.
+- El modelo esta etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La tematica de astrologia vedica carece de base cientifica; el modelo puede generar afirmaciones plausibles pero no verificables, con riesgo elevado de alucinacion en un dominio sin ground truth objetivo.
+- No se documentan sesgos conocidos, pero al no disponer de informacion sobre el dataset de entrenamiento no puede descartarse la presencia de sesgos culturales o religiosos.
+- La longitud de contexto es desconocida, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
+- Las cuantizaciones Q2_K y Q3_K_M presentan perdida de calidad documentada por el propio cuantizador; para produccion se recomienda Q4_K_M o superior.
+- El modelo base tiene solo 3,08 mil millones de parametros, por lo que su capacidad de razonamiento complejo, codigo y matematicas es previsiblemente limitada en comparacion con modelos de mayor escala.
+- No hay resultados de benchmarks publicados que permitan validar su calidad frente a alternativas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Vedic-Astrology-v3.0-GGUF
-- Modelo base: https://huggingface.co/YOUTUBE5678/Vedic-Astrology-v3.0
-- Pagina de descargas del autor: https://hf.tst.eu/model#Vedic-Astrology-v3.0-GGUF
-- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- README de referencia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de perplejidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Sitio del patrocinador (nethype GmbH): https://www.nethype.de/
+- Modelo base: https://huggingface.co/GodX777/Vedic-Astrology-v3.0
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Vedic-Astrology-v3.0-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

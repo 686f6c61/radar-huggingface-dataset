@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-ROCmFPX es una cuantización GGUF, publicada por el usuario Harsha001, de orcarouter/Qwen3.8-27B-Uncensored, una versión "abliterated" (con la alineación de seguridad eliminada) del modelo denso de razonamiento Qwen3.8-27B de Qwen. El problema que resuelve esta publicación es doble: por un lado, ofrece una variante sin negativas de servicio del modelo base; por otro, adapta los pesos a los formatos de bajo bit ROCmFPX, un fork de llama.cpp con tipos de peso optimizados para GPU de AMD (Vulkan y HIP/ROCm), pensado especialmente para aceleradores como el Strix Halo de AMD.
+Qwen3.8-27B-Uncensored-ROCmFPX es una cuantizacion GGUF del modelo denso de razonamiento Qwen3.8-27B, en su variante abliterated (sin alineamiento de seguridad) publicada por orcarouter. El autor de esta ficha de cuantizacion es Harsha001, que aplica los formatos de bajo bit ROCmFPX, un fork de llama.cpp orientado a GPU AMD (Vulkan y HIP/ROCm). El modelo resuelve el problema de ejecutar un transformer denso de 27.320 millones de parametros en hardware AMD de consumo y en equipos Strix Halo, donde las cuantizaciones estandar de llama.cpp no aprovechan los kernels especificos de esta plataforma.
 
-La relevancia de esta ficha está en su nicho muy concreto: usuarios con hardware AMD (RX 7900, Strix Halo con 32 GB de memoria unificada) que quieren ejecutar un modelo de razonamiento multimodal de 27B en 4 bits con buen rendimiento local. El modelo conserva las capacidades del original, incluyendo razonamiento con bloque `<think>`, entrada de imágenes mediante un proyector de visión F16 y soporte de inglés y chino. No es una publicación oficial de Qwen ni de OrcaRouter, y los archivos requieren obligatoriamente el fork ROCmFPX: no cargan en llama.cpp estándar, LM Studio ni Ollama.
+La relevancia actual del artefacto es doble: por un lado demuestra el estado de las cuantizaciones de 4 y 6 bits con matriz de importancia (imatrix) sobre un modelo de razonamiento de 27B; por otro, expone con mediciones de perplejidad y divergencia KL que las cuantizaciones propietarias no siempre superan a un Q4_K_M estandar. El repositorio incluye cuatro variantes de pesos (8, 6 y dos de 4 bits), un proyector de vision F16 y una tabla de calidad medida sobre WikiText-2.
+
+El modelo base conserva las capacidades del Qwen3.8-27B original: razonamiento con etiquetas think, entrada de imagen y texto, y soporte de ingles y chino. La licencia es Apache-2.0. El repositorio declara 1.676 descargas y 1 like, y los archivos no han sido probados todavia en hardware AMD segun la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de razonamiento (base Qwen3.8-27B), multimodal (texto + imagen) |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha (el ejemplo de ejecución usa 32.768 tokens con `-c 32768`) |
-| Tipos de cuantizacion | ROCmFPX 8-bit (`Q8_0_ROCMFPX`), 6-bit (`Q6_0_ROCMFPX`), 4-bit (`Q4_0_ROCMFP4_STRIX_O8`, `Q4_0_ROCMFP4_FAST`); también BF16 como referencia |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tipos propietarios del fork ROCmFPX, cuantizados con imatrix); proyector de visión en GGUF F16 |
+| Arquitectura | Transformer denso (modelo base Qwen3.8-27B), con cabeza de decodificacion especulativa MTP en el original (no incluida en estos GGUF) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de ejecucion de la model card; contexto nativo del base no disponible |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_0_ROCMFPX (6 bits, etiquetado Q6_K en el nombre de archivo), Q4_0_ROCMFP4_STRIX_O8, Q4_0_ROCMFP4_FAST; proyector de vision F16 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (requiere el fork ROCmFPX; no carga en llama.cpp, LM Studio u Ollama estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B, un transformer denso (no MoE) de 27,3 mil millones de parámetros con capacidades de razonamiento: genera por defecto un bloque `<think>` antes de la respuesta final. Es multimodal (pipeline image-text-to-text) mediante un proyector de visión distribuido aparte en F16. La versión "uncensored" fue creada por orcarouter mediante el proceso de abliteration, una técnica que edita los pesos para suprimir las direcciones de activación responsables de las negativas, eliminando la alineación de seguridad sin reentrenamiento completo. No hay datos publicados sobre tokens de entrenamiento ni composición del dataset del modelo base en la información disponible.
+El modelo base es un transformer denso de 27.320 millones de parametros derivado de Qwen3.8-27B, un modelo de razonamiento de Qwen. Sobre el se aplico un proceso de abliteration (eliminacion de rechazos) por parte de orcarouter, que dio lugar a Qwen3.8-27B-Uncensored. El modelo original incorpora una cabeza de decodificacion especulativa MTP que esta version GGUF no incluye, por lo que se pierde esa aceleracion. El pipeline declarado es image-text-to-text, con un proyector de vision separado en F16 (`mmproj-Qwen3.8-27B-Uncensored-F16.gguf`) que se carga con `--mmproj`.
 
-La innovación principal de esta publicación no está en el modelo sino en la cuantización: los archivos usan los tipos de peso de bajo bit de ROCmFPX, un fork de llama.cpp con kernels para AMD (Vulkan y HIP/ROCm). La cuantización se realizó con matriz de importancia (imatrix) calculada sobre el GGUF BF16 con texto de calibración general (`calibration_datav3`) en bloques de 512 tokens. La variante recomendada `_O8` mantiene la capa de salida a 8 bits (`q8_0_rocmfpx`), lo que reduce la divergencia KL de 0,0432 a 0,0334 por solo 0,6 GB adicionales. Cabe destacar que el cabezal de decodificación especulativa MTP del modelo original no está incluido en estos GGUF.
+La cuantizacion se realizo en cuatro pasos documentados: conversion a GGUF BF16 y del proyector de vision con el script del fork; generacion de una matriz de importancia desde el BF16 sobre el corpus de calibracion `calibration_datav3` en fragmentos de 512 tokens; ejecucion de `llama-quantize --imatrix` una vez por tipo, con `--output-tensor-type q8_0_rocmfpx` para la variante _O8; y evaluacion de calidad decodificando cada cuantizacion a F16 con el codigo CPU del fork y midiendo en una GPU NVIDIA con kernels estandar. No se detalla el volumen de tokens de entrenamiento del modelo base ni la composicion del dataset, y no se especifica si hubo RLHF o DPO en el base.
+
+La innovacion tecnica principal es el uso de tipos de peso de bajo bit propios de ROCmFPX (ROCmFP4, ROCmFPX) disenados para GPU AMD con escalas por bloque, mas una variante STRIX pensada para Strix Halo que mantiene la capa de salida en 8 bits. Las mediciones indican que el beneficio es de velocidad, no de fidelidad: el Q4_K_M estandar de llama.cpp (16,8 GB) obtiene PPL 5,9486, KLD 0,0138 y 94,89% de mismo token superior, mejor que ambos archivos ROCmFPX de 4 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional con razonamiento explícito: el modelo produce por defecto un bloque `<think>` antes de la respuesta, configurable mediante la plantilla Jinja (`--jinja`).
-- Entrada multimodal de imágenes: existe un proyector de visión (`mmproj-Qwen3.8-27B-Uncensored-F16.gguf`) para usar el modelo con `--mmproj`, aunque el autor indica que no ha sido probado con estos archivos cuantizados.
-- Razonamiento multi-paso en problemas complejos, heredado del modelo base de razonamiento Qwen3.8.
-- Respuestas sin negativas de servicio: al estar abliterated, atiende peticiones que el modelo original rechazaría (con las responsabilidades legales y éticas correspondientes para el usuario).
-- Soporte bilingüe inglés y chino.
-- Compatibilidad con el ecosistema llama.cpp (servidor `llama-server`), pero solo a través del fork ROCmFPX.
-- Sin datos publicados sobre tool calling, function calling o soporte de agentes en la información disponible.
+- Generacion de texto y razonamiento multi-paso: el modelo piensa antes de responder por defecto, usando etiquetas think.
+- Entrada de imagen y texto (image-text-to-text) mediante el proyector de vision F16, cargado con `--mmproj`; la model card advierte que no se ha probado con estos archivos.
+- Generacion de codigo y matematicas: capacidades heredadas del base Qwen3.8-27B, sin benchmarks publicados en esta ficha.
+- Soporte multilingue limitado a ingles y chino.
+- Conversacion multi-turno con plantilla Jinja (`--jinja`).
+- Sin alineamiento de seguridad: responde a peticiones que el modelo original rechaza.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y orquestacion: no disponible en la informacion proporcionada.
+- Modo thinking: activado por defecto; los parametros de muestreo recomendados son temp 1.0, top-p 0.95 y top-k 20.
 
 ## Casos de uso
 
-- Inferencia local en Strix Halo (Ryzen AI Max): el archivo `Q4_0_ROCMFP4_STRIX_O8` de 15,6 GB está diseñado específicamente para caber en los 32 GB de memoria unificada de estos SoC, permitiendo un asistente de razonamiento privado sin nube.
-- Estaciones de trabajo con GPU AMD RX 7900: mediante el backend HIP/ROCm del fork (`gfx1100`), se puede servir el modelo a velocidad nativa AMD sin recurrir a cuants estándar de llama.cpp.
-- Investigación en abliteration y alineación: al ser una variante sin negativas de un modelo de razonamiento conocido, resulta útil para estudiar cómo la eliminación de la alineación afecta al comportamiento y a la calidad del razonamiento.
-- Comparación de esquemas de cuantización de bajo bit: la ficha publica métricas de perplejidad, KLD y coincidencia de top-1 frente a BF16, útil como referencia para quien evalúe formatos FPX frente a K-quants clásicos.
-- Chat privado multilingüe (inglés/chino) con contexto de 32K tokens: adecuado para asistentes personales que procesan documentos largos sin enviar datos a terceros.
-- Prototipado de aplicaciones multimodales en local: el proyector de visión F16 permite experimentar con entrada de imágenes (previa validación, dado que no está probado por el autor).
-- Generación de contenido sin filtros bajo control del usuario: para casos donde las negativas del modelo original bloquean tareas legítimas (escritura creativa madura, análisis de texto sensible), asumiendo el usuario toda la responsabilidad del uso.
+- Razonamiento local en equipos Strix Halo: con el archivo Q4_0_ROCMFP4_STRIX_O8 (15,6 GB) el modelo cabe en una GPU de 32 GB o en un equipo Strix Halo, permitiendo razonamiento de 27B en hardware integrado AMD con contexto de 32.768 tokens.
+- Analisis de imagenes en local: cargando el proyector F16 con `--mmproj` se puede hacer descripcion de imagenes, extraccion de texto o preguntas sobre capturas, util en entornos sin conexion; conviene validar antes la compatibilidad, no probada por el autor.
+- Investigacion sobre alineamiento y seguridad: al ser una variante abliterated, sirve para estudiar como se comporta un modelo sin rechazos en tareas de red teaming controlado, comparando respuestas con el base alineado.
+- Procesamiento de documentacion tecnica en ingles y chino: la ventana de 32.768 tokens permite resumir manuales, contratos o informes bilingues en una sola pasada.
+- Generacion de codigo asistida en estaciones de trabajo AMD: el modelo puede integrarse en un servidor `llama-server` local para autocompletado y explicacion de codigo, aceptando el coste de fidelidad de la cuantizacion de 4 bits a cambio de velocidad.
+- Despliegue de un servidor de inferencia privado: `llama-server` con `-ngl 999 -fa on` expone una API compatible con endpoints, adecuada para prototipos internos donde la privacidad del dato prima sobre la calidad maxima.
+- Evaluacion de cuantizaciones: el repositorio incluye metricas de PPL, KLD y mismo token superior, lo que lo convierte en un caso de estudio util para comparar formatos de bajo bit en AMD frente a Q4_K_M estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se han publicado mediciones de calidad de cuantización sobre WikiText-2 (40 bloques de 512 tokens), con BF16 como referencia (PPL 5,9336):
+Calidad medida sobre WikiText-2 test, 40 fragmentos de 512 tokens. Referencia BF16: perplejidad 5,9336. KLD es la divergencia KL media de la distribucion del siguiente token respecto a BF16 (menor es mejor); mismo token superior indica la frecuencia con la que la cuantizacion elige el mismo token que BF16.
 
-| Archivo | Tamaño | PPL | KLD | Mismo top-1 |
+| Archivo | Tamano | PPL | KLD | Mismo token superior |
 |---|---:|---:|---:|---:|
-| `Q8_0_ROCMFPX` | 28,2 GB | 5,9587 | 0,0033 | 97,49 % |
-| `Q6_K_ROCMFPX` | 22,5 GB | 5,9435 | 0,0043 | 96,90 % |
-| `Q4_0_ROCMFP4_STRIX_O8` (recomendado) | 15,6 GB | 5,9958 | 0,0334 | 91,80 % |
-| `Q4_0_ROCMFP4_FAST` | 14,6 GB | 6,0810 | 0,0440 | 89,43 % |
-| Referencia: `Q4_K_M` estándar de llama.cpp | 16,8 GB | 5,9486 | 0,0138 | 94,89 % |
+| Q8_0_ROCMFPX | 28,2 GB | 5,9587 | 0,0033 | 97,49% |
+| Q6_K_ROCMFPX (pesos Q6_0_ROCMFPX) | 22,5 GB | 5,9435 | 0,0043 | 96,90% |
+| Q4_0_ROCMFP4_STRIX_O8 | 15,6 GB | 5,9958 | 0,0334 | 91,80% |
+| Q4_0_ROCMFP4_FAST | 14,6 GB | 6,0810 | 0,0440 | 89,43% |
+| Q4_K_M estandar de llama.cpp (referencia) | 16,8 GB | 5,9486 | 0,0138 | 94,89% |
 
-Dato relevante: el `Q4_K_M` estándar está más cerca de BF16 que ambos cuants ROCmFPX de 4 bits; los archivos ROCmFPX se eligen por velocidad en AMD, no por fidelidad.
+Mediciones adicionales no publicadas en tabla: Q4_0_ROCMFP4_STRIX simple (15,0 GB, KLD 0,0432), FAST con salida en 8 bits (15,6 GB, KLD 0,0341), STRIX con atencion y salida en 8 bits (19,2 GB, KLD 0,0243) y Q3_0_ROCMFPX (15,2 GB, KLD 0,0645). No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 28,2 GB para el cuant de 8 bits, 22,5 GB para el de 6 bits y 14,6–15,6 GB para los de 4 bits (más la KV cache, que crece con el contexto; el ejemplo usa 32.768 tokens).
-- GPU recomendadas: Strix Halo (AMD Ryzen AI Max, gfx1151, 32 GB de memoria unificada) para el archivo `_O8` de 15,6 GB; Radeon RX 7900 (gfx1100) vía HIP/ROCm; en general cualquier GPU AMD compatible con Vulkan o ROCm soportada por el fork. El autor advierte que los archivos aún no han sido probados en hardware AMD.
-- Consumer GPU NVIDIA: no es el objetivo de estos archivos; para NVIDIA con llama.cpp estándar conviene un GGUF clásico (por ejemplo el `Q4_K_M` de 16,8 GB), que cabe en una RTX 4090 de 24 GB. Los archivos ROCmFPX no cargan en builds estándar.
-- Despliegue: exclusivamente mediante el fork ROCmFPX (compilación con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON` y objetivo `llama-server`). No compatible con llama.cpp estándar, LM Studio, Ollama ni otros runtimes sin soporte ROCmFPX.
-- Configuración de muestreo recomendada (de la `generation_config.json` original): `--temp 1.0 --top-p 0.95 --top-k 20`, con `-fa on` (flash attention) y `--jinja`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 28,2 GB para Q8_0, 22,5 GB para Q6, 15,6 GB para STRIX_O8 y 14,6 GB para FAST, mas overhead de contexto KV cache para 32.768 tokens.
+- GPU recomendadas: AMD con soporte ROCm o Vulkan, incluida gfx1151 (Strix Halo) y gfx1100 (RX 7900) segun los ejemplos de compilacion; el autor no ha probado los archivos en hardware AMD.
+- Cabe en GPU de consumo: si, en GPU AMD de 16 GB o mas para los archivos de 4 bits, y en 24 GB para el de 6 bits; el de 8 bits requiere 32 GB o mas.
+- Opciones de despliegue: exclusivamente el fork HarshaVardhan3002/ROCmFPX de llama.cpp, compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON`; llama.cpp estandar, LM Studio y Ollama no cargan estos archivos.
+- Latencia y throughput: no disponible; no se publican medidas de tokens por segundo.
+- Nota de calidad: para maxima fidelidad sin necesidad de los tipos ROCmFPX, el autor recomienda un Q4_K_M estandar, que queda mas cerca de BF16 que ambos archivos de 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion destacada | Licencia | Particularidad |
-|---|---|---|---|---|---|
-| Harsha001/Qwen3.8-27B-Uncensored-ROCmFPX | 27,3 B | 32.768 tokens (ejemplo de uso) | ROCmFPX 4/6/8-bit | Apache-2.0 | Tipos de peso para AMD, abliterated, multimodal |
-| Qwen3.8-27B (base oficial de Qwen) | 27,3 B | No disponible en la información proporcionada | GGUF estándar (Q4_K_M, etc.) | Apache-2.0 | Con alineación de seguridad, cabezal MTP incluido |
-| orcarouter/Qwen3.8-27B-Uncensored | 27,3 B | No disponible en la información proporcionada | Safetensors (BF16) y GGUF OrcaSAQ2 | Apache-2.0 | Misma base abliterated, sin tipos ROCmFPX |
+| Modelo | Parametros | Contexto | Calidad (KLD vs BF16) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen3.8-27B-Uncensored-ROCmFPX (Q4 STRIX_O8) | 27,3B | 32.768 (ejemplo) | 0,0334 | Apache-2.0 | GGUF solo con fork ROCmFPX |
+| Qwen3.8-27B-Uncensored Q4_K_M estandar | 27,3B | 32.768 (ejemplo) | 0,0138 | Apache-2.0 | GGUF en llama.cpp estandar |
+| orcarouter/Qwen3.8-27B-Uncensored (OrcaSAQ2 GGUF) | 27,3B | no disponible | no disponible | Apache-2.0 | GGUF, mismo modelo base |
+| Qwen3.8-27B (original alineado) | 27,3B | no disponible | referencia BF16 | Apache-2.0 | safetensors y GGUF comunidad |
 
-En resumen: frente al modelo oficial de Qwen, esta variante sacrifica la alineación de seguridad y el cabezal MTP; frente a otros cuants del modelo abliterated, ofrece mayor velocidad en GPU AMD a costa de una fidelidad ligeramente menor a BF16 en 4 bits.
+La comparativa se limita al mismo modelo base en distintos formatos porque no se dispone de datos de benchmarks de tareas frente a otros modelos de 27B. La diferencia clave entre las variantes ROCmFPX y el Q4_K_M estandar es la fidelidad: el estandar gana en KLD y mismo token superior, mientras que los archivos ROCmFPX estan pensados para velocidad en AMD.
 
 ## Limitaciones y advertencias
 
-- Alineación de seguridad eliminada: el modelo abliterated responderá a peticiones que el modelo original rechazaría. El usuario es plenamente responsable del uso y del contenido generado. Su empleo conlleva riesgos éticos y legales significativos.
-- Riesgo de alucinación: inherente a cualquier LLM; no hay datos que indiquen si la abliteration la agrava, pero la edición de pesos puede degradar comportamientos aprendidos.
-- Compatibilidad restringida: los archivos requieren el fork ROCmFPX; no funcionan en llama.cpp estándar, LM Studio ni Ollama. Además, el autor advierte que no han sido probados todavía en hardware AMD.
-- Fidelidad de cuantización: los cuants ROCmFPX de 4 bits están más lejos de BF16 (KLD 0,0334–0,0440) que un `Q4_K_M` estándar (KLD 0,0138). Si no se necesita la velocidad AMD, es preferible el cuant estándar.
-- Visión sin verificar: el proyector F16 se distribuye pero no ha sido probado con estos archivos cuantizados.
-- Sin cabezal MTP: la decodificación especulativa del modelo original no está incluida, lo que puede reducir el throughput respecto a la versión oficial.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Mediciones de calidad realizadas descodificando por CPU y evaluando en GPU NVIDIA con kernels estándar; los resultados en GPU AMD pueden diferir ligeramente por el orden de cálculo.
-- Publicación no oficial: no es un release de Qwen ni de OrcaRouter, con solo 609 descargas y escaso historial de uso comunitario.
+- Alineamiento de seguridad eliminado por los autores: el modelo responde a peticiones que el original rechaza; la responsabilidad de uso y de las salidas recae en el usuario.
+- No probado en hardware AMD: el propio autor advierte que los archivos no se han testado en GPU AMD, pese a estar disenados para ellas.
+- Compatibilidad restringida: requiere el fork ROCmFPX; llama.cpp estandar, LM Studio y Ollama pueden no cargarlos.
+- Fidelidad inferior al Q4_K_M estandar en los archivos de 4 bits: KLD de 0,0334 y 0,0440 frente a 0,0138, con menor tasa de mismo token superior.
+- Sin cabeza MTP: se pierde la decodificacion especulativa del modelo original, lo que afecta al throughput.
+- Vision no validada: el proyector F16 no se ha probado con estos archivos.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas en esta ficha; al tratarse de un modelo abliterated, los sesgos del base pueden aflorar sin filtros de rechazo.
+- Contexto efectivo no documentado mas alla del ejemplo de 32.768 tokens; no se confirma la ventana nativa del base.
+- Repositorio con muy baja adopcion (1.676 descargas, 1 like) y actualizacion prevista a Qwen 4 27B Uncensored, lo que puede dejar estos archivos sin mantenimiento.
+- Licencia Apache-2.0 permite uso comercial, pero las condiciones del modelo base y del proceso de abliteration deben revisarse en la model card original.
 
 ## Enlaces
 
-- Modelo cuantizado (esta ficha): https://huggingface.co/Harsha001/Qwen3.8-27B-Uncensored-ROCmFPX
-- Modelo base abliterated: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- Fork ROCmFPX usado para la cuantización: https://github.com/HarshaVardhan3002/ROCmFPX
-- Repositorio original de ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/Qwen3.8-27B-Uncensored-ROCmFPX
+- Modelo base: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+- Fork ROCmFPX (HarshaVardhan3002): https://github.com/HarshaVardhan3002/ROCmFPX
+- Proyecto ROCmFPX original: https://github.com/charlie12345/ROCmFPX

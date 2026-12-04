@@ -57,7 +57,7 @@
     "base_model:finetune:mistralai/Voxtral-Mini-4B-Realtime-2602",
     "region:us"
   ],
-  "likes": 55,
+  "likes": 56,
   "downloads_30d": 2599,
   "trending_score": 17,
   "parameters": 4429679360,

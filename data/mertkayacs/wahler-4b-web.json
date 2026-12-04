@@ -19,8 +19,8 @@
     "wllama",
     "decision-model",
     "de",
-    "base_model:mertkayacs/Wahler-4B",
-    "base_model:quantized:mertkayacs/Wahler-4B",
+    "base_model:eschatialabs/Wahler-4B",
+    "base_model:quantized:eschatialabs/Wahler-4B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "eschatialabs/Wahler-4B-web",
+  "renamed_at": "2026-12-04T09:20:03.411Z",
   "benchmarks": [],
   "sources": []
 }

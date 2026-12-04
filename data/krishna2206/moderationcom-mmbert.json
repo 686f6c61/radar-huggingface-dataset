@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Krishna2206/moderationcom-mmbert",
+  "slug": "krishna2206-moderationcom-mmbert",
+  "author": "Krishna2206",
+  "url": "https://huggingface.co/Krishna2206/moderationcom-mmbert",
+  "created_at": "2026-12-04T07:02:08.000Z",
+  "updated_at": "2026-12-04T07:07:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "mg",
+    "fr"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "malagasy",
+    "moderation",
+    "mg",
+    "fr",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:finetune:jhu-clsp/mmBERT-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 307537930,
+  "parameters_human": "307.5M",
+  "storage_bytes": 649453497,
+  "storage_human": "649 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

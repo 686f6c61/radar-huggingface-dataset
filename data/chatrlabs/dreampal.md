@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Dreampal es un checkpoint de generación de imágenes texto-a-imagen desarrollado por Chatr Labs, construido sobre la familia SDXL/Pony. Se distribuye en dos variantes: una compilación de calidad orientada a 20 pasos de muestreo y una compilación acelerada DMD2 pensada para 8 pasos. Ambas se publican como checkpoints completos de un solo archivo que incluyen el VAE y los dos codificadores de texto, por lo que no requieren descargar un modelo base adicional.
+Dreampal es un modelo de generación de imágenes texto-a-imagen desarrollado por Chatr Labs, publicado en Hugging Face bajo el identificador `chatrlabs/Dreampal`. Se trata de un checkpoint de la familia SDXL/Pony, derivado de los modelos ChatrXL Uncensored del mismo autor, orientado a generación local sin filtros de prompt ni verificadores de seguridad en la salida. La model card lo presenta como una familia de dos builds completos: uno de calidad a 20 pasos y otro acelerado con DMD2 a 8 pasos.
 
-El modelo se presenta explícitamente como "uncensored": no incorpora filtro de prompts ni safety checker propio, de modo que la salida depende enteramente del prompt y de la aplicación que lo envuelva. Esta orientación lo sitúa en el ecosistema de checkpoints derivados de Pony, caracterizados por el prefijo de puntuación `score_9, score_8_up, score_7_up` y por un sesgo estético muy marcado hacia ilustración y retrato.
+El modelo se distribuye como checkpoints FP16 autónomos de 6,94 GB cada uno, con VAE y ambos text encoders incluidos, por lo que no requiere descargar el modelo base. Está pensado para integrarse directamente en ComfyUI (probado con la versión 0.43.0 y nodos nativos) o en Diffusers mediante `StableDiffusionXLPipeline`, y emplea el prefijo de puntuación característico de la familia Pony (`score_9, score_8_up, score_7_up`).
 
-La relevancia actual del lanzamiento reside en su doble compilación: una ruta de calidad con `euler_a` a 20 pasos y CFG 5.0, y una ruta de alto rendimiento con `LCM` a 8 pasos y CFG 1.1 basada en DMD2, que reduce el coste computacional por imagen a menos de la mitad en número de pasos. El repositorio ocupa 13,9 GB y cada checkpoint pesa 6,94 GB en FP16.
+Su relevancia actual radica en la combinación de dos modos de inferencia en un mismo release: un build de calidad con 20 pasos, CFG 5.0 y sampler `euler_a`, y un build DMD2 con 8 pasos, CFG 1.1 y sampler LCM, pensado para previsualizaciones e iteración rápida. El repositorio ocupa 13,9 GB e incluye embeddings requeridos y flujos de trabajo listos para usar. La licencia es propietaria (`chatrlabs-model-license-1.0`), lo que condiciona el uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusión latente basada en Stable Diffusion XL (familia Pony) |
+| Arquitectura | Difusión latente basada en SDXL (familia Pony); builds con destilación DMD2 y LCM |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; sin ventana de contexto de tokens declarada) |
-| Tipos de cuantización | FP16 únicamente; el autor indica que BF16 y builds cuantizados no forman parte de esta release |
-| Idiomas soportados | no disponible (los prompts se documentan en inglés) |
-| Licencia | chatrlabs-model-license-1.0 (license_name: chatrlabs-model-license-1.0) |
-| Formato de pesos | safetensors (checkpoint único con VAE y ambos text encoders incluidos) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen); resolución nativa 1024 × 1024, 768 × 1152 y 832 × 1216 |
+| Tipos de cuantización | FP16 (checkpoints publicados); no se documentan otras variantes |
+| Idiomas soportados | no disponible (prompts en inglés según los ejemplos de la model card) |
+| Licencia | chatrlabs-model-license-1.0 (propietaria, etiquetada como `other`) |
+| Formato de pesos | safetensors (checkpoint único con VAE y text encoders incluidos); embeddings en safetensors |
 
 ## Arquitectura y entrenamiento
 
-Dreampal es un modelo de difusión latente con arquitectura SDXL, heredero de la línea Pony, que emplea dos codificadores de texto y un VAE empaquetados dentro del propio checkpoint. La compilación de calidad se etiqueta como linaje v3.3 y se recomienda con el sampler `euler_a`, 20 pasos y CFG 5.0. La compilación rápida se etiqueta como linaje v3.2 DMD2 y se ejecuta con el sampler `LCM`, 8 pasos y CFG 1.1.
+Dreampal es un modelo de difusión latente de la familia SDXL, con linaje declarado Pony y derivado de los checkpoints ChatrXL Uncensored del mismo autor. La model card describe dos builds: el build de calidad pertenece a la línea v3.3 y se muestrea a 20 pasos con CFG 5.0 y `euler_a`; el build rápido es una destilación DMD2 basada en el checkpoint v3.2, con 8 pasos, CFG 1.1 y sampler LCM. El autor advierte explícitamente de que el build DMD2 no es una destilación del build de calidad v3.3, por lo que pueden aparecer diferencias de composición entre ambos.
 
-El autor advierte de que la compilación DMD2 no es una destilación de la compilación de calidad v3.3, sino una build acelerada basada en el checkpoint v3.2 DMD2, por lo que deben esperarse pequeñas diferencias de composición entre ambas. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste por preferencias; tampoco se detalla el proceso de destilación más allá de la mención a DMD2 y LCM.
-
-El modelo incorpora dos embeddings de inversión textual obligatorios según la documentación: `BSY_General_Positives_V1_PRO` como embedding positivo y `BSY_Anatomy_Negatives_V1_PRO` como prompt negativo. Ambos se incluyen en el repositorio y se cargan mediante `load_textual_inversion` en Diffusers o colocándolos en `ComfyUI/models/embeddings/`. El uso de IP-Adapter es opcional, con escala recomendada de 0.1.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (poco habituales en modelos de difusión). Cada checkpoint incluye el VAE y los dos text encoders de SDXL, lo que lo convierte en un archivo autónomo que no necesita el modelo base. Se incluyen dos embeddings propietarios: `ChatrXL_General_Positives_V1_PRO` (positivo) y `ChatrXL_Anatomy_Negatives_V1_PRO` (negativo), y se documenta compatibilidad opcional con IP-Adapter a escala 0.1.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en resoluciones en torno a 1 megapíxel: 768 × 1152, 832 × 1216 y 1024 × 1024.
-- Dos modos de inferencia: calidad (20 pasos, `euler_a`, CFG 5.0) y rápido (8 pasos, `LCM`, CFG 1.1).
-- Checkpoint autocontenido: incluye VAE y ambos text encoders, sin necesidad de modelo base.
-- Soporte de inversión textual mediante los embeddings `BSY_General_Positives_V1_PRO` y `BSY_Anatomy_Negatives_V1_PRO`.
-- Compatibilidad con IP-Adapter a escala 0.1 para condicionamiento por imagen de referencia.
-- Estética orientada a retrato e ilustración de la familia Pony, con prefijo de puntuación `score_9, score_8_up, score_7_up`.
-- Sin filtro de prompts ni safety checker integrados.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; es un modelo puramente generativo de imagen.
-- Capacidades multilingües: no documentadas; los ejemplos de prompt de la model card están en inglés.
+- Generación de imágenes texto-a-imagen con resolución nativa de 1024 × 1024, 768 × 1152 y 832 × 1216.
+- Dos modos de inferencia: calidad (20 pasos, CFG 5.0, `euler_a`) y rápido (8 pasos, CFG 1.1, LCM).
+- Prompting estilo Pony con prefijo de puntuación `score_9, score_8_up, score_7_up` y embeddings positivos y negativos dedicados.
+- Generación sin filtro de prompt ni verificador de seguridad de salida incorporado en el release.
+- Control de estilo mediante CFG: valores cercanos a 4 producen resultados más suaves y fotográficos; cercanos a 6, mayor contraste y saturación.
+- Integración opcional con IP-Adapter (escala 0.1) para condicionamiento por imagen.
+- Compatibilidad con ComfyUI (flujos incluidos, probados con la versión 0.43.0) y con Diffusers mediante `StableDiffusionXLPipeline`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento: es exclusivamente un modelo de generación de imágenes.
 
 ## Casos de uso
 
-- Generación de retratos fotorrealistas para estudio: con el prefijo Pony y el embedding positivo, el modelo produce retratos con textura de piel natural y luz de ventana, adecuado para pruebas de concepto de iluminación y encuadre antes de una sesión real.
-- Iteración rápida de conceptos visuales: la build DMD2 a 8 pasos y CFG 1.1 permite generar borradores en una fracción del tiempo de la build de calidad, útil para explorar decenas de variaciones de composición por prompt.
-- Producción de ilustración para proyectos creativos: la estética Pony encaja en encargos de personajes y escenas ilustradas donde se busca un acabado estilizado y controlable mediante CFG entre 4 y 6.
-- Integración en ComfyUI como nodo de generación: el flujo documentado (`Load Checkpoint` → `CLIP Text Encode` → `KSampler` → `VAE Decode`) permite encadenar el modelo con upscalers, controlnets o IP-Adapter dentro de un grafo de producción.
-- Automatización por lotes vía Diffusers: el ejemplo con `StableDiffusionXLPipeline.from_single_file` permite generar imágenes desde scripts Python en pipelines de render por lotes, con control programático de pasos, CFG y resolución.
-- Condicionamiento por referencia con IP-Adapter: a escala 0.1 se puede guiar el estilo o la identidad de la imagen generada a partir de una referencia, útil para mantener coherencia visual entre entregas de una misma serie.
-- Prototipado de assets para aplicaciones creativas: al ser un checkpoint único de 6,94 GB, se puede desplegar en un solo fichero en entornos de demo o playground sin gestionar dependencias de modelo base.
+- Iteración rápida de conceptos: el build DMD2 a 8 pasos permite generar borradores y previsualizaciones en una fracción del tiempo del build de calidad, útil para explorar composiciones antes de renderizar la versión final a 20 pasos.
+- Producción de ilustración y arte digital: el build de calidad con 20 pasos y CFG 5.0 está pensado para resultados finales con textura de piel natural y fotografía de 35 mm, según los ejemplos de prompt de la model card.
+- Generación local en estación de trabajo: al ser checkpoints autónomos de 6,94 GB con VAE y text encoders incluidos, se puede desplegar sin dependencias del modelo base ni servicios en la nube.
+- Integración en pipelines de ComfyUI: los flujos `chatrxl-quality.json` y `chatrxl-dmd2.json`, junto con sus copias en formato API, permiten automatizar la generación mediante la API de ComfyUI en flujos por lotes.
+- Prototipado en Python con Diffusers: el uso con `StableDiffusionXLPipeline` y los schedulers `EulerAncestralDiscreteScheduler` y `LCMScheduler` facilita incorporar el modelo a scripts de investigación y experimentación.
+- Creación de contenido sin restricciones de filtrado: el release no incorpora filtro de prompt ni verificador de salida, lo que lo hace adecuado para entornos controlados donde el operador asume la responsabilidad del contenido generado.
+- Condicionamiento por imagen de referencia: con IP-Adapter a escala 0.1 se puede guiar el estilo o la composición a partir de una imagen de entrada en flujos de trabajo de ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +54,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint es FP16 de 6,94 GB, por lo que se requiere al menos ese espacio para cargar los pesos, más el overhead del pipeline y del VAE.
-- GPU recomendadas: no especificadas por el autor. Por tamaño de checkpoint, GPUs con 12-16 GB de VRAM o superiores son el rango habitual para SDXL en FP16; A100 y H100 quedan sobredimensionadas para inferencia individual pero son válidas para servir en lote.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y en modelos con 16 GB; en GPUs de 8-12 GB requeriría gestión de memoria adicional no documentada por el autor.
-- Opciones de despliegue: ComfyUI (flujo documentado), Diffusers con `StableDiffusionXLPipeline.from_single_file`, y cualquier runtime compatible con checkpoints SDXL en safetensors. No se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
-- Latencia y throughput: no disponibles. La build DMD2 reduce el número de pasos de 20 a 8, lo que implica aproximadamente un 60 % menos de evaluaciones del modelo por imagen, aunque no se publican tiempos absolutos.
+- VRAM estimada para inferencia: no disponible de forma explícita; cada checkpoint FP16 pesa 6,94 GB, por lo que se necesita al menos esa cantidad de VRAM más el overhead de los text encoders y el VAE durante la carga.
+- GPU recomendadas: no especificadas en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la model card; el tamaño FP16 del checkpoint sugiere que encaja en GPUs de consumo con 12 GB o más de VRAM, aunque este dato no está documentado por el autor.
+- Opciones de despliegue: ComfyUI (versión probada 0.43.0, solo nodos nativos) y Diffusers con PyTorch, transformers, accelerate, safetensors y pillow.
+- Latencia y throughput: no disponibles; únicamente se documenta la diferencia de pasos entre builds (20 frente a 8), sin tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Pasos recomendados | Formato | Licencia | Disponibilidad |
+| Modelo | Familia | Pasos documentados | Resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dreampal (calidad) | SDXL/Pony | 20 (`euler_a`, CFG 5.0) | safetensors único, FP16 | chatrlabs-model-license-1.0 | Hugging Face |
-| Dreampal (DMD2) | SDXL/Pony + DMD2 | 8 (`LCM`, CFG 1.1) | safetensors único, FP16 | chatrlabs-model-license-1.0 | Hugging Face |
-| SDXL base | SDXL | 25-50 | safetensors / diffusers | CreativeML Open RAIL++-M | Hugging Face, ampliamente extendido |
-| Pony Diffusion V6 XL | SDXL/Pony | 20-30 | safetensors | licencia propia de Pony | Hugging Face, muy extendido |
+| Dreampal (ChatrXL Uncensored) | SDXL/Pony | 20 (calidad) y 8 (DMD2) | 1024 × 1024, 768 × 1152, 832 × 1216 | chatrlabs-model-license-1.0 (propietaria) | Hugging Face, checkpoints FP16 de 6,94 GB |
+| ChatrXL Uncensored | SDXL/Pony | 20 y 8 (DMD2) | no disponible en la información | chatrlabs-model-license-1.0 | Hugging Face, mismo autor |
+| SDXL base | SDXL | no disponible en la información | 1024 × 1024 | licencia abierta de Stability AI (no verificada aquí) | Hugging Face |
+| Modelos Pony derivados | Pony/SDXL | variable | variable | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparado (FID, CLIP score u otras métricas) en la información proporcionada, por lo que la comparativa se limita a parámetros de configuración, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparado (benchmarks) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo explícitamente "uncensored": no aplica filtro de prompts ni safety checker. La responsabilidad de cumplir la legislación y las normas de la plataforma recae en el usuario.
-- La model card incluye la etiqueta `not-for-all-anchored` (not-for-all-audiences), lo que indica contenido potencialmente no apto para todo público.
-- Licencia `chatrlabs-model-license-1.0`: no es una licencia open source estándar; deben revisarse los términos del fichero LICENSE antes de cualquier uso comercial.
-- Riesgo de duplicación de sujetos a resoluciones superiores a 1 megapíxel y pérdida de detalle por debajo de las resoluciones recomendadas.
-- Solo se distribuye en FP16; no hay builds BF16 ni cuantizadas en esta release, lo que limita el despliegue en hardware con poca VRAM.
-- La build DMD2 no es destilación de la build de calidad, por lo que la composición puede diferir entre ambas; no deben intercambiarse resultados esperando equivalencia.
-- Dependencia de embeddings de inversión textual concretos (`BSY_General_Positives_V1_PRO`, `BSY_Anatomy_Negatives_V1_PRO`) para reproducir los resultados de producción del autor.
-- Sesgos conocidos: no documentados en la información disponible; la estética Pony tiende a un sesgo estilizado hacia ilustración y retrato.
-- Riesgo de alucinación visual: no documentado; como todo modelo de difusión, puede generar anatomía incorrecta, texto ilegible y artefactos en manos y extremidades.
-- Idiomas soportados no declarados; los prompts de referencia están en inglés.
+- Contenido sin filtro: el release no incluye filtro de prompt ni verificador de seguridad de salida, y está etiquetado como `not-for-all-audiences` y `uncensored`; el operador asume toda la responsabilidad sobre el contenido generado.
+- Licencia propietaria: `chatrlabs-model-license-1.0` con etiqueta `other`; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no están detalladas en la información disponible.
+- Diferencias entre builds: el build DMD2 no es una destilación del build de calidad v3.3, por lo que la composición puede variar entre ambos y no deben tratarse como equivalentes.
+- Dependencia de embeddings: el prompting requiere los embeddings `ChatrXL_General_Positives_V1_PRO` y `ChatrXL_Anatomy_Negatives_V1_PRO` y el prefijo de puntuación Pony; omitirlos puede degradar la calidad de forma notable.
+- Idiomas: no se documentan idiomas soportados; los ejemplos de la model card están en inglés y no hay evidencia de buen rendimiento con prompts en castellano.
+- Riesgo de sesgos y alucinación visual: no se documentan evaluaciones de sesgo ni de fidelidad al prompt; como todo modelo de difusión, puede generar anatomía incorrecta o contenido no solicitado, de ahí el embedding negativo de anatomía incluido.
+- Sin benchmarks: no hay métricas publicadas (FID, CLIP score u otras) que permitan una evaluación objetiva frente a alternativas.
+- Fecha de publicación: el repositorio figura creado el 25 de noviembre de 2026 y actualizado el 26 de noviembre de 2026, fechas que conviene verificar en el propio repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chatrlabs/Dreampal
-- Checkpoint de calidad: https://huggingface.co/chatrlabs/Dreampal/resolve/main/dreampal-fp16.safetensors?download=true
-- Checkpoint DMD2: https://huggingface.co/chatrlabs/Dreampal/resolve/main/dreampal-dmd2-fp16.safetensors?download=true
-- Repositorio GitHub: https://github.com/chatrlabs/Dreampal
-- Playground: https://chatrlabs.com/playground
-- Fichero de licencia: https://huggingface.co/chatrlabs/Dreampal/blob/main/LICENSE
-- Sumas de verificación: https://huggingface.co/chatrlabs/Dreampal/blob/main/SHA256SUMS
+- Checkpoint de calidad (20 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-fp16.safetensors?download=true
+- Checkpoint DMD2 (8 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-dmd2-fp16.safetensors?download=true
+- Playground: https://thechatr.ai/playground
+- Repositorio GitHub con código y flujos de trabajo: https://github.com/chatrlabs/ChatrXL-Uncensored
+- Modelo relacionado ChatrXL Uncensored: https://huggingface.co/chatrlabs/ChatrXL-Uncensored

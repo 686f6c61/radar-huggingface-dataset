@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "TAPTIC/2026-12-04_cardv2_haptic_base",
+  "slug": "taptic-2026-12-04_cardv2_haptic_base",
+  "author": "TAPTIC",
+  "url": "https://huggingface.co/TAPTIC/2026-12-04_cardv2_haptic_base",
+  "created_at": "2026-12-04T07:57:22.000Z",
+  "updated_at": "2026-12-04T07:59:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8393094183,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GST on Petrol Diesel in Hindi 2026: पेट्रोल-डीजल पर GST लागू होने से ...",
+      "url": "https://govthunt.com/gst-on-petrol-diesel-price-reduction-hindi",
+      "snippet": "May 23, 2026 · पेट्रोल और डीजल पर GST लागू होने से आम आदमी को बड़ी राहत मिल सकती है। मौजूदा आंकड़ों के अनुसार 18% GST लागू …Read more"
+    }
+  ]
+}

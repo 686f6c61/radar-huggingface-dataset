@@ -5,7 +5,7 @@
   "author": "johnlockejrr",
   "url": "https://huggingface.co/johnlockejrr/MiniCPM5-15B-A2.5B-loom",
   "created_at": "2026-12-03T23:27:27.000Z",
-  "updated_at": "2026-12-03T23:27:28.000Z",
+  "updated_at": "2026-12-03T23:47:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

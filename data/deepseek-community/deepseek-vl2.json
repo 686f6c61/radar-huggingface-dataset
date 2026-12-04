@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "deepseek-community/deepseek-vl2",
+  "slug": "deepseek-community-deepseek-vl2",
+  "author": "deepseek-community",
+  "url": "https://huggingface.co/deepseek-community/deepseek-vl2",
+  "created_at": "2026-12-04T06:43:28.000Z",
+  "updated_at": "2026-12-04T06:43:28.000Z",
+  "license": "deepseek",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deepseek_vl_v2",
+    "text-generation",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2412.10302",
+    "base_model:deepseek-ai/deepseek-vl2",
+    "base_model:finetune:deepseek-ai/deepseek-vl2",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27464895896,
+  "parameters_human": "27.46B",
+  "storage_bytes": 54930776424,
+  "storage_human": "54.9 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/deepseek-vl2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepSeek | Into the Unknown",
+      "url": "https://deepseek.com/en/index.html",
+      "snippet": "DeepSeek is an AI research company focused on building world-leading general artificial intelligence. We develop and open-source …Read more"
+    },
+    {
+      "title": "DeepSeek - Into the Unknown",
+      "url": "https://chat.deepseek.com/sign_in",
+      "snippet": "Chat with DeepSeek AI – your intelligent assistant for coding, content creation, file reading, and more."
+    },
+    {
+      "title": "DeepSeek en français sans inscription",
+      "url": "https://deepseek.fr/",
+      "snippet": "Utilisez DeepSeek V4-Flash et V4-Pro gratuitement et sans inscription pour mener des conversations réalistes avec une IA avancée."
+    },
+    {
+      "title": "DeepSeek",
+      "url": "https://platform.deepseek.com/",
+      "snippet": "Join DeepSeek API platform to access our AI models, developer resources and API documentation."
+    },
+    {
+      "title": "DeepSeek",
+      "url": "https://cdn.deepseek.com/",
+      "snippet": "Chat with DeepSeek AI – your intelligent assistant for coding, content creation, file reading, and more."
+    }
+  ]
+}

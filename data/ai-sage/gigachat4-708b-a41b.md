@@ -2,98 +2,95 @@
 
 ## Resumen
 
-GigaChat 4 es el modelo insignia de la familia GigaChat, desarrollado por ai-sage (el equipo de Sber/SaluteDevices detrás de GigaChat). Se trata de un modelo de lenguaje de arquitectura híbrida que combina Mixture-of-Experts (MoE) con atención dispersa tipo DeepSeek Sparse Attention (DSA) y capas recurrentes Gated DeltaNet (GDN). Con 708B parámetros totales y 41B activos por token, está disenado para conversación multilingüe, tareas agénticas de varios pasos, tool calling, salidas estructuradas, razonamiento matemático, código y question answering sobre documentos largos.
+GigaChat 4 es el modelo insignia de la familia GigaChat, desarrollado por ai-sage (el equipo de Sber vinculado a la plataforma GigaChat). Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 708.000 millones de parametros totales y 41.000 millones activos por token, disenado para conversacion multilingue, tareas agenticas de multiples pasos, tool calling, salidas estructuradas, razonamiento matematico, generacion de codigo y respuesta sobre documentos largos.
 
-Su rasgo diferencial es la ventana de contexto de 1.048.576 tokens (1M), construida mediante extensión progresiva desde 32K hasta 1M. Además, unifica en un único checkpoint los modos "instant" y "reasoning", que en la generación anterior (GigaChat 3.5) requerían checkpoints separados. El modelo incorpora decodificación especulativa mediante un drafter MTP recurrente o un drafter independiente DFlash2.
+Su principal innovacion arquitectonica es la combinacion de atencion hibrida: intercala capas de GatedDeltaNet (atencion lineal con estado recurrente de tamano fijo) y capas de DeepSeek Sparse Attention (DSA) sobre MLA en una proporcion 3:1. Esto le permite alcanzar una ventana de contexto de 1.048.576 tokens manteniendo un coste de atencion controlado. Ademas, unifica en un unico checkpoint los modos "instant" y "reasoning", seleccionables por peticion, a diferencia de GigaChat 3.5, que requeria checkpoints separados.
 
-Esta ficha corresponde a la variante FP8 instruction-tuned, publicada bajo licencia MIT, con pesos en safetensors y soporte para ruso e inglés. El repositorio ocupa 726,2 GB y el modelo declara 710.235.315.584 parámetros reales según safetensors.
+El modelo se distribuye bajo licencia MIT, lo que facilita su adopcion comercial, y esta disponible en FP8 (este repositorio), BF16, GGUF y version base. Incorpora decodificacion especulativa mediante un drafter MTP recurrente de estilo EAGLE-3 y un drafter independiente DFlash2, orientados a acelerar la generacion autoregresiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención MLA + DSA y capas GatedDeltaNet (GDN); proporción 3:1 GDN:DSA |
-| Parametros totales | 708B (710.235.315.584 según safetensors) |
+| Arquitectura | Transformer MoE hibrido con atencion GatedDeltaNet + DeepSeek Sparse Attention (MLA) |
+| Parametros totales | 710.235.315.584 (~708B) |
 | Parametros activos | 41B por token |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | FP8 (esta variante); BF16 (variante base); GGUF (repositorio separado) |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Tipos de cuantizacion | FP8 (este repo), BF16; GGUF disponible en repo separado |
+| Idiomas soportados | Ruso (ru), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8); existen variantes BF16 y GGUF |
-
-Otras especificaciones de arquitectura: 64 capas de decoder, hidden size de 7.168, 48 capas de atención lineal y 16 de atención dispersa, 256 expertos enrutados con 8 activos por token y 1 experto compartido, 3 capas iniciales con FFN densas, 2.048 tokens DSA seleccionados por query y 1 capa MTP integrada reutilizada de forma recurrente.
+| Formato de pesos | safetensors (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer híbrido que intercala capas GatedDeltaNet y capas de atención dispersa (DSA) en proporción 3:1. GatedDeltaNet mantiene un estado recurrente de tamano fijo para procesar secuencias de forma eficiente, mientras que las capas DSA, construidas sobre atención multi-head latent (MLA), seleccionan 2.048 tokens anteriores por query para recuperar información de contextos largos. Cada capa MoE combina un bloque de atención con expertos compartidos y enrutados (8 de 256 por token), aplicando GatedNorm a las salidas de bloque antes de la suma residual.
+El backbone consta de 64 capas decodificadoras con tamano oculto de 7.168. De ellas, 48 son capas de atencion lineal (GatedDeltaNet) y 16 son capas de atencion dispersa (DSA), intercaladas en proporcion 3:1. Cada capa MoE combina un experto compartido con 256 expertos enrutados, de los que se activan 8 por token; las 3 primeras capas decodificadoras usan FFN densas. Las capas DSA seleccionan 2.048 tokens por consulta, lo que permite recuperar informacion de contextos muy largos sin atencion cuadratica completa. La ventana de contexto se amplio de forma progresiva de 32K a 128K y finalmente a 1M tokens; DSA se introdujo a 128K mediante entrenamiento solo del indexer, seguido de optimizacion conjunta del indexer y el backbone a 1M.
 
-La ventana de contexto se extendió de forma progresiva: de 32K a 128K y finalmente a 1M tokens. DSA se introdujo a 128K mediante entrenamiento solo del indexer, seguido de optimización conjunta del indexer y el backbone a 1M. Para estabilidad del preentrenamiento a escala se usaron técnicas como Progressive Residual Warm-up (ProRes), z-loss específico por proyección con softcapping de logits y Dynamic Learning-Rate Rescaling (DLR) para desequilibrios persistentes de carga de expertos.
-
-Tras el supervised fine-tuning, se entrenaron modelos expertos con reinforcement learning en matemáticas, código, uso de herramientas y flujos agénticos multi-turno. Estos expertos se consolidaron en un único modelo mediante destilación on-policy multi-profesor (el estudiante genera sus propias respuestas y recibe feedback específico de cada profesor), usando el optimizador Muon. El resultado soporta modos instant y reasoning en un solo checkpoint. La decodificación especulativa se apoya en un drafter MTP recurrente estilo EAGLE-3 (una sola capa de predicción reutilizada, ~3× menos parámetros que los tres bloques MTP de GigaChat 3.5) o en DFlash2, un drafter BF16 de cinco capas que predice bloques de ocho posiciones en paralelo (un token ancla y siete de borrador).
+El entrenamiento incorpora varias tecnicas de estabilidad: Progressive residual warm-up (ProRes) para controlar el crecimiento de activaciones, z-loss especifico por proyeccion y softcapping de logits para limitar valores extremos, y Dynamic learning-rate rescaling (DLR) para corregir desequilibrios persistentes de carga entre expertos. Tras el ajuste supervisado, se entrenaron modelos expertos con aprendizaje por refuerzo en matematicas, codigo, uso de herramientas y flujos agenticos multiturno, que luego se consolidaron en un unico modelo mediante destilacion on-policy multi-profesor; el optimizador empleado en esta fase fue Muon. El modelo incluye una capa MTP integrada que se reutiliza de forma recurrente para decodificacion especulativa, ademas del drafter externo DFlash2 (cinco capas BF16 que predicen bloques de ocho posiciones).
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe (ruso e inglés) en modo instant y modo reasoning, seleccionable por petición.
-- Razonamiento multi-paso y matemáticas, reforzado mediante RL y destilación de expertos.
-- Generación de código e integración en tareas de programación.
+- Generacion de texto conversacional multilingue (ruso e ingles).
+- Razonamiento en modo "reasoning" y respuestas rapidas en modo "instant", seleccionables por peticion sobre el mismo checkpoint.
+- Razonamiento matematico y resolucion de problemas de multiples pasos.
+- Generacion y comprension de codigo.
 - Tool calling y function calling.
 - Salidas estructuradas (structured output).
-- Flujos agénticos multi-turno y razonamiento de varios pasos.
-- Question answering sobre documentos largos gracias a la ventana de 1M tokens.
-- Decodificación especulativa integrada (MTP recurrente y DFlash2) para acelerar la generación autoregresiva.
-- Capacidades multilingües limitadas a ruso e inglés según la model card.
+- Flujos agenticos multiturno y razonamiento multi-paso.
+- Respuesta sobre documentos largos gracias a la ventana de 1M tokens.
+- Decodificacion especulativa integrada (MTP recurrente y DFlash2) para acelerar la inferencia.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno en ruso e inglés con contexto de hasta 1M tokens, lo que permite mantener historiales largos de cliente sin truncar y alternar entre respuestas instantáneas y razonadas según la consulta.
-- Análisis de documentos extensos: question answering sobre contratos, informes o expedientes de cientos de miles de tokens, aprovechando DSA para recuperar pasajes relevantes dentro de la ventana de 1M.
-- Agentes autónomos con herramientas: orquestación de flujos multi-paso con function calling y salidas estructuradas para integrar APIs, bases de datos o servicios internos en pipelines agénticos.
-- Asistencia a la programación: generación y revisión de código, con soporte de tool calling para integrarse en entornos de desarrollo o pipelines de CI/CD que consulten repositorios y ejecuten pruebas.
-- Razonamiento matemático y análisis cuantitativo: resolución de problemas de varios pasos en modo reasoning, útil en entornos educativos, financieros o de ingeniería.
-- Extracción de información estructurada: procesamiento de documentos largos para producir JSON u otros formatos validables mediante structured output, por ejemplo en digitalización de expedientes.
-- Despliegue en producción de alta concurrencia: la combinación de MoE con 41B activos, FP8 y decodificación especulativa reduce el coste por token frente a un modelo denso de 708B, adecuado para servir cargas sostenidas en infraestructura multi-GPU.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multiturno con contexto muy largo (hasta 1M tokens) para conservar historial de cliente, politicas y documentacion en una sola ventana, alternando modo instant para respuestas rapidas y modo reasoning para casos complejos.
+- Agentes autonomos con uso de herramientas: soporta tool calling y function calling, por lo que puede integrarse en orquestadores de agentes que encadenen busquedas, llamadas a APIs y ejecucion de acciones en multiples pasos.
+- Generacion de codigo en produccion: admite salidas estructuradas y tool use, lo que permite integrarlo en pipelines de CI/CD para generacion de parches, revision de codigo o creacion de tests con formato de salida controlado.
+- Analisis de documentos extensos: con 1M tokens de contexto y atencion dispersa DSA, es adecuado para resumir, extraer datos o responder preguntas sobre contratos, informes o bases de conocimiento completas sin trocear el contenido.
+- Razonamiento matematico y analisis tecnico: el modo reasoning, entrenado con RL en matematicas, sirve para resolver problemas de varios pasos y verificar calculos en herramientas de analisis.
+- Asistentes internos bilingues ruso-ingles: para organizaciones que operan en ambos idiomas, el modelo cubre conversacion, resumen y extraccion de informacion en las dos lenguas soportadas.
+- Extraccion de datos estructurados: gracias a las salidas estructuradas, puede convertir texto libre en JSON u otros esquemas para alimentar bases de datos o sistemas ETL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona tablas de evaluación, pero el contenido proporcionado se interrumpe antes de incluir los valores numéricos, por lo que no se reproducen cifras.
+No se han publicado resultados de benchmarks completos en la informacion disponible; la model card referencia tablas de evaluacion que no se incluyen en el extracto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP8 de 708B ocupan aproximadamente 708 GB, por lo que la inferencia requiere agregación de memoria entre varias GPU; no cabe en una sola GPU de 80 GB ni en GPUs de consumo.
-- GPU recomendadas: clústeres multi-GPU con H100 (80 GB) o A100 (80 GB); el número exacto de GPUs depende del backend y del paralelismo de tensor/pipeline configurado, dato no disponible en la información proporcionada.
-- GPU de consumo: no es viable en RTX 4090 ni en GPUs consumer; la variante GGUF podría permitir despliegues con offloading parcial, pero los requisitos concretos no están detallados en la información disponible.
-- Opciones de despliegue: SGLang (hay un cookbook específico para GigaChat 4); la model card no detalla otros backends, aunque la existencia de una variante GGUF sugiere soporte en llama.cpp/Ollama, sin confirmación explícita.
-- Latencia y throughput: no disponibles. La decodificación especulativa con MTP recurrente o DFlash2 está orientada a acelerar la generación, pero no se publican cifras de rendimiento en la información disponible.
+- El repositorio FP8 ocupa 726,2 GB, por lo que la inferencia en FP8 requiere del orden de 700 GB o mas de memoria agregada; no cabe en una sola GPU comercial.
+- El checkpoint BF16 (repo base) duplica aproximadamente ese tamano, lo que exige multiples aceleradores de alta gama.
+- Despliegue recomendado en nodos multi-GPU con GPUs de centro de datos (H100, H200, A100 de 80 GB) usando paralelismo tensorial y/o de expertos.
+- La variante GGUF permite cuantizaciones mas agresivas para reducir requisitos, aunque un modelo de 708B sigue siendo inviable en GPUs de consumo individuales; el uso en consumer requiere offloading a RAM/CPU y es poco practico.
+- Opciones de despliegue: SGLang (hay cookbook oficial para GigaChat 4), vLLM y llama.cpp/Ollama para las variantes GGUF.
+- La decodificacion especulativa (MTP recurrente o DFlash2) mejora el throughput reduciendo pasos de generacion; no se dispone de cifras concretas de latencia o tokens por segundo en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones oficiales en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoría (modelos MoE de gran escala con contexto largo). Los datos objetivos disponibles son: 708B parámetros totales, 41B activos, contexto de 1M tokens, licencia MIT, pesos FP8/BF16/GGUF y soporte de ruso e inglés.
-
-| Modelo | Parametros totales / activos | Contexto | Licencia | Idiomas |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GigaChat4-708B-A41B | 708B / 41B | 1.048.576 | MIT | ru, en |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| GigaChat4-708B-A41B | 708B / 41B | 1M | MIT | HF (FP8, BF16, GGUF, base) |
+| Modelos MoE de la misma escala (p. ej. familia DeepSeek) | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Modelos densos de ~70B | ~70B | variable | variable | no disponible |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; como todo modelo entrenado a gran escala, puede reflejar sesgos presentes en sus datos de entrenamiento.
-- Riesgo de alucinación: no se cuantifica en la model card; debe validarse en producción, especialmente en modo reasoning y en tareas de QA sobre documentos.
-- Limitaciones de idioma: la model card declara únicamente ruso e inglés; el rendimiento en otros idiomas no está garantizado.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero conviene revisar los términos completos del repositorio y de los componentes asociados (drafter DFlash2, tokenizer, etc.).
-- Requisitos de infraestructura: el tamano de 708B en FP8 exige despliegue multi-GPU; no es apto para hardware de consumo.
-- Contexto largo: aunque la ventana es de 1M tokens, la calidad de recuperación a esa distancia no se cuantifica en la información disponible y debe evaluarse empíricamente.
-- Dependencia de backends específicos: el soporte documentado se centra en SGLang; otros backends pueden requerir configuración adicional.
-- Fecha de publicación reciente (noviembre de 2026) y pocas descargas/interacciones registradas, lo que limita la evidencia comunitaria disponible.
+- Idiomas soportados limitados a ruso e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en modo instant y en tareas de recuperacion sobre contextos muy largos.
+- Sesgos potenciales derivados de los datos de entrenamiento, no documentados en el extracto disponible.
+- El enorme tamano (708B) implica costes de despliegue elevados y requisitos de memoria muy altos; no es adecuado para entornos con recursos limitados.
+- Aunque la licencia es MIT, conviene revisar el archivo LICENSE.txt del repositorio para confirmar terminos exactos de uso comercial.
+- El uso de custom_code requiere confiar en el codigo de modelado publicado; auditar antes de desplegar en produccion.
+- La ventana de 1M tokens no garantiza recuperacion perfecta de informacion en todo el contexto; DSA selecciona 2.048 tokens por consulta, lo que puede omitir detalles relevantes en documentos extremadamente largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ai-sage/GigaChat4-708B-A41B
-- Informe técnico: https://github.com/salute-developers/gigachat4/blob/main/GigaChat_4.pdf
-- Blog: https://giga.chat/blog/en
-- Colección de modelos: https://huggingface.co/collections/ai-sage/gigachat-4
-- Cookbook de SGLang: https://docs.sglang.io/cookbook/autoregressive/GigaChat/GigaChat4
-- GitHub: https://github.com/salute-developers/gigachat4
+- Hugging Face (FP8): https://huggingface.co/ai-sage/GigaChat4-708B-A41B
 - Variante GGUF: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-GGUF
 - Variante BF16: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16
-- Modelo base: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-base
+- Variante base: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-base
 - Checkpoints intermedios: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-checkpoints
+- Coleccion de modelos: https://huggingface.co/collections/ai-sage/gigachat-4
+- Informe tecnico: https://github.com/salute-developers/gigachat4/blob/main/GigaChat_4.pdf
+- Blog: https://giga.chat/blog/en
+- GitHub: https://github.com/salute-developers/gigachat4
+- SGLang Cookbook: https://docs.sglang.io/cookbook/autoregressive/GigaChat/GigaChat4

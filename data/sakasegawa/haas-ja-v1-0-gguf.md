@@ -2,90 +2,82 @@
 
 ## Resumen
 
-Haas-ja-v1.0-GGUF es una cuantización en formato GGUF del modelo de reconocimiento automático de habla (ASR) Haas-ja-v1.0, desarrollado por Third Intelligence y adaptado por el usuario sakasegawa para ejecutarse con el motor speech.cpp. El modelo original es un reconocidor de japonés basado en la arquitectura FastConformer, cuyo decodificador TDT (token-and-duration transduction) incorpora una red de predicción construida con capas de Kimi Delta Attention, una innovación notable frente a las redes de predicción RNN tradicionales de los decodificadores transductor.
+Haas-ja-v1.0-GGUF es la conversión al formato GGUF del reconocedor de voz japonés Haas-ja-v1.0, desarrollado por Third Intelligence y empaquetado por el usuario sakasegawa para su uso con speech.cpp. Se trata de un modelo de reconocimiento automático del habla (ASR) basado en la arquitectura FastConformer, con un decodificador TDT (Token-and-Duration Transducer) cuya red de predicción incorpora capas Kimi Delta Attention. Con 615,8 millones de parámetros, está especializado exclusivamente en japonés y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta versión GGUF radica en la portabilidad: mientras que el código oficial de Haas-ASR requiere una GPU NVIDIA, esta cuantización permite ejecutar el modelo en macOS con Metal, en Windows y Linux con Vulkan, o directamente en CPU, con archivos de entre 0,35 y 1,23 GB. Con unos 616 millones de parámetros, se sitúa en la gama de modelos ASR ligeros, adecuado para transcripción en local, aplicaciones de escritorio y servidores modestos.
+La relevancia de esta conversión radica en que permite ejecutar el modelo en hardware sin GPU NVIDIA: el código oficial de NeMo requiere una GPU de esa marca, mientras que estos ficheros GGUF funcionan en macOS con Metal, en Windows y Linux con Vulkan, y únicamente con CPU. El repositorio acumula más de 6600 descargas y ofrece cinco niveles de cuantización que van desde 1,23 GB (F16) hasta 0,35 GB (Q4_K), lo que facilita su despliegue en equipos de consumo.
 
-Cabe destacar que el layout de estos ficheros GGUF es propio de speech.cpp (versión 0.9.4 o posterior), por lo que herramientas habituales del ecosistema GGUF como llama.cpp, LM Studio u Ollama no pueden cargarlos.
+Es importante señalar que estos ficheros solo funcionan en speech.cpp 0.9.4 o posterior, ya que su diseño interno es propio de esa herramienta y no es compatible con llama.cpp, LM Studio, Ollama ni otros programas que leen GGUF. El modelo decodifica de forma voraz, como hace NeMo por defecto, e incluye soporte para vocabulario personalizado mediante palabras clave.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (red de predicción basada en Kimi Delta Attention) |
-| Parámetros totales | 615.797.792 (aprox. 616 M) |
+| Arquitectura | FastConformer con decodificador TDT y red de prediccion con capas Kimi Delta Attention |
+| Parametros totales | 615.797.792 (aproximadamente 616M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (grabaciones largas recomendadas con VAD silero, segmentos de ~30 s) |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K, Q4_K |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | no disponible (segmentos de audio; se recomienda VAD para grabaciones de mas de 30 segundos) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K, Q4_K |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (layout propio de speech.cpp; incompatible con llama.cpp, LM Studio y Ollama) |
+| Formato de pesos | GGUF (exclusivo de speech.cpp; no compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Haas-ja-v1.0 de Third Intelligence, es un reconocidor FastConformer: una variante del Conformer que reduce coste computacional mediante convoluciones y mecanismos de atención optimizados. Como decodificador emplea un transductor TDT, que predice tokens y duraciones de forma conjunta; la particularidad de Haas-ja-v1.0 es que su red de predicción no usa la típica LSTM, sino capas de Kimi Delta Attention, un mecanismo de atención lineal con actualizaciones delta que reduce el coste de memoria y cómputo por paso.
+El modelo se basa en FastConformer, un encoder convolucional-aumentado de tipo transformer optimizado para reconocimiento de voz, combinado con un decodificador TDT (Token-and-Duration Transducer). La innovación arquitectónica destacable es que la red de predicción del decodificador TDT está compuesta por capas Kimi Delta Attention, un mecanismo de atención lineal que reduce el coste computacional frente a la atención completa. El modelo decodifica de forma voraz, siguiendo el comportamiento por defecto de NeMo.
 
-El fichero GGUF empaqueta en un único archivo el frontend, el encoder, la red de predicción, la unión (joint) y el vocabulario, y decodifica de forma greedy, igual que NeMo por defecto. Sobre esta versión se ha añadido soporte de vocabulario personalizado (keywords): se potencian las lecturas de las palabras clave durante la decodificación, se conservan los cambios solo cuando abarcan la palabra completa y se escriben en su forma escrita. No se dispone de información sobre el corpus de entrenamiento, número de tokens ni etapas de ajuste fino del modelo base en la documentación proporcionada.
+La conversión a GGUF incluye el frontend, el encoder, la red de predicción, el joint y el vocabulario en un único fichero. En los ficheros Q6_K, Q5_K y Q4_K, las matrices de la red de predicción y del joint se mantienen en Q8_0 porque sus filas de 64 y 640 valores no forman bloques completos de 256. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Transcripción de habla en japonés con decodificación greedy equivalente a la de NeMo.
-- Salida con marcas de tiempo por token mediante la opción `--timestamps`.
-- Segmentación por actividad de voz con `--vad silero-vad`, recomendada para grabaciones de más de 30 segundos.
-- Vocabulario personalizado (custom vocabulary) mediante `--keywords`: refuerza la reconocición de nombres propios, términos técnicos o marcas, con parámetros de intensidad (`--keywords-alpha`, 2 por defecto) y de conservación de cambios (`--keywords-guard`).
-- Servidor HTTP compatible con la API de OpenAI para transcripciones y sesiones Realtime (`speech serve`), y modo worker para integración en pipelines.
-- Ejecución acelerada en macOS (Metal), Windows y Linux (Vulkan) y en CPU sin GPU.
-- No es un modelo de lenguaje: no genera texto, no razona, no hace tool calling ni soporta agentes; su función es exclusivamente ASR.
+- Reconocimiento automático del habla en japonés con salida de texto.
+- Generación de marcas de tiempo por segmento mediante la opción `--timestamps`.
+- Detección de actividad de voz (VAD) integrada mediante Silero VAD (`--vad silero-vad`), recomendada para grabaciones de más de 30 segundos.
+- Vocabulario personalizado mediante palabras clave (`--keywords`): permite indicar términos escritos y sus lecturas para aumentar su probabilidad de reconocimiento, con control de intensidad (`--keywords-alpha`, por defecto 2) y verificación de coincidencia completa (`--keywords-guard`).
+- Servidor HTTP compatible con la API de transcripción de OpenAI y con sesiones Realtime (`speech serve`).
+- Ejecución en macOS con Metal, Windows y Linux con Vulkan, y solo con CPU.
+- Soporte de decodificación con y sin marcas de tiempo (la decodificación con palabras clave no admite `--timestamps`).
 
 ## Casos de uso
 
-- Transcripción local de reuniones en japonés: con `--vad silero-vad` se reconocen solo las regiones con habla de grabaciones largas, y las marcas de tiempo permiten alinear el texto con el audio.
-- Dictado y toma de notas en escritorio: gracias a su tamaño reducido (0,35-0,66 GB en cuantizaciones habituales) y al soporte de Metal y Vulkan, funciona en portátiles sin GPU dedicada.
-- Servicios de transcripción con API compatible con OpenAI: `speech serve` expone un servidor HTTP que acepta peticiones de transcripción y sesiones Realtime, útil para integrar ASR en aplicaciones existentes.
-- Reconocimiento de terminología de dominio: el vocabulario personalizado permite reforzar nombres de productos, empresas o términos médicos/legal-judiciales en japonés que los ASR genéricos suelen transcribir mal.
-- Subtitulado de contenido audiovisual: las marcas de tiempo y la salida por segmentos facilitan la generación de subtítulos para vídeos o podcasts en japonés.
-- Procesamiento por lotes en servidores modestos: al funcionar en CPU, puede desplegarse en máquinas sin acelerador para transcribir volúmenes de audio de forma asíncrona mediante el modo worker.
-- Aplicaciones embebidas o de borde: la cuantización Q4_K (0,35 GB) hace viable su ejecución en hardware con recursos muy limitados.
+- Transcripción de reuniones y entrevistas: con la opción `--vad silero-vad`, el modelo segmenta las regiones donde alguien habla y reconoce grabaciones largas de forma fiable, algo útil para actas automáticas en japonés.
+- Subtitulado y generación de transcripciones con marcas de tiempo: la opción `--timestamps` permite alinear el texto con el audio para generar subtítulos sincronizados.
+- Reconocimiento con vocabulario específico de dominio: en entornos médicos, jurídicos o técnicos, `--keywords` permite reforzar términos propios (nombres de productos, jerga) indicando su lectura en japonés, mejorando la precisión en esos dominios.
+- Despliegue en equipos sin GPU NVIDIA: al funcionar en CPU, Metal y Vulkan, es adecuado para estaciones de trabajo macOS, portátiles Windows o servidores Linux sin aceleradores NVIDIA, donde el código oficial de NeMo no podría ejecutarse.
+- Servicio de transcripción como API: mediante `speech serve`, se puede exponer un endpoint compatible con la API de OpenAI para integrar la transcripción en aplicaciones existentes sin cambiar el cliente.
+- Procesamiento por lotes en local: con cuantizaciones Q4_K (0,35 GB) o Q5_K (0,43 GB), el modelo cabe holgadamente en memoria y permite transcribir archivos por lotes en hardware modesto, incluidos dispositivos de borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: el modelo completo ocupa 1,23 GB en F16, 0,66 GB en Q8_0, 0,51 GB en Q6_K, 0,43 GB en Q5_K y 0,35 GB en Q4_K; la memoria necesaria en ejecución es del orden del tamaño del fichero más el buffer de audio.
-- GPU recomendadas: no requiere GPU dedicada; se acelera con Metal en macOS y Vulkan en Windows y Linux. El código oficial del modelo base sí requiere GPU NVIDIA, pero esta versión GGUF no.
-- Consumer GPUs: cabe con holgura en cualquier GPU moderna; al funcionar por Vulkan, es compatible con tarjetas como las NVIDIA GeForce RTX o las AMD Radeon, y también con Apple Silicon vía Metal.
-- CPU: totalmente funcional sin acelerador, algo poco habitual en ASR transductor de este tamaño.
-- Despliegue: exclusivamente mediante speech.cpp 0.9.4 o posterior (CLI, worker y servidor HTTP). Incompatible con llama.cpp, Ollama, LM Studio, vLLM y TGI. speech.cpp 0.9.3 descarga la revisión `3168c92` del repositorio, con los mismos pesos pero sin la configuración de vocabulario personalizado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al ser un modelo de 616M parámetros, los requisitos son muy bajos. El fichero F16 ocupa 1,23 GB, Q8_0 0,66 GB, Q6_K 0,51 GB, Q5_K 0,43 GB y Q4_K 0,35 GB; la memoria necesaria es del orden del tamaño del fichero más el overhead de ejecución.
+- GPU recomendadas: no se especifican modelos concretos; el modelo funciona con Metal en macOS y con Vulkan en Windows y Linux, además de en CPU. No requiere GPU NVIDIA, a diferencia del código oficial de NeMo.
+- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU de consumo moderna e incluso en equipos sin GPU dedicada, dado el reducido tamaño del modelo.
+- Opciones de despliegue: exclusivamente speech.cpp 0.9.4 o posterior (CLI `speech asr`, servidor `speech serve`). No es compatible con llama.cpp, LM Studio, Ollama ni otros lectores de GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idioma | Formato/entorno | Licencia |
-|---|---|---|---|---|
-| Haas-ja-v1.0-GGUF | 616 M | japonés | GGUF (speech.cpp), CPU/Metal/Vulkan | Apache 2.0 |
-| Whisper large-v3 (OpenAI) | aprox. 1.550 M | multilingüe (~99 idiomas) | GGUF/PyTorch (whisper.cpp, llama.cpp) | MIT |
-| ReazonSpeech/Nemo japoneses (p. ej. NVIDIA parakeet-ja o NeMo ASR japonés) | no disponible | japonés | NeMo/PyTorch, GPU NVIDIA | varía |
-
-Haas-ja-v1.0-GGUF se diferencia de Whisper en que está especializado en japonés, es notablemente más ligero y ofrece vocabulario personalizado nativo, mientras que Whisper cubre muchos más idiomas. Frente a los modelos NeMo japoneses, ofrece la ventaja de la ejecución sin GPU NVIDIA gracias a la cuantización GGUF para speech.cpp. Datos de rendimiento comparativos: no disponible.
+No se dispone de datos de benchmarks ni de información sobre modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el layout GGUF es propio de speech.cpp; llama.cpp, LM Studio, Ollama y cualquier otro lector de GGUF no pueden cargar estos ficheros.
-- Requiere speech.cpp 0.9.4 o posterior para la revisión actual; la 0.9.3 solo accede a la revisión `3168c92`, sin configuración de vocabulario personalizado. En 0.9.4 las opciones de keywords se llaman `words`, `words_alpha` y `words_guard`; desde 0.10.0, `keywords`, `keywords_alpha` y `keywords_guard`.
-- Solo reconoce japonés; no es adecuado para otros idiomas ni para código mixto extenso.
-- El reconocimiento con vocabulario personalizado decodifica dos veces y devuelve solo el texto, sin marcas de tiempo, por lo que no admite `--timestamps` en ese modo.
-- Grabaciones de más de unos 30 segundos se reconocen mejor con VAD; sin él, la calidad puede degradarse.
-- No hay datos publicados de WER/CER ni comparativas de precisión en la información disponible, por lo que no puede evaluarse su exactitud frente a otros ASR.
-- Sesgos y riesgo de alucinación: no disponible; al ser un modelo ASR transductor con decodificación greedy, puede cometer errores en habla ruidosa, acentos regionales o vocabulario fuera de dominio.
-- Licencia Apache 2.0: permite uso comercial sin restricciones significativas más allá de conservar el aviso de licencia.
+- El modelo solo reconoce japonés; no soporta otros idiomas.
+- Los ficheros GGUF son exclusivos de speech.cpp 0.9.4 o posterior y no funcionan en llama.cpp, LM Studio, Ollama ni otras herramientas que lean GGUF.
+- La decodificación con palabras clave realiza dos pasadas y devuelve solo el texto, sin marcas de tiempo, por lo que no puede combinarse con `--timestamps`.
+- Para grabaciones de más de 30 segundos se recomienda usar VAD; sin él, la calidad del reconocimiento puede degradarse.
+- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación de robustez en la documentación proporcionada.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base original (third-intelligence/Haas-ja-v1.0) antes de un uso comercial en producción.
+- La versión 0.9.3 de speech.cpp descarga los ficheros de la revisión `3168c92`, que contienen los mismos pesos sin la configuración del vocabulario personalizado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF
+- Repositorio Hugging Face: https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF
 - Modelo base: https://huggingface.co/third-intelligence/Haas-ja-v1.0
 - speech.cpp (repositorio): https://github.com/nyosegawa/speech.cpp
+- Instalación de speech.cpp: https://github.com/nyosegawa/speech.cpp#install
 - Documentación de FastConformer en speech.cpp: https://github.com/nyosegawa/speech.cpp/blob/main/docs/models/fastconformer.md
 - Documentación de la línea de comandos: https://github.com/nyosegawa/speech.cpp/blob/main/docs/cli.md
 - Documentación del servidor: https://github.com/nyosegawa/speech.cpp/blob/main/docs/server.md
